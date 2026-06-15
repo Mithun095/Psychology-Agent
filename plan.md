@@ -241,8 +241,8 @@ psychology-agent/
 - [ ] Dedup enums into `enums.py` (C4) — deferred to the merge to avoid double rework.
 - [~] All `Settings` now load the repo-root `.env` by absolute path (partial B6, fixes native key-loading); full single-`config.py` unification deferred to the merge. Added `.env.example`. *(partial done)*
 - [x] Fix RAG: dual-schema retriever (B2), off-thread retrieval + startup embedding preload (B3). *(done 2026-06-15)*
-- [~] **Merge agent into backend**: brain runs in-process behind auth+DB (`app/services/brain.py`), REST `/api/v1/chat/message` + WS persist messages & analysis to MongoDB and set session crisis/escalation flags; HTTP `ai_bridge` removed (B1,B4,B5). Frontend now chats via the backend (anonymous auth + REST, `frontend/src/lib/api.ts`), resolving S3. Also fixed a passlib/bcrypt5 auth bug. **Docker/requirements unify + physical file relocation (into `app/agent/`) still pending.** *(backend + frontend wired & E2E-tested 2026-06-15)*
-- [ ] Slim docker-compose (backend + frontend + mongo); lock CORS (S4).
+- [~] **Merge agent into backend**: brain runs in-process behind auth+DB (`app/services/brain.py`), REST `/api/v1/chat/message` + WS persist messages & analysis to MongoDB and set session crisis/escalation flags; HTTP `ai_bridge` removed (B1,B4,B5). Frontend now chats via the backend (anonymous auth + REST, `frontend/src/lib/api.ts`), resolving S3. Also fixed a passlib/bcrypt5 auth bug. Docker/requirements now unified (slim compose + merged image). **Physical file relocation (into `app/agent/`) still pending (optional cleanup).** *(backend + frontend wired & E2E-tested 2026-06-15)*
+- [x] Slim docker-compose (backend+frontend+mongo; brain merged into the backend image), unified deps (one image/venv installs both requirement sets), `.dockerignore`, rewritten `start_project.sh`. Backend CORS already restricts origins (S4); standalone agent CORS is dev-only now. *(done 2026-06-15)*
 - [ ] Smoke tests + health checks; rewrite README/docs to match reality (C6).
 
 > **Not committed** — all Phase 0 changes are staged/working-tree only, for your review. Commit when ready.
