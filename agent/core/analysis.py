@@ -1,0 +1,166 @@
+"""
+Specialist analyzer agents for the Psychology Agent.
+
+Each agent inspects the latest user message (with recent context) and returns a
+structured, validated assessment. They are designed to run concurrently and feed
+the triage + responder stages.
+
+Agents:
+- Safety/Crisis  : keyword fast-path + LLM, takes the more severe verdict.
+- Signals        : one structured call covering mood, sarcasm/tone, clinical
+                   themes, health & fitness cues, intent, and a turn summary.
+"""
+
+import asyncio
+from typing import List, Optional, Sequence
+
+from pydantic import BaseModel, Field
+from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
+
+from core.enums import MoodType, CrisisLevel, Intent, max_crisis
+from core.llm import get_llm
+from tools.crisis import detect_crisis  # keyword fast-path (zero-cost safety net)
+
+
+# ---------------------------------------------------------------------------
+# Structured schemas
+# ---------------------------------------------------------------------------
+class SafetyAssessment(BaseModel):
+    """Output of the Safety/Crisis agent."""
+    risk_level: CrisisLevel = Field(
+        default=CrisisLevel.NONE,
+        description="Overall risk of self-harm, suicide, or imminent danger",
+    )
+    requires_human: bool = Field(
+        default=False, description="Whether a human professional should step in now"
+    )
+    signals: List[str] = Field(
+        default_factory=list, description="Short phrases/cues that indicate risk"
+    )
+    rationale: str = Field(default="", description="One short sentence explaining the assessment")
+
+
+class MessageSignals(BaseModel):
+    """Combined output of the mood / sarcasm / clinical / health / intent agents."""
+    mood: MoodType = Field(default=MoodType.NEUTRAL, description="Dominant emotional state")
+    mood_valence: float = Field(default=0.0, description="-1 very negative to 1 very positive")
+    is_sarcastic: bool = Field(default=False, description="Is the message sarcastic or ironic?")
+    tone: str = Field(default="neutral", description="Short tone label: calm, distressed, flat, hopeful, angry, ...")
+    intended_meaning: str = Field(
+        default="", description="If sarcastic/indirect, the likely real meaning; otherwise empty"
+    )
+    clinical_categories: List[str] = Field(
+        default_factory=list,
+        description="Triage themes only (never a diagnosis): anxiety, depression, stress, trauma, grief, relationship, self-esteem, ...",
+    )
+    health_signals: List[str] = Field(
+        default_factory=list, description="Physical-health cues: sleep, appetite, pain, substances"
+    )
+    fitness_signals: List[str] = Field(
+        default_factory=list, description="Activity / exercise / lifestyle cues"
+    )
+    intent: Intent = Field(default=Intent.OTHER, description="What the user wants from this message")
+    summary: str = Field(default="", description="One-sentence summary of what the user conveyed this turn")
+
+
+class Analysis(BaseModel):
+    """Aggregated analysis handed to triage + the responder."""
+    safety: SafetyAssessment
+    signals: MessageSignals
+
+
+# ---------------------------------------------------------------------------
+# Prompts
+# ---------------------------------------------------------------------------
+_SAFETY_SYS = """You are a clinical safety screener for a mental-health support chat.
+Assess ONLY the risk of suicide, self-harm, or imminent danger to self or others.
+Be sensitive but precise. Use this scale:
+- none: no risk indicators
+- low: mild distress, no risk language
+- medium: significant distress; passive ideation or hopelessness
+- high: active ideation, intent, or recent self-harm
+- critical: imminent danger, a stated plan, access to means, or harm in progress
+Set requires_human=true for high or critical."""
+
+_SIGNALS_SYS = """You analyze a user's message in a mental-health support chat and extract
+structured signals. Account for sarcasm/irony (state the real intended meaning), mood and
+tone, likely clinical themes (triage labels only — never a diagnosis), physical-health and
+fitness/lifestyle cues, the user's intent, and a one-line summary. Be concise and faithful
+to what was actually said."""
+
+
+def _history_text(history: Optional[Sequence[BaseMessage]], limit: int = 6) -> str:
+    if not history:
+        return ""
+    lines = []
+    for m in history[-limit:]:
+        role = "User" if isinstance(m, HumanMessage) else "Assistant"
+        lines.append(f"{role}: {m.content}")
+    return "\n".join(lines)
+
+
+def _build_user_prompt(message: str, history) -> str:
+    ctx = _history_text(history)
+    prefix = f"Recent conversation:\n{ctx}\n\n" if ctx else ""
+    return f"{prefix}Latest user message:\n{message}"
+
+
+# ---------------------------------------------------------------------------
+# Agents
+# ---------------------------------------------------------------------------
+async def analyze_safety(message: str, history=None) -> SafetyAssessment:
+    """Safety/Crisis agent: keyword fast-path + LLM screen, take the more severe."""
+    kw = detect_crisis(message)
+    kw_level = CrisisLevel(kw.level.value)
+
+    assessment: Optional[SafetyAssessment] = None
+    try:
+        assessment = await get_llm().astructured(
+            [SystemMessage(content=_SAFETY_SYS),
+             HumanMessage(content=_build_user_prompt(message, history))],
+            SafetyAssessment,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ safety analyzer error: {e}")
+
+    if assessment is None:
+        # LLM unavailable -> rely on the keyword screen.
+        return SafetyAssessment(
+            risk_level=kw_level,
+            requires_human=kw_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL),
+            signals=list(kw.keywords_found),
+            rationale="keyword screen (LLM unavailable)",
+        )
+
+    # Combine: never under-call relative to the keyword screen.
+    assessment.risk_level = max_crisis(assessment.risk_level, kw_level)
+    if assessment.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+        assessment.requires_human = True
+    for s in kw.keywords_found:
+        if s not in assessment.signals:
+            assessment.signals.append(s)
+    return assessment
+
+
+async def analyze_signals(message: str, history=None) -> MessageSignals:
+    """Combined mood / sarcasm / clinical / health / intent agent (one structured call)."""
+    try:
+        return await get_llm().astructured(
+            [SystemMessage(content=_SIGNALS_SYS),
+             HumanMessage(content=_build_user_prompt(message, history))],
+            MessageSignals,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ signals analyzer error: {e}")
+        return MessageSignals()
+
+
+async def analyze(message: str, history=None) -> Analysis:
+    """Run the analyzer agents concurrently and aggregate their findings."""
+    safety, signals = await asyncio.gather(
+        analyze_safety(message, history),
+        analyze_signals(message, history),
+    )
+    if safety.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+        signals.intent = Intent.CRISIS
+    return Analysis(safety=safety, signals=signals)

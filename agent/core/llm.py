@@ -91,33 +91,25 @@ class LLMRouter:
             max_output_tokens=max_tokens,
         )
 
-    # --- public API --------------------------------------------------------
-    async def ainvoke(
-        self,
-        messages: Sequence[BaseMessage],
-        *,
-        model: Optional[str] = None,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-    ):
-        """Send messages to the best available provider, with key round-robin + failover."""
-        model = model or settings.groq_model
-        temperature = settings.temperature if temperature is None else temperature
-        max_tokens = max_tokens or settings.max_tokens
+    # --- core round-robin runner ------------------------------------------
+    async def _run(self, make_model, messages):
+        """Try each available Groq key (round-robin), then Gemini.
 
+        `make_model(provider, key)` returns a ready-to-invoke chat model
+        (or None when an unavailable Gemini is requested).
+        """
         last_err: Optional[Exception] = None
         for api_key in self._pool.candidates():
             try:
-                return await self._groq(api_key, model, temperature, max_tokens).ainvoke(messages)
-            except Exception as e:  # noqa: BLE001 - we classify below
+                return await make_model("groq", api_key).ainvoke(messages)
+            except Exception as e:  # noqa: BLE001 - classified below
                 if _is_rate_limit(e):
                     self._pool.mark_rate_limited(api_key)
                     last_err = e
                     continue
                 raise
 
-        # All Groq keys missing or cooling down -> Gemini fallback.
-        gemini = self._gemini(settings.gemini_model, temperature, max_tokens)
+        gemini = make_model("gemini", None)
         if gemini is not None:
             return await gemini.ainvoke(messages)
 
@@ -128,6 +120,52 @@ class LLMRouter:
         raise RuntimeError(
             "All Groq keys are rate-limited and no Gemini fallback is configured."
         ) from last_err
+
+    # --- public API --------------------------------------------------------
+    async def ainvoke(
+        self,
+        messages: Sequence[BaseMessage],
+        *,
+        model: Optional[str] = None,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+    ):
+        """Free-text generation with Groq key round-robin + Gemini failover."""
+        model = model or settings.groq_model
+        temperature = settings.temperature if temperature is None else temperature
+        max_tokens = max_tokens or settings.max_tokens
+
+        def make(provider: str, key: Optional[str]):
+            if provider == "groq":
+                return self._groq(key, model, temperature, max_tokens)
+            return self._gemini(settings.gemini_model, temperature, max_tokens)
+
+        return await self._run(make, messages)
+
+    async def astructured(
+        self,
+        messages: Sequence[BaseMessage],
+        schema,
+        *,
+        model: Optional[str] = None,
+        temperature: float = 0.0,
+        max_tokens: Optional[int] = None,
+    ):
+        """Structured (Pydantic) output with the same round-robin + failover.
+
+        Defaults to the fast model — meant for analyzers/classification.
+        """
+        model = model or settings.groq_fast_model
+        max_tokens = max_tokens or settings.max_tokens
+
+        def make(provider: str, key: Optional[str]):
+            if provider == "groq":
+                base = self._groq(key, model, temperature, max_tokens)
+            else:
+                base = self._gemini(settings.gemini_model, temperature, max_tokens)
+            return base.with_structured_output(schema) if base is not None else None
+
+        return await self._run(make, messages)
 
 
 _router: Optional[LLMRouter] = None

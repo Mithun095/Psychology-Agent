@@ -249,7 +249,7 @@ psychology-agent/
 
 ### Phase 1 — Multi-Agent Brain + Thinking Models
 - [x] LLM layer: `GroqKeyPool` (round-robin + per-key 429 cool-down) → Gemini fallback; per-role models in config; **Ollama removed**. `agent/core/llm.py`. *(done 2026-06-15)*
-- [ ] Analyzers as structured-output LLM calls: crisis (+keyword fast-path), mood, sarcasm, clinical, health/fitness, intent+summary — collapse non-safety into one call (§5 perf note).
+- [x] Analyzers as structured-output LLM calls: crisis (+keyword fast-path) + combined mood/sarcasm/clinical/health/intent+summary in one call; run concurrently. `core/analysis.py`, `core/enums.py`, router `astructured()`. *(done 2026-06-15)*
 - [ ] Orchestrator: parallel fan-out → aggregate → triage → guardrail → RAG → responder (reasoning) → (optional critic).
 - [ ] Robust crisis/escalation (signal-fusion, not keyword-only); surface structured analysis in API/metadata.
 - [ ] Disclaimer + basic rate limiting + input caps (S5).
