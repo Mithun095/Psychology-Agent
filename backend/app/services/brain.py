@@ -1,0 +1,67 @@
+"""
+In-process bridge to the multi-agent brain.
+
+Replaces the old HTTP ai_bridge: the backend now runs the agent brain in the same
+process (behind auth + DB) instead of calling a separate service. The brain code
+lives in <repo>/agent and is imported as a package.
+"""
+
+import os
+import sys
+import uuid
+from typing import Any, Dict, List, Optional
+
+# Make the agent brain package importable (it lives at <repo>/agent).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+_AGENT_DIR = os.path.join(_REPO_ROOT, "agent")
+if _AGENT_DIR not in sys.path:
+    sys.path.insert(0, _AGENT_DIR)
+
+from core.agent import run_agent, create_initial_state  # noqa: E402
+from langchain_core.messages import HumanMessage, AIMessage  # noqa: E402
+
+
+def _to_messages(history: Optional[List[dict]]):
+    """Convert stored history dicts ({role/sender_type, content}) to LC messages."""
+    msgs = []
+    for h in history or []:
+        role = (h.get("role") or h.get("sender_type") or "").lower()
+        content = h.get("content", "")
+        if not content:
+            continue
+        if role in ("user", "human"):
+            msgs.append(HumanMessage(content=content))
+        else:
+            msgs.append(AIMessage(content=content))
+    return msgs
+
+
+async def process_message(
+    message: str,
+    history: Optional[List[dict]] = None,
+) -> Dict[str, Any]:
+    """Run the multi-agent brain on a message given prior history.
+
+    Returns the brain result: response + structured analysis (mood, crisis_level,
+    should_escalate, requires_human, triage_action, intent, analysis).
+    """
+    prior = _to_messages(history)
+    state = create_initial_state(str(uuid.uuid4()))
+    state["messages"] = prior
+    state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
+    return await run_agent(message, existing_state=state)
+
+
+def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Flatten brain output into message metadata for persistence."""
+    signals = (result.get("analysis") or {}).get("signals", {})
+    return {
+        "mood": result.get("mood"),
+        "crisis_level": result.get("crisis_level"),
+        "intent": result.get("intent"),
+        "triage_action": result.get("triage_action"),
+        "requires_human": result.get("requires_human", False),
+        "should_escalate": result.get("should_escalate", False),
+        "is_sarcastic": bool(signals.get("is_sarcastic", False)),
+        "clinical_categories": signals.get("clinical_categories", []),
+    }

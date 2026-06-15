@@ -6,7 +6,8 @@ Author: Vignesh (Backend Developer)
 """
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
-from typing import List
+from typing import List, Optional
+from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user, security
 from app.schemas.message import (
@@ -20,14 +21,22 @@ from app.services.chat import (
     get_user_sessions,
     get_session,
     save_message,
-    get_session_messages
+    get_session_messages,
+    mark_crisis_detected,
+    mark_escalated,
 )
-from app.services.ai_bridge import send_message_to_agent
+from app.services.brain import process_message, to_metadata
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
 
 
 router = APIRouter()
+
+
+class ChatMessageRequest(BaseModel):
+    """REST chat message request."""
+    content: str = Field(..., min_length=1, max_length=5000)
+    session_id: Optional[str] = None
 
 
 @router.post("/sessions", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
@@ -137,6 +146,45 @@ async def get_chat_history(
     )
 
 
+@router.post("/message")
+async def post_chat_message(
+    payload: ChatMessageRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Send a chat message and receive the brain's reply (REST).
+
+    Creates a session automatically if `session_id` is not provided. Persists both
+    the user message and the agent reply (with analysis metadata).
+    """
+    # Resolve or create the session.
+    if payload.session_id:
+        session = await get_session(payload.session_id)
+        if not session or session["user_id"] != current_user["id"]:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+        session_id = payload.session_id
+    else:
+        new_session = await create_session(current_user["id"])
+        session_id = new_session.session_id
+
+    # Persist the user message, gather history (excluding it), then run the brain.
+    await save_message(session_id, "user", payload.content)
+    messages = await get_session_messages(session_id, limit=20)
+    history = [{"role": m["sender_type"], "content": m["content"]} for m in messages[:-1]]
+
+    result = await process_message(payload.content, history)
+    metadata = to_metadata(result)
+    await save_message(session_id, "agent", result["response"], metadata=metadata)
+
+    # Update session safety flags.
+    if result.get("crisis_level") not in (None, "none"):
+        await mark_crisis_detected(session_id)
+    if result.get("should_escalate"):
+        await mark_escalated(session_id)
+
+    return {"session_id": session_id, "response": result["response"], **metadata}
+
+
 @router.websocket("/ws/{session_id}")
 async def websocket_chat(websocket: WebSocket, session_id: str):
     """
@@ -211,23 +259,20 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                 for msg in messages[:-1]  # Exclude the just-sent message
             ]
             
-            # Send to AI agent
-            agent_response = await send_message_to_agent(
-                message=user_message,
-                session_id=session_id,
-                user_id=user_id,
-                conversation_history=conversation_history
-            )
-            
-            # Save agent response
-            agent_message = agent_response.get("response", "I'm having trouble responding right now.")
-            await save_message(
-                session_id,
-                "agent",
-                agent_message,
-                metadata=agent_response.get("metadata")
-            )
-            
+            # Run the multi-agent brain (in-process)
+            result = await process_message(user_message, conversation_history)
+            agent_message = result.get("response", "I'm having trouble responding right now.")
+            metadata = to_metadata(result)
+
+            # Save agent response with analysis metadata
+            await save_message(session_id, "agent", agent_message, metadata=metadata)
+
+            # Update session safety flags
+            if result.get("crisis_level") not in (None, "none"):
+                await mark_crisis_detected(session_id)
+            if result.get("should_escalate"):
+                await mark_escalated(session_id)
+
             # Send agent response to user
             await manager.send_personal_message(
                 {
@@ -235,7 +280,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                     "sender": "agent",
                     "content": agent_message,
                     "session_id": session_id,
-                    "metadata": agent_response.get("metadata")
+                    "metadata": metadata,
                 },
                 user_id
             )
