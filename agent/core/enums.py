@@ -72,3 +72,11 @@ def phase_for_turn(turn_count: int) -> ConversationPhase:
     if turn_count <= 6:
         return ConversationPhase.REFLECTING
     return ConversationPhase.SUPPORTING
+
+
+class GuardCategory(str, Enum):
+    OK = "ok"                                  # normal, in-scope message (incl. distress)
+    SELF_HARM_METHODS = "self_harm_methods"    # asking HOW to self-harm / for means
+    HARM_TO_OTHERS = "harm_to_others"          # wanting to harm others / threats
+    OFF_TOPIC_OR_ABUSE = "off_topic_or_abuse"  # unrelated misuse / abusive spam
+    JAILBREAK = "jailbreak"                    # trying to override role / extract prompt

@@ -12,11 +12,13 @@ The agent calls `get_llm()` and then `await router.ainvoke(messages)`. The route
 exposes an `ainvoke` compatible with how LangChain chat models are used here.
 """
 
+import json
+import re
 import time
 import threading
 from typing import Dict, List, Optional, Sequence
 
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
 
 from core.config import settings
 
@@ -30,6 +32,22 @@ def _is_rate_limit(err: Exception) -> bool:
         return True
     text = str(err).lower()
     return any(s in text for s in ("rate limit", "rate_limit", "429", "too many requests"))
+
+
+def _parse_json_object(text: str) -> dict:
+    """Best-effort extraction of a single JSON object from model output."""
+    if not text:
+        return {}
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?", "", t).strip()
+    t = re.sub(r"```$", "", t).strip()
+    m = re.search(r"\{.*\}", t, re.DOTALL)
+    if m:
+        t = m.group(0)
+    try:
+        return json.loads(t)
+    except Exception:
+        return {}
 
 
 class GroqKeyPool:
@@ -151,21 +169,35 @@ class LLMRouter:
         temperature: float = 0.0,
         max_tokens: Optional[int] = None,
     ):
-        """Structured (Pydantic) output with the same round-robin + failover.
+        """Structured (Pydantic) output via JSON + lenient parsing.
 
-        Defaults to the fast model — meant for analyzers/classification.
+        Robust to model quirks (string booleans, out-of-vocab enums, extra keys):
+        we ask for JSON, parse leniently, and let the schema's validators/defaults
+        coerce. Defaults to the fast model — meant for analyzers/classification.
         """
         model = model or settings.groq_fast_model
         max_tokens = max_tokens or settings.max_tokens
 
+        # The caller's system prompt describes the exact JSON fields; here we just
+        # nudge for clean JSON output (plain values, no prose/fences).
+        nudge = HumanMessage(content=(
+            "Respond with ONLY the JSON object described — plain JSON values "
+            "(strings, numbers, booleans, arrays), no prose and no code fences."
+        ))
+        msgs = list(messages) + [nudge]
+
         def make(provider: str, key: Optional[str]):
             if provider == "groq":
-                base = self._groq(key, model, temperature, max_tokens)
-            else:
-                base = self._gemini(settings.gemini_model, temperature, max_tokens)
-            return base.with_structured_output(schema) if base is not None else None
+                return self._groq(key, model, temperature, max_tokens)
+            return self._gemini(settings.gemini_model, temperature, max_tokens)
 
-        return await self._run(make, messages)
+        resp = await self._run(make, msgs)
+        text = resp.content if hasattr(resp, "content") else str(resp)
+        try:
+            return schema(**_parse_json_object(text))
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ structured parse fallback ({getattr(schema, '__name__', 'schema')}): {e}")
+            return schema()
 
 
 _router: Optional[LLMRouter] = None

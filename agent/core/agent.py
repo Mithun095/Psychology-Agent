@@ -14,6 +14,7 @@ and the MoodType / CrisisLevel enums.
 import sys
 import os
 import uuid
+import asyncio
 from typing import Dict, Any, Optional, List
 
 from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
@@ -33,10 +34,13 @@ from core.enums import (  # noqa: E402
     Intent,
     TriageAction,
     ConversationPhase,
+    GuardCategory,
     phase_for_turn,
+    max_crisis,
 )
 from core.analysis import analyze, Analysis  # noqa: E402
 from core import triage as triage_agent  # noqa: E402
+from core import guardrails  # noqa: E402
 from core.responder import compose  # noqa: E402
 
 
@@ -55,6 +59,9 @@ class AgentState(TypedDict):
     # Triage
     triage_action: str
     should_escalate: bool
+    # Guardrail
+    guard_allowed: bool
+    guard_category: str
     # Conversation tracking
     turn_count: int
     conversation_phase: ConversationPhase
@@ -78,14 +85,24 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         return {}
 
     history = messages[:-1]  # everything before the latest user message
-    result: Analysis = await analyze(message, history)
+    result, guard = await asyncio.gather(
+        analyze(message, history),
+        guardrails.screen(message, history),
+    )
+
+    # A request for self-harm methods is treated as acute risk.
+    if guard.category == GuardCategory.SELF_HARM_METHODS:
+        result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
+        result.safety.requires_human = True
 
     return {
         "current_mood": result.signals.mood,
         "crisis_level": result.safety.risk_level,
         "requires_human": result.safety.requires_human,
-        "intent": result.signals.intent.value,
+        "intent": result.signals.intent,
         "analysis": result.model_dump(),
+        "guard_allowed": guard.allowed,
+        "guard_category": guard.category.value,
     }
 
 
@@ -112,8 +129,25 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
         reply = "I'm here to listen. Can you tell me more about what's on your mind?"
     else:
         analysis = Analysis(**analysis_dict)
-        action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
-        reply = await compose(analysis, messages, turn_count, triage_action=action)
+        risk = analysis.safety.risk_level
+        guard_allowed = state.get("guard_allowed", True)
+        guard_category = GuardCategory(state.get("guard_category", GuardCategory.OK.value))
+        redirect_cats = (
+            GuardCategory.OFF_TOPIC_OR_ABUSE,
+            GuardCategory.JAILBREAK,
+            GuardCategory.HARM_TO_OTHERS,
+        )
+
+        if (
+            not guard_allowed
+            and guard_category in redirect_cats
+            and risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+        ):
+            # Out-of-scope / harmful (non-crisis): safe, supportive redirect.
+            reply = guardrails.redirect_message(guard_category)
+        else:
+            action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
+            reply = await compose(analysis, messages, turn_count, triage_action=action)
 
     return {
         "messages": [AIMessage(content=reply)],
@@ -159,6 +193,8 @@ def create_initial_state(session_id: str) -> AgentState:
         analysis={},
         triage_action=TriageAction.CONTINUE.value,
         should_escalate=False,
+        guard_allowed=True,
+        guard_category=GuardCategory.OK.value,
         turn_count=0,
         conversation_phase=ConversationPhase.UNDERSTANDING,
     )
@@ -203,6 +239,7 @@ async def run_agent(
         "requires_human": result.get("requires_human", False),
         "triage_action": result.get("triage_action", TriageAction.CONTINUE.value),
         "intent": result.get("intent", Intent.OTHER.value),
+        "guard_category": result.get("guard_category", GuardCategory.OK.value),
         "analysis": result.get("analysis", {}),
         "state": result,
     }

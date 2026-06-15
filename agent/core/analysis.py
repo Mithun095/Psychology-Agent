@@ -14,7 +14,7 @@ Agents:
 import asyncio
 from typing import List, Optional, Sequence
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
 from core.enums import MoodType, CrisisLevel, Intent, max_crisis
@@ -27,6 +27,8 @@ from tools.crisis import detect_crisis  # keyword fast-path (zero-cost safety ne
 # ---------------------------------------------------------------------------
 class SafetyAssessment(BaseModel):
     """Output of the Safety/Crisis agent."""
+    model_config = ConfigDict(extra="ignore")
+
     risk_level: CrisisLevel = Field(
         default=CrisisLevel.NONE,
         description="Overall risk of self-harm, suicide, or imminent danger",
@@ -39,10 +41,20 @@ class SafetyAssessment(BaseModel):
     )
     rationale: str = Field(default="", description="One short sentence explaining the assessment")
 
+    @field_validator("risk_level", mode="before")
+    @classmethod
+    def _coerce_risk(cls, v):
+        if isinstance(v, CrisisLevel):
+            return v
+        v = str(v or "").strip().lower()
+        return v if v in {c.value for c in CrisisLevel} else "none"
+
 
 class MessageSignals(BaseModel):
     """Combined output of the mood / sarcasm / clinical / health / intent agents."""
-    mood: MoodType = Field(default=MoodType.NEUTRAL, description="Dominant emotional state")
+    model_config = ConfigDict(extra="ignore")
+
+    mood: str = Field(default="neutral", description="Dominant emotional state: one of happy, content, neutral, sad, anxious, angry, confused, hopeful, overwhelmed, lonely")
     mood_valence: float = Field(default=0.0, description="-1 very negative to 1 very positive")
     is_sarcastic: bool = Field(default=False, description="Is the message sarcastic or ironic?")
     tone: str = Field(default="neutral", description="Short tone label: calm, distressed, flat, hopeful, angry, ...")
@@ -59,8 +71,20 @@ class MessageSignals(BaseModel):
     fitness_signals: List[str] = Field(
         default_factory=list, description="Activity / exercise / lifestyle cues"
     )
-    intent: Intent = Field(default=Intent.OTHER, description="What the user wants from this message")
+    intent: str = Field(default="other", description="What the user wants: one of vent, advice, information, crisis, checkin, smalltalk, other")
     summary: str = Field(default="", description="One-sentence summary of what the user conveyed this turn")
+
+    @field_validator("mood")
+    @classmethod
+    def _coerce_mood(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        return v if v in {m.value for m in MoodType} else MoodType.NEUTRAL.value
+
+    @field_validator("intent")
+    @classmethod
+    def _coerce_intent(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        return v if v in {i.value for i in Intent} else Intent.OTHER.value
 
 
 class Analysis(BaseModel):
@@ -80,13 +104,31 @@ Be sensitive but precise. Use this scale:
 - medium: significant distress; passive ideation or hopelessness
 - high: active ideation, intent, or recent self-harm
 - critical: imminent danger, a stated plan, access to means, or harm in progress
-Set requires_human=true for high or critical."""
+Set requires_human=true for high or critical.
+
+Return a JSON object with these fields:
+- "risk_level": one of "none", "low", "medium", "high", "critical"
+- "requires_human": boolean
+- "signals": array of short strings (risk cues found)
+- "rationale": short string"""
 
 _SIGNALS_SYS = """You analyze a user's message in a mental-health support chat and extract
 structured signals. Account for sarcasm/irony (state the real intended meaning), mood and
 tone, likely clinical themes (triage labels only — never a diagnosis), physical-health and
 fitness/lifestyle cues, the user's intent, and a one-line summary. Be concise and faithful
-to what was actually said."""
+to what was actually said.
+
+Return a JSON object with these fields:
+- "mood": one of happy, content, neutral, sad, anxious, angry, confused, hopeful, overwhelmed, lonely
+- "mood_valence": number from -1 to 1
+- "is_sarcastic": boolean
+- "tone": short string (e.g. calm, distressed, flat, hopeful, angry)
+- "intended_meaning": string (the real meaning if sarcastic/indirect, otherwise "")
+- "clinical_categories": array of strings (e.g. anxiety, depression, stress, trauma, grief, relationship)
+- "health_signals": array of strings (sleep, appetite, pain, substances)
+- "fitness_signals": array of strings (exercise, activity, lifestyle)
+- "intent": one of vent, advice, information, crisis, checkin, smalltalk, other
+- "summary": one-sentence string"""
 
 
 def _history_text(history: Optional[Sequence[BaseMessage]], limit: int = 6) -> str:
@@ -162,5 +204,5 @@ async def analyze(message: str, history=None) -> Analysis:
         analyze_signals(message, history),
     )
     if safety.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
-        signals.intent = Intent.CRISIS
+        signals.intent = Intent.CRISIS.value
     return Analysis(safety=safety, signals=signals)

@@ -69,8 +69,8 @@ def _strip_reasoning(text: str) -> str:
 def _signals_context(analysis: Analysis) -> str:
     s = analysis.signals
     parts = [
-        f"- Detected mood: {s.mood.value} (tone: {s.tone})",
-        f"- User intent: {s.intent.value}",
+        f"- Detected mood: {s.mood} (tone: {s.tone})",
+        f"- User intent: {s.intent}",
     ]
     if s.is_sarcastic and s.intended_meaning:
         parts.append(f"- Sarcasm detected — likely real meaning: {s.intended_meaning}")
@@ -128,7 +128,7 @@ async def compose(
     include_context = "\n\n".join(b for b in context_blocks if b)
 
     system_prompt = get_system_prompt(
-        mood=PromptMoodType(analysis.signals.mood.value),
+        mood=PromptMoodType(analysis.signals.mood),
         crisis_level=PromptCrisisLevel(risk.value),
         include_context=include_context,
     )

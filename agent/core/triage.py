@@ -10,11 +10,11 @@ from core.enums import CrisisLevel, MoodType, TriageAction
 from core.analysis import Analysis
 
 _NEGATIVE_MOODS = {
-    MoodType.SAD,
-    MoodType.ANXIOUS,
-    MoodType.OVERWHELMED,
-    MoodType.LONELY,
-    MoodType.ANGRY,
+    MoodType.SAD.value,
+    MoodType.ANXIOUS.value,
+    MoodType.OVERWHELMED.value,
+    MoodType.LONELY.value,
+    MoodType.ANGRY.value,
 }
 
 
