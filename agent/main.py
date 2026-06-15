@@ -111,6 +111,11 @@ class ChatResponse(BaseModel):
     mood: str = Field(..., description="Detected mood")
     crisis_level: str = Field(..., description="Detected crisis level")
     should_escalate: bool = Field(..., description="Whether professional escalation is recommended")
+    requires_human: bool = Field(False, description="Whether a human professional should step in now")
+    triage_action: str = Field("continue", description="Triage decision for this turn")
+    intent: str = Field("other", description="Detected user intent")
+    is_sarcastic: bool = Field(False, description="Whether sarcasm was detected")
+    clinical_categories: list = Field(default_factory=list, description="Possible clinical themes (triage only, not a diagnosis)")
 
 
 class HealthResponse(BaseModel):
@@ -170,12 +175,19 @@ async def chat(request: ChatRequest):
         # Store updated state
         sessions[session_id] = result["state"]
         
+        analysis = result.get("analysis", {})
+        signals = analysis.get("signals", {})
         return ChatResponse(
             response=result["response"],
             session_id=session_id,
             mood=result["mood"],
             crisis_level=result["crisis_level"],
             should_escalate=result["should_escalate"],
+            requires_human=result.get("requires_human", False),
+            triage_action=result.get("triage_action", "continue"),
+            intent=result.get("intent", "other"),
+            is_sarcastic=bool(signals.get("is_sarcastic", False)),
+            clinical_categories=signals.get("clinical_categories", []),
         )
         
     except Exception as e:

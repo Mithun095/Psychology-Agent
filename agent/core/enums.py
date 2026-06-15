@@ -57,3 +57,18 @@ class TriageAction(str, Enum):
     OFFER_RESOURCES = "offer_resources"         # gently surface coping resources
     SUGGEST_PROFESSIONAL = "suggest_professional"  # recommend seeing a professional
     IMMEDIATE_HUMAN = "immediate_human"         # escalate to a human now
+
+
+class ConversationPhase(str, Enum):
+    UNDERSTANDING = "understanding"  # asking questions, gathering context
+    REFLECTING = "reflecting"        # summarizing what was heard
+    SUPPORTING = "supporting"        # offering insights and suggestions
+
+
+def phase_for_turn(turn_count: int) -> ConversationPhase:
+    """Map a turn count to a therapeutic conversation phase."""
+    if turn_count <= 4:
+        return ConversationPhase.UNDERSTANDING
+    if turn_count <= 6:
+        return ConversationPhase.REFLECTING
+    return ConversationPhase.SUPPORTING

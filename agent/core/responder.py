@@ -1,0 +1,150 @@
+"""
+Response composer — the "thinking" agent.
+
+Takes the aggregated analysis + conversation history + RAG grounding and writes
+the empathetic reply. Uses the reasoning model (configurable) for nuanced
+synthesis. Crisis cases short-circuit to a deterministic, safe template.
+"""
+
+import re
+import asyncio
+from typing import List, Optional, Sequence
+
+from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
+
+from core.config import settings
+from core.llm import get_llm
+from core.enums import CrisisLevel, ConversationPhase, TriageAction, phase_for_turn
+from core.analysis import Analysis
+from prompts.system import (
+    get_system_prompt,
+    MoodType as PromptMoodType,
+    CrisisLevel as PromptCrisisLevel,
+)
+from prompts.templates import format_crisis_resources, RESPONSE_TEMPLATES
+
+try:
+    from rag.retriever import get_rag_context
+    RAG_AVAILABLE = True
+except ImportError:  # pragma: no cover
+    RAG_AVAILABLE = False
+
+    def get_rag_context(query: str) -> str:
+        return ""
+
+
+PHASE_GUIDANCE = {
+    ConversationPhase.UNDERSTANDING: (
+        "## CURRENT PHASE: UNDERSTANDING (Turn {turn})\n"
+        "Your PRIMARY goal is to ask ONE thoughtful, open question to understand "
+        "their situation better. Do NOT give advice yet."
+    ),
+    ConversationPhase.REFLECTING: (
+        "## CURRENT PHASE: REFLECTING (Turn {turn})\n"
+        "Reflect back what you've heard to show understanding, and check that you "
+        "understand correctly before moving on."
+    ),
+    ConversationPhase.SUPPORTING: (
+        "## CURRENT PHASE: SUPPORTING (Turn {turn})\n"
+        "You understand their situation. Offer one or two gentle insights or coping "
+        "strategies, grounded in what they specifically shared."
+    ),
+}
+
+
+def _latest_user(messages: Sequence[BaseMessage]) -> str:
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            return m.content
+    return ""
+
+
+def _strip_reasoning(text: str) -> str:
+    """Remove any <think>...</think> reasoning blocks some reasoning models emit."""
+    if not text:
+        return text
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+
+
+def _signals_context(analysis: Analysis) -> str:
+    s = analysis.signals
+    parts = [
+        f"- Detected mood: {s.mood.value} (tone: {s.tone})",
+        f"- User intent: {s.intent.value}",
+    ]
+    if s.is_sarcastic and s.intended_meaning:
+        parts.append(f"- Sarcasm detected — likely real meaning: {s.intended_meaning}")
+    if s.clinical_categories:
+        parts.append(f"- Possible themes (NOT a diagnosis): {', '.join(s.clinical_categories)}")
+    if s.health_signals:
+        parts.append(f"- Health cues: {', '.join(s.health_signals)}")
+    if s.fitness_signals:
+        parts.append(f"- Lifestyle cues: {', '.join(s.fitness_signals)}")
+    return (
+        "## Signals from analysis (use these to tailor your reply; do not list them back mechanically)\n"
+        + "\n".join(parts)
+    )
+
+
+async def compose(
+    analysis: Analysis,
+    messages: Sequence[BaseMessage],
+    turn_count: int,
+    *,
+    triage_action: Optional[TriageAction] = None,
+    region: str = "india",
+) -> str:
+    """Compose the assistant's reply for this turn."""
+    risk = analysis.safety.risk_level
+
+    # Crisis: deterministic, safe template (no LLM in the loop).
+    if risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+        return RESPONSE_TEMPLATES["crisis_immediate"].format(
+            crisis_resources=format_crisis_resources(region)
+        )
+
+    phase = phase_for_turn(turn_count)
+    context_blocks: List[str] = [
+        PHASE_GUIDANCE[phase].format(turn=turn_count),
+        _signals_context(analysis),
+    ]
+
+    if triage_action == TriageAction.SUGGEST_PROFESSIONAL:
+        context_blocks.append(
+            "## Guidance\nGently mention that speaking with a professional could help, "
+            "while staying warm and supportive. Do not push."
+        )
+
+    # RAG grounding (off the event loop).
+    latest = _latest_user(messages)
+    if RAG_AVAILABLE and latest:
+        try:
+            rag = await asyncio.to_thread(get_rag_context, latest)
+            if rag:
+                context_blocks.append(rag)
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ RAG retrieval error: {e}")
+
+    include_context = "\n\n".join(b for b in context_blocks if b)
+
+    system_prompt = get_system_prompt(
+        mood=PromptMoodType(analysis.signals.mood.value),
+        crisis_level=PromptCrisisLevel(risk.value),
+        include_context=include_context,
+    )
+
+    llm_messages: List[BaseMessage] = [SystemMessage(content=system_prompt)]
+    recent = messages[-12:] if len(messages) > 12 else list(messages)
+    llm_messages.extend(recent)
+
+    try:
+        resp = await get_llm().ainvoke(llm_messages, model=settings.groq_reasoning_model)
+        return _strip_reasoning(resp.content) or (
+            "I'm here with you. Can you tell me a little more about what's on your mind?"
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ composer error: {e}")
+        return (
+            "I hear you, and I want to understand better. "
+            "Can you tell me more about what's been on your mind?"
+        )
