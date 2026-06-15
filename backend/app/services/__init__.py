@@ -23,9 +23,9 @@ from app.services.chat import (
     end_session
 )
 
-from app.services.ai_bridge import (
-    send_message_to_agent,
-    check_agent_health
+from app.services.brain import (
+    process_message,
+    to_metadata,
 )
 
 __all__ = [
@@ -43,9 +43,9 @@ __all__ = [
     "mark_crisis_detected",
     "mark_escalated",
     "end_session",
-    # AI Bridge
-    "send_message_to_agent",
-    "check_agent_health",
+    # Brain (in-process agent)
+    "process_message",
+    "to_metadata",
 ]
 
 

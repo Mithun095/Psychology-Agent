@@ -1,11 +1,36 @@
-# Docker Compose for Psychology Agent
-# Run: docker-compose up --build
-
-version: '3.9'
+# Slim Docker Compose for Psychology Agent (merged service).
+#   docker compose up --build
+#
+# Services: backend (FastAPI + in-process multi-agent brain), frontend (Next.js),
+# mongo (database). The old separate `agent` and `redis` services were removed
+# when the brain was merged into the backend.
 
 services:
   # ============================================
-  # FRONTEND - Next.js (Thushara)
+  # BACKEND + AGENT BRAIN (one service)
+  # ============================================
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: psychology-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env                      # GROQ_API_KEYS, GOOGLE_API_KEY, PINECONE_*, JWT_SECRET, ...
+    environment:
+      - ENVIRONMENT=development
+      - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS
+    volumes:
+      - ./backend:/app/backend    # hot reload
+      - ./agent:/app/agent        # brain package
+    depends_on:
+      - mongo
+    networks:
+      - psychology-network
+
+  # ============================================
+  # FRONTEND - Next.js
   # ============================================
   frontend:
     build:
@@ -21,63 +46,10 @@ services:
     environment:
       - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:8000
-      - NEXT_PUBLIC_WS_URL=ws://localhost:8000
     depends_on:
       - backend
     networks:
       - psychology-network
-
-  # ============================================
-  # BACKEND - FastAPI (Vignesh)
-  # ============================================
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: psychology-backend
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/app
-    environment:
-      - ENVIRONMENT=development
-      - DATABASE_URL=mongodb://mongo:27017/psychology
-      - AGENT_URL=http://agent:8001
-      - REDIS_URL=redis://redis:6379
-    depends_on:
-      - mongo
-      - redis
-    networks:
-      - psychology-network
-
-  # ============================================
-  # AI AGENT - LangGraph (Myth)
-  # ============================================
-  agent:
-    build:
-      context: ./agent
-      dockerfile: Dockerfile
-    container_name: psychology-agent
-    ports:
-      - "8001:8001"
-    volumes:
-      - ./agent:/app
-      - agent-data:/app/data/raw # Persist downloaded data
-    environment:
-      - ENVIRONMENT=development
-      # For Ollama (local LLM)
-      - OLLAMA_HOST=http://host.docker.internal:11434
-      # For Groq (free tier)
-      - GROQ_API_KEY=${GROQ_API_KEY:-}
-      # For Google Gemini (free tier)
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
-      # For Pinecone (vector database)
-      - PINECONE_API_KEY=${PINECONE_API_KEY:-}
-      - PINECONE_INDEX_NAME=${PINECONE_INDEX_NAME:-psychology-mental-health}
-    networks:
-      - psychology-network
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
   # ============================================
   # DATABASE - MongoDB
@@ -92,24 +64,9 @@ services:
     networks:
       - psychology-network
 
-  # ============================================
-  # CACHE - Redis (for sessions & real-time)
-  # ============================================
-  redis:
-    image: redis:alpine
-    container_name: psychology-redis
-    ports:
-      - "6379:6379"
-    networks:
-      - psychology-network
-
-# ============================================
-# NETWORKS & VOLUMES
-# ============================================
 networks:
   psychology-network:
     driver: bridge
 
 volumes:
   mongo-data:
-  agent-data: # Persist downloaded training data

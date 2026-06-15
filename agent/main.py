@@ -21,7 +21,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from core.agent import run_agent, get_agent, create_initial_state, MoodType, CrisisLevel
-from core.config import settings, get_available_providers
+from core.config import settings
+from core.llm import get_available_providers
 
 
 # ============================================================================
@@ -42,9 +43,9 @@ async def lifespan(app: FastAPI):
     try:
         providers = get_available_providers()
         if providers:
-            print(f"✓ Available LLM providers: {[p.value for p in providers]}")
+            print(f"✓ Available LLM providers: {', '.join(providers)}")
         else:
-            print("⚠ No LLM providers available. Please configure Ollama, Groq, or Gemini.")
+            print("⚠ No LLM providers available. Set GROQ_API_KEYS (or GOOGLE_API_KEY) in .env.")
     except Exception as e:
         print(f"⚠ Could not check providers: {e}")
     
@@ -54,7 +55,15 @@ async def lifespan(app: FastAPI):
         print("✓ Agent initialized")
     except Exception as e:
         print(f"⚠ Agent initialization warning: {e}")
-    
+
+    # Preload the embedding model so the first chat isn't slow (best-effort).
+    try:
+        from rag.embeddings import get_embedding_model
+        get_embedding_model().embed("warmup")
+        print("✓ Embedding model preloaded")
+    except Exception as e:
+        print(f"⚠ Embedding preload skipped: {e}")
+
     print("✓ Server ready at http://localhost:8001")
     print("  Try: POST /chat with {\"message\": \"Hello\"}")
     
@@ -102,6 +111,11 @@ class ChatResponse(BaseModel):
     mood: str = Field(..., description="Detected mood")
     crisis_level: str = Field(..., description="Detected crisis level")
     should_escalate: bool = Field(..., description="Whether professional escalation is recommended")
+    requires_human: bool = Field(False, description="Whether a human professional should step in now")
+    triage_action: str = Field("continue", description="Triage decision for this turn")
+    intent: str = Field("other", description="Detected user intent")
+    is_sarcastic: bool = Field(False, description="Whether sarcasm was detected")
+    clinical_categories: list = Field(default_factory=list, description="Possible clinical themes (triage only, not a diagnosis)")
 
 
 class HealthResponse(BaseModel):
@@ -125,8 +139,7 @@ class SessionInfo(BaseModel):
 async def health_check():
     """Health check endpoint."""
     try:
-        providers = get_available_providers()
-        provider_list = [p.value for p in providers]
+        provider_list = get_available_providers()
     except Exception:
         provider_list = []
     
@@ -162,12 +175,19 @@ async def chat(request: ChatRequest):
         # Store updated state
         sessions[session_id] = result["state"]
         
+        analysis = result.get("analysis", {})
+        signals = analysis.get("signals", {})
         return ChatResponse(
             response=result["response"],
             session_id=session_id,
             mood=result["mood"],
             crisis_level=result["crisis_level"],
             should_escalate=result["should_escalate"],
+            requires_human=result.get("requires_human", False),
+            triage_action=result.get("triage_action", "continue"),
+            intent=result.get("intent", "other"),
+            is_sarcastic=bool(signals.get("is_sarcastic", False)),
+            clinical_categories=signals.get("clinical_categories", []),
         )
         
     except Exception as e:

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { sendChatMessage } from '../lib/api';
 
 interface Message {
     id: string;
@@ -6,6 +7,7 @@ interface Message {
     sender: 'user' | 'agent';
     mood?: string;
     crisisLevel?: string;
+    escalate?: boolean;
     timestamp: Date;
 }
 
@@ -14,6 +16,7 @@ export default function Home() {
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [sessionId, setSessionId] = useState<string | null>(null);
+    const [escalated, setEscalated] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const scrollToBottom = () => {
@@ -51,25 +54,13 @@ export default function Home() {
         setIsLoading(true);
 
         try {
-            const response = await fetch('http://localhost:8001/chat', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    message: input,
-                    session_id: sessionId,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to get response');
-            }
-
-            const data = await response.json();
+            const data = await sendChatMessage(input, sessionId);
 
             if (data.session_id && !sessionId) {
                 setSessionId(data.session_id);
+            }
+            if (data.should_escalate || data.requires_human) {
+                setEscalated(true);
             }
 
             const agentMessage: Message = {
@@ -78,6 +69,7 @@ export default function Home() {
                 sender: 'agent',
                 mood: data.mood,
                 crisisLevel: data.crisis_level,
+                escalate: data.should_escalate || data.requires_human,
                 timestamp: new Date(),
             };
 
@@ -134,6 +126,17 @@ export default function Home() {
                     </div>
                 </div>
             </header>
+
+            {/* Crisis / escalation banner */}
+            {escalated && (
+                <div className="bg-red-500/15 border-b border-red-500/40 px-6 py-3">
+                    <p className="max-w-4xl mx-auto text-sm text-red-100 text-center">
+                        ⚠️ It sounds like you may be going through something serious. Please reach out to a
+                        helpline for immediate human support — and if you&apos;re in danger right now, call your
+                        local emergency number.
+                    </p>
+                </div>
+            )}
 
             {/* Chat Container */}
             <main className="flex-1 overflow-hidden flex flex-col max-w-4xl mx-auto w-full">
