@@ -27,7 +27,7 @@ A **RAG-based, multi-agent mental-health triage companion** — the *first level
 | D2 | Specialist agents | Build **all four** chosen (Safety/Crisis+Mood, Sarcasm/Tone, Clinical classifier, Health+Fitness) **plus** the additional agents researched in §5. |
 | D3 | Run/deploy | **Slim docker-compose**: `backend (+agent)`, `frontend`, `mongo`. Drop Redis + the separate agent container. |
 | D4 | Phasing | **Recommended order:** Stabilize/clean → Multi-agent brain → Profile card + roles/handoff → Clean UI. |
-| D5 | LLM strategy | **Groq** primary with **multiple API keys + round-robin + 429 failover**; **Gemini** fallback; **Ollama** for local dev. Reasoning model for the composer; fast model for analyzers. |
+| D5 | LLM strategy | **Groq** primary: **multi-key round-robin + per-key 429 cool-down/failover** → **Gemini** fallback. **Ollama removed.** Per-role models: responder `llama-3.3-70b-versatile`, analyzers `llama-3.1-8b-instant`, reasoning/composer `openai/gpt-oss-120b`, guardrail `openai/gpt-oss-safeguard-20b`. |
 
 > ⚠️ These can change — if you revisit a decision, edit the row and note why.
 
@@ -160,7 +160,7 @@ Running 6 analyzers as 6 LLM calls per message is slow and burns rate limits. Mi
 ### Groq multi-key round-robin (`GroqKeyPool`)
 - `GROQ_API_KEYS` = comma-separated keys in `.env`.
 - Round-robin per request; on `429`/rate-limit mark that key cooling-down for N seconds and try the next; when all keys cool → fall back to Gemini.
-- Reasoning model options to verify on console.groq.com (availability shifts): `deepseek-r1-distill-llama-70b`, `openai/gpt-oss-20b` / `-120b`, current Qwen reasoning variants. **Keep the provider/model behind config so swaps are one line.**
+- **Chosen models** (verified available on Groq, 2026-06-15): responder `llama-3.3-70b-versatile`, analyzers `llama-3.1-8b-instant`, reasoning/composer `openai/gpt-oss-120b`, guardrail `openai/gpt-oss-safeguard-20b`. All behind config for one-line swaps.
 
 ---
 
@@ -248,7 +248,7 @@ psychology-agent/
 > **Not committed** — all Phase 0 changes are staged/working-tree only, for your review. Commit when ready.
 
 ### Phase 1 — Multi-Agent Brain + Thinking Models
-- [ ] LLM layer: `GroqKeyPool` (round-robin + 429 failover) → Gemini → Ollama; model behind config (§5, D5).
+- [x] LLM layer: `GroqKeyPool` (round-robin + per-key 429 cool-down) → Gemini fallback; per-role models in config; **Ollama removed**. `agent/core/llm.py`. *(done 2026-06-15)*
 - [ ] Analyzers as structured-output LLM calls: crisis (+keyword fast-path), mood, sarcasm, clinical, health/fitness, intent+summary — collapse non-safety into one call (§5 perf note).
 - [ ] Orchestrator: parallel fan-out → aggregate → triage → guardrail → RAG → responder (reasoning) → (optional critic).
 - [ ] Robust crisis/escalation (signal-fusion, not keyword-only); surface structured analysis in API/metadata.

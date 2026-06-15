@@ -10,6 +10,12 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings
 
+# Absolute path to the repo-root .env, so settings load regardless of CWD.
+_ROOT_ENV = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    ".env",
+)
+
 
 class RAGSettings(BaseSettings):
     """RAG configuration settings."""
@@ -29,7 +35,7 @@ class RAGSettings(BaseSettings):
     similarity_threshold: float = 0.7
     
     class Config:
-        env_file = ".env"
+        env_file = _ROOT_ENV
         env_file_encoding = "utf-8"
         extra = "ignore"
 

@@ -65,19 +65,15 @@ services:
       - agent-data:/app/data/raw # Persist downloaded data
     environment:
       - ENVIRONMENT=development
-      # For Ollama (local LLM)
-      - OLLAMA_HOST=http://host.docker.internal:11434
-      # For Groq (free tier)
-      - GROQ_API_KEY=${GROQ_API_KEY:-}
-      # For Google Gemini (free tier)
+      # Groq (primary, round-robin keys)
+      - GROQ_API_KEYS=${GROQ_API_KEYS:-}
+      # Google Gemini (fallback)
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
-      # For Pinecone (vector database)
+      # Pinecone (vector database)
       - PINECONE_API_KEY=${PINECONE_API_KEY:-}
-      - PINECONE_INDEX_NAME=${PINECONE_INDEX_NAME:-psychology-mental-health}
+      - PINECONE_INDEX_NAME=${PINECONE_INDEX_NAME:-psychology-agent-384}
     networks:
       - psychology-network
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
   # ============================================
   # DATABASE - MongoDB

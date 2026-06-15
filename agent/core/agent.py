@@ -83,7 +83,7 @@ from tools.crisis import detect_crisis, CrisisAssessment
 from tools.mood import analyze_mood, MoodAssessment
 from prompts.system import get_system_prompt, CRISIS_SYSTEM_PROMPT
 from prompts.templates import format_crisis_resources, RESPONSE_TEMPLATES
-from core.config import get_llm
+from core.llm import get_llm
 
 # RAG retriever for grounded responses
 try:

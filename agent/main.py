@@ -21,7 +21,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from core.agent import run_agent, get_agent, create_initial_state, MoodType, CrisisLevel
-from core.config import settings, get_available_providers
+from core.config import settings
+from core.llm import get_available_providers
 
 
 # ============================================================================
@@ -42,9 +43,9 @@ async def lifespan(app: FastAPI):
     try:
         providers = get_available_providers()
         if providers:
-            print(f"✓ Available LLM providers: {[p.value for p in providers]}")
+            print(f"✓ Available LLM providers: {', '.join(providers)}")
         else:
-            print("⚠ No LLM providers available. Please configure Ollama, Groq, or Gemini.")
+            print("⚠ No LLM providers available. Set GROQ_API_KEYS (or GOOGLE_API_KEY) in .env.")
     except Exception as e:
         print(f"⚠ Could not check providers: {e}")
     
@@ -125,8 +126,7 @@ class SessionInfo(BaseModel):
 async def health_check():
     """Health check endpoint."""
     try:
-        providers = get_available_providers()
-        provider_list = [p.value for p in providers]
+        provider_list = get_available_providers()
     except Exception:
         provider_list = []
     
