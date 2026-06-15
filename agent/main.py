@@ -55,7 +55,15 @@ async def lifespan(app: FastAPI):
         print("✓ Agent initialized")
     except Exception as e:
         print(f"⚠ Agent initialization warning: {e}")
-    
+
+    # Preload the embedding model so the first chat isn't slow (best-effort).
+    try:
+        from rag.embeddings import get_embedding_model
+        get_embedding_model().embed("warmup")
+        print("✓ Embedding model preloaded")
+    except Exception as e:
+        print(f"⚠ Embedding preload skipped: {e}")
+
     print("✓ Server ready at http://localhost:8001")
     print("  Try: POST /chat with {\"message\": \"Hello\"}")
     

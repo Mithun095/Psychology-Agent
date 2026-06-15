@@ -240,7 +240,7 @@ psychology-agent/
 - [x] Delete dead code: `core/state.py`, `memory/conversation.py`, `tools/escalation.py` (C1–C3). *(done)*
 - [ ] Dedup enums into `enums.py` (C4) — deferred to the merge to avoid double rework.
 - [~] All `Settings` now load the repo-root `.env` by absolute path (partial B6, fixes native key-loading); full single-`config.py` unification deferred to the merge. Added `.env.example`. *(partial done)*
-- [ ] Fix RAG: chunk-schema/metadata mismatch (B2), async retrieval + preload embeddings (B3).
+- [x] Fix RAG: dual-schema retriever (B2), off-thread retrieval + startup embedding preload (B3). *(done 2026-06-15)*
 - [ ] **Merge agent into backend**; route chat frontend → backend (authed) → brain → MongoDB; remove direct `:8001` calls; persist mood/crisis on messages (S3, B1, B4, B5).
 - [ ] Slim docker-compose (backend + frontend + mongo); lock CORS (S4).
 - [ ] Smoke tests + health checks; rewrite README/docs to match reality (C6).

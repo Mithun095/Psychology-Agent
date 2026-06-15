@@ -8,6 +8,7 @@ empathetic response generation.
 
 from typing import Dict, Any, Optional, List
 from enum import Enum
+import asyncio
 import uuid
 
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
@@ -235,7 +236,8 @@ async def generate_response_node(state: AgentState) -> Dict[str, Any]:
     rag_context = ""
     if RAG_AVAILABLE and latest_message:
         try:
-            rag_context = get_rag_context(latest_message)
+            # Run the (blocking) embed + vector query off the event loop.
+            rag_context = await asyncio.to_thread(get_rag_context, latest_message)
             if rag_context:
                 print(f"✓ Retrieved RAG context for response grounding")
         except Exception as e:

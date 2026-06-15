@@ -13,20 +13,26 @@ from .embeddings import embed_text
 
 @dataclass
 class RetrievedExample:
-    """A retrieved counseling example."""
+    """A retrieved item: a counseling Q/A record or a reference text chunk (e.g. PDF)."""
     id: str
-    question: str
-    response: str
-    topic: str
     source: str
     score: float  # Similarity score (0-1)
-    
+    question: str = ""
+    response: str = ""
+    text: str = ""
+    topic: str = "general"
+    page: Optional[int] = None
+
     def format_for_prompt(self) -> str:
-        """Format as context for the LLM prompt."""
-        return f"""**Similar Situation:**
-User said: "{self.question}"
-Counselor responded: "{self.response}"
-"""
+        """Format as context for the LLM prompt (handles both record types)."""
+        if self.question or self.response:
+            return (
+                "**Similar Situation:**\n"
+                f'User said: "{self.question}"\n'
+                f'Counselor responded: "{self.response}"\n'
+            )
+        where = f"source: {self.source}" + (f", p.{self.page}" if self.page else "")
+        return f"**Reference ({where}):**\n{self.text}\n"
 
 
 class MentalHealthRetriever:
@@ -100,11 +106,13 @@ class MentalHealthRetriever:
                 metadata = match.metadata or {}
                 examples.append(RetrievedExample(
                     id=match.id,
-                    question=metadata.get("question", ""),
-                    response=metadata.get("response", ""),
-                    topic=metadata.get("topic", "general"),
                     source=metadata.get("source", "unknown"),
                     score=match.score,
+                    question=metadata.get("question", ""),
+                    response=metadata.get("response", ""),
+                    text=metadata.get("text", ""),
+                    topic=metadata.get("topic", "general"),
+                    page=metadata.get("page"),
                 ))
         
         return examples
@@ -130,8 +138,8 @@ class MentalHealthRetriever:
             return ""
         
         context_parts = [
-            "\n## Relevant Counseling Examples",
-            "Here are some examples of how trained counselors have responded to similar situations:",
+            "\n## Relevant Knowledge & Examples",
+            "Grounding material retrieved for this message (counseling examples and/or reference texts):",
             ""
         ]
         
