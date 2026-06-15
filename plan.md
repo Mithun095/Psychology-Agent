@@ -1,0 +1,287 @@
+# Psychology Agent — Rebuild & Hardening Plan
+
+> **Status:** Planning complete (this document). Implementation not yet started.
+> **Owner:** Myth (Project Lead / AI) · **Last updated:** 2026-06-15
+> **This file is the source of truth.** Update the checkboxes and "Decisions Log" as work progresses so future sessions keep context.
+
+---
+
+## 0. What this project is
+
+A **RAG-based, multi-agent mental-health triage companion** — the *first level before a real psychologist*.
+
+- A person who can't reach a psychologist (night, no appointment, cost, stigma) can chat here.
+- Multiple specialist **agents analyze each message in parallel** — what the user *really* means: mood, sarcasm/tone, clinical issue type, physical-health/fitness signals, intent — and a **reasoning ("thinking") model** synthesizes an empathetic reply grounded in RAG.
+- If the conversation turns **extreme/suicidal**, it **escalates to a real psychologist** (human handoff), and always surfaces crisis resources.
+- Every user has a **Profile Card** (rolling summary of what they're going through, mood/risk trend, issue categories). **Only the user can share it** with a psychologist.
+- **Multi-role login:** normal user · psychologist · admin.
+- This is a **major engineering course project** — it must be correct, robust, and demoable, with a **clean, clinical UI**.
+
+---
+
+## 1. Decisions Log (locked in 2026-06-15)
+
+| # | Decision | Choice |
+|---|----------|--------|
+| D1 | Service topology | **Merge the standalone `agent/` service into the `backend/`** — the multi-agent brain becomes an in-process package the FastAPI backend calls. Fixes the broken bridge; auth/DB always enforced. |
+| D2 | Specialist agents | Build **all four** chosen (Safety/Crisis+Mood, Sarcasm/Tone, Clinical classifier, Health+Fitness) **plus** the additional agents researched in §5. |
+| D3 | Run/deploy | **Slim docker-compose**: `backend (+agent)`, `frontend`, `mongo`. Drop Redis + the separate agent container. |
+| D4 | Phasing | **Recommended order:** Stabilize/clean → Multi-agent brain → Profile card + roles/handoff → Clean UI. |
+| D5 | LLM strategy | **Groq** primary with **multiple API keys + round-robin + 429 failover**; **Gemini** fallback; **Ollama** for local dev. Reasoning model for the composer; fast model for analyzers. |
+
+> ⚠️ These can change — if you revisit a decision, edit the row and note why.
+
+---
+
+## 2. Current State — Honest Assessment
+
+### What exists and works
+- **Backend** (FastAPI + MongoDB + JWT + WebSocket): auth (register/login/anonymous), sessions, messages, user profile read/update, WS chat loop, AI bridge. Reasonable structure.
+- **Agent** (LangGraph, separate FastAPI on :8001): linear pipeline `analyze_mood → detect_crisis → check_escalation → generate_response`, with mood/crisis tools, psychology system prompts, response templates, and a Pinecone RAG retriever.
+- **RAG:** PDF + counseling-JSONL ingestion into Pinecone, local `all-MiniLM-L6-v2` embeddings (384-dim).
+- **Frontend:** a single, working dark-themed chat page (Next.js + Tailwind).
+- **Secrets hygiene (partial):** `.env` is **not** tracked and **never** entered git history. Good.
+
+### The core gap vs. the vision
+- **There is no multi-agent system.** It's a single linear graph. No sarcasm/clinical/health/intent analysis, no agent-to-agent communication, no reasoning model.
+- **No Profile Card, no roles beyond an `is_professional` boolean, no human handoff, no consent/sharing, no admin.**
+- **UI** is a single chat screen with a dark gradient — not the clean clinical product described, and no login/role/profile/dashboard pages.
+
+---
+
+## 3. Findings — Bugs, Security, Dead Code (fix these)
+
+### 🔴 Security
+| ID | Issue | Where | Fix |
+|----|-------|-------|-----|
+| S1 | **JWT signed with insecure default.** `config.py` reads `SECRET_KEY` but `.env` defines `JWT_SECRET` → the env value is ignored and the hardcoded `"your-secret-key-change-this-in-production"` is used. Anyone can forge tokens. | `backend/app/config.py:29`, `.env:41` | Read `JWT_SECRET` from env, no usable default, fail-fast in prod. |
+| S2 | **Live API keys sit in local `.env`** (Groq, Gemini, Pinecone) and were shared during planning. Not in git, but treat as exposed. | `.env` | **Rotate all three keys.** Keep only in `.env`; ship `.env.example` with placeholders. |
+| S3 | **Agent is unauthenticated and public**, and the **frontend calls it directly** (`localhost:8001/chat`), bypassing all backend auth/DB. | `agent/main.py`, `frontend/src/pages/index.tsx:54` | Resolved by **D1 merge** — chat goes frontend → backend (authed) → agent brain in-process. |
+| S4 | **CORS `allow_origins=["*"]` with `allow_credentials=True`** on the agent (invalid + permissive). | `agent/main.py:79` | Lock to known origins; backend already does this correctly. |
+| S5 | No rate limiting, no abuse/jailbreak guardrails, no medical-advice disclaimer (this is a health product → liability). | global | Add guardrail agent (§5), disclaimer, basic rate limiting, input caps. |
+
+### 🟠 Bugs / Integration
+| ID | Issue | Where | Fix |
+|----|-------|-------|-----|
+| B1 | **Backend→agent bridge is broken**: posts to `{AGENT_URL}/api/chat`, agent only serves `/chat` → guaranteed 404, always hits the error fallback. | `backend/app/services/ai_bridge.py:44` | Moot after merge; otherwise fix path + response shape. |
+| B2 | **RAG metadata mismatch**: PDF chunks store `{text,...}` but the retriever formats `metadata["question"]`/`["response"]` → PDF hits render blank in the prompt. | `rag/pdf_ingestion.py` vs `rag/retriever.py` | Normalize one chunk schema; have the retriever handle both `text` and `question/response`. |
+| B3 | **RAG retrieval blocks the event loop**: synchronous embedding + Pinecone query inside the async response node. First call also lazy-loads the embedding model (slow). | `agent/core/agent.py:238`, `rag/embeddings.py` | Run RAG in a threadpool / async; preload the embedding model at startup. |
+| B4 | **Agent response has no `metadata`**, but the WS handler reads `agent_response.get("metadata")` → always `None`; mood/crisis never persisted to messages. | `backend/app/api/v1/chat.py:228` | Return structured analysis from the brain and persist it. |
+| B5 | **Sessions are in-memory** in the agent (`sessions = {}`) → lost on restart, can't scale. | `agent/main.py:32` | Use MongoDB (already modeled) as the single store after merge. |
+| B6 | **`.env` not loaded in native run**: `start_project.sh` `cd`s into subdirs, but `pydantic-settings` reads `.env` relative to CWD (root). Keys silently missing locally. Also `DATABASE_URL` is set for native (`localhost`) but Docker needs `mongo`. | `start_project.sh`, both `config.py` | One unified settings + explicit env path; document Docker vs native URLs. |
+
+### 🟡 Dead code / Duplication / Clutter (verified imported nowhere)
+| ID | Item | Action |
+|----|------|--------|
+| C1 | `agent/core/state.py` — second `AgentState` definition, **unused**. | Delete; keep one state in the brain. |
+| C2 | `agent/memory/conversation.py` — Redis/in-memory store, **unused**. | Delete (Mongo is the store) or repurpose only if needed. |
+| C3 | `agent/tools/escalation.py` — richer escalation logic, **never imported**; graph uses a trivial inline check. | Fold its logic into the new Triage agent, then delete. |
+| C4 | `MoodType` / `CrisisLevel` enums **duplicated** across `agent.py`, `state.py`, `crisis.py`, `mood.py`, `escalation.py`, `system.py`. | One shared `enums.py`; import everywhere. |
+| C5 | **12 `.pyc` files are tracked** in git despite `.gitignore`. | `git rm -r --cached **/__pycache__`; confirm ignore. |
+| C6 | `shared/` is empty; `docs/PROJECT_DOCS.md` references files that don't exist (chat.tsx, ChatBubble, etc.); `myth-agent.md` still says "Cycology". | Remove/rewrite docs to match reality. |
+| C7 | Local `agent/venv` + `backend/venv` clutter the working tree (not tracked). | Leave a single documented venv strategy; ignore both. |
+
+---
+
+## 4. Target Architecture (after merge)
+
+```
+                ┌────────────────────────────────────────────────────┐
+   Browser ───► │ FRONTEND (Next.js, clean clinical UI, role-aware)   │
+                └───────────────┬────────────────────────────────────┘
+                       REST + WebSocket (JWT)
+                                │
+                ┌───────────────▼────────────────────────────────────┐
+                │ BACKEND (FastAPI) — single service                  │
+                │  API: auth · chat · profile · professionals · admin │
+                │  RBAC + sessions + persistence (MongoDB)            │
+                │                                                     │
+                │   ┌──── Agent Brain (LangGraph, in-process) ─────┐  │
+                │   │ 1. load history + profile context            │  │
+                │   │ 2. PARALLEL analyzers ─► structured signals  │  │
+                │   │      crisis · mood · sarcasm · clinical ·    │  │
+                │   │      health/fitness · intent+summary         │  │
+                │   │ 3. aggregate → 4. triage/escalation decision │  │
+                │   │ 5. guardrail/scope check                     │  │
+                │   │ 6. RAG retrieve (async)                      │  │
+                │   │ 7. responder (THINKING model) → reply        │  │
+                │   │ 8. (optional) reply critic                   │  │
+                │   │ 9. profile updater → persist signals/summary │  │
+                │   └──────────────────────────────────────────────┘  │
+                │   LLM layer: GroqKeyPool(round-robin+429 failover)  │
+                │              → Gemini fallback → Ollama (dev)       │
+                └───────┬───────────────────────────┬────────────────┘
+                        │                           │
+                 ┌──────▼──────┐            ┌────────▼────────┐
+                 │  MongoDB    │            │ Pinecone (RAG)  │
+                 │ users/...   │            │ (or local FAISS)│
+                 └─────────────┘            └─────────────────┘
+```
+
+**Human handoff:** when triage = *immediate*, mark the session escalated, push it to a professional queue, notify available psychologists (WS / dashboard), and let a professional **take over** the live session (bot steps back). Crisis resources are shown immediately regardless.
+
+---
+
+## 5. The Multi-Agent Brain (the heart)
+
+You picked all four analyzers and asked me to research what else helps. Final recommended roster:
+
+### Analyzer agents (run in parallel — fan-out)
+| Agent | Status | Output (structured JSON) | Why |
+|-------|--------|--------------------------|-----|
+| **Safety / Crisis** | chosen · essential | `risk_level`, `signals`, `requires_human` | Detects suicide/self-harm/imminent danger. Drives human handoff. Keep an LLM call **and** a keyword fast-path as a safety net. |
+| **Mood / Sentiment** | chosen | `mood`, `valence(-1..1)`, `intensity` | Emotional state; feeds tone + profile trend. |
+| **Sarcasm / Tone** | chosen | `is_sarcastic`, `tone`, `literal_vs_intended` | So the bot reads real meaning, not literal words. |
+| **Clinical Issue Classifier** | chosen | `categories[]` (anxiety, depression, trauma, stress, relationship, grief, …), `confidence` | Maps the issue type; powers the Profile Card. *Triage label only — never a diagnosis.* |
+| **Health & Fitness / Lifestyle** | chosen | `physical_signals`, `sleep`, `activity`, `substances` | Physical factors that affect mental state. |
+| **Intent & Summary** | **added** | `intent` (vent / advice / info / crisis / smalltalk), `turn_summary`, `key_facts[]` | Routes the conversation and continuously updates the rolling profile summary. |
+
+### Control / decision agents
+| Agent | Status | Role |
+|-------|--------|------|
+| **Triage / Escalation Decision** | **added** | Fuses all signals → action: `continue` · `offer_resources` · `suggest_professional` · `immediate_human_handoff`. Replaces the brittle keyword-only check (absorbs `escalation.py` logic). |
+| **Guardrail / Scope & Moderation** | **added** | Keeps the bot in scope (support, not diagnosis/medication), blocks jailbreaks/harmful requests, enforces the disclaimer. Runs on input and optionally on the drafted reply. |
+
+### Generation & persistence
+| Agent | Status | Role |
+|-------|--------|------|
+| **Response Composer (THINKING model)** | core | The main responder. Synthesizes signals + RAG + history into an empathetic, phase-appropriate reply using a Groq reasoning model. |
+| **Reply Critic** | optional | Lightweight self-check (safety/empathy/scope) before sending. Adds latency/cost — enable for the demo, flag-gate otherwise. |
+| **Profile Summarizer / Updater** | **added** | Writes signals + updated rolling summary, risk trend, and issue categories to the user's Profile Card. |
+
+### ⚙️ Performance note (important for a "best working" build)
+Running 6 analyzers as 6 LLM calls per message is slow and burns rate limits. Mitigations:
+- **Collapse the non-safety analyzers into ONE structured LLM call** that returns all of mood/sarcasm/clinical/health/intent as a single JSON object.
+- **Keep Safety/Crisis as its own dedicated call** (reliability) **+ keyword fast-path** (instant, zero-cost short-circuit).
+- Run the two calls **concurrently** (`asyncio.gather`).
+- Use a **fast small model** (e.g. `llama-3.1-8b-instant`) for analysis, a **reasoning model** for the composer.
+- Enforce JSON via structured output / function calling + Pydantic validation.
+
+### Groq multi-key round-robin (`GroqKeyPool`)
+- `GROQ_API_KEYS` = comma-separated keys in `.env`.
+- Round-robin per request; on `429`/rate-limit mark that key cooling-down for N seconds and try the next; when all keys cool → fall back to Gemini.
+- Reasoning model options to verify on console.groq.com (availability shifts): `deepseek-r1-distill-llama-70b`, `openai/gpt-oss-20b` / `-120b`, current Qwen reasoning variants. **Keep the provider/model behind config so swaps are one line.**
+
+---
+
+## 6. Profile Card, Roles & Human Handoff
+
+### Roles & RBAC
+- Roles: `user` (default) · `professional` · `admin`.
+- **Professionals are admin-verified** (`is_verified`) — never let anyone self-claim a clinician on a health product.
+- Add an RBAC dependency (`require_role(...)`); role-aware login + dashboards.
+
+### Profile Card (`profiles` collection, keyed by user)
+- `rolling_summary`, `current_risk`, `mood_trend[]`, `issue_categories[]`, `key_facts[]`, `updated_at`, history snapshots.
+- Maintained by the **Profile Updater** agent.
+- **Consent-gated sharing** (`consents` collection): default **private**; the **user** grants a specific professional access *or* generates a **time-limited share token**. Admin oversight is available per your request — **note the privacy caveat** and log all profile access.
+- Professional dashboard: shared + escalated clients → view card (and transcript only with consent).
+
+### Escalation / handoff
+- `escalations` queue; notify available professionals (WS/badge); professional **takes over** the live session; bot steps back; crisis resources always shown.
+
+---
+
+## 7. Proposed Folder Structure (post-merge)
+
+```
+psychology-agent/
+├── backend/                         # single Python service (API + agent brain)
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── config.py                # ONE settings source of truth
+│   │   ├── api/v1/                  # auth, chat, users, profile, professionals, admin, appointments
+│   │   ├── core/                    # security, deps, rbac
+│   │   ├── models/                  # user, session, message, profile, professional, consent, escalation
+│   │   ├── schemas/
+│   │   ├── services/                # auth, chat, profile, escalation
+│   │   ├── agent/                   # ← merged brain
+│   │   │   ├── orchestrator.py      # LangGraph graph
+│   │   │   ├── state.py             # single AgentState
+│   │   │   ├── enums.py             # one MoodType/CrisisLevel/...
+│   │   │   ├── analyzers/           # crisis, mood, sarcasm, clinical, health_fitness, intent_summary
+│   │   │   ├── triage.py
+│   │   │   ├── guardrails.py
+│   │   │   ├── responder.py         # thinking-model composer
+│   │   │   ├── critic.py            # optional
+│   │   │   ├── profile_updater.py
+│   │   │   ├── prompts/             # system + templates
+│   │   │   ├── llm/                 # provider layer + GroqKeyPool
+│   │   │   └── rag/                 # config, embeddings, ingestion (fixed), retriever
+│   │   └── utils/                   # database, websocket
+│   ├── data/                        # PDFs + datasets (large → gitignored)
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/                        # Next.js — clean clinical, multi-page, role-aware
+│   └── src/{pages,components,hooks,lib,styles}
+├── docker-compose.yml               # slim: backend, frontend, mongo
+├── .env.example                     # placeholders only
+├── plan.md                          # this file
+└── README.md                        # rewritten to match reality
+```
+
+---
+
+## 8. Clean Clinical UI (Phase 3)
+
+- **Look:** light, calm, trustworthy (soft blue/green/neutral), strong typography, generous spacing — a healthcare product, not the current dark gradient. Accessible (WCAG AA), mobile-responsive.
+- **Consider** a component kit (e.g., shadcn/ui) for fast, consistent polish.
+- **Pages:** landing · login/register (role-aware, anonymous option) · chat (subtle mood/phase chips, crisis banner, disclaimer) · profile card (user view + share controls) · professional dashboard · admin dashboard.
+- **Wiring:** all via the backend (REST + WS) — never the agent directly.
+
+---
+
+## 9. Phased Roadmap (recommended order — D4)
+
+### Phase 0 — Stabilize & Clean (foundation)
+- [x] Fix `JWT_SECRET` loading + fail-fast in prod (S1) — backend reads `JWT_SECRET` now; strong 64-char dev secret set in local `.env`. *(done 2026-06-15)*
+- [ ] Rotate Groq/Gemini/Pinecone keys (S2) — **USER ACTION**: keys were exposed during review; rotate them on the provider consoles, then update `.env`.
+- [x] `git rm --cached` the 12 tracked `.pyc`; ignores confirmed (C5). *(done)*
+- [x] Delete dead code: `core/state.py`, `memory/conversation.py`, `tools/escalation.py` (C1–C3). *(done)*
+- [ ] Dedup enums into `enums.py` (C4) — deferred to the merge to avoid double rework.
+- [~] All `Settings` now load the repo-root `.env` by absolute path (partial B6, fixes native key-loading); full single-`config.py` unification deferred to the merge. Added `.env.example`. *(partial done)*
+- [ ] Fix RAG: chunk-schema/metadata mismatch (B2), async retrieval + preload embeddings (B3).
+- [ ] **Merge agent into backend**; route chat frontend → backend (authed) → brain → MongoDB; remove direct `:8001` calls; persist mood/crisis on messages (S3, B1, B4, B5).
+- [ ] Slim docker-compose (backend + frontend + mongo); lock CORS (S4).
+- [ ] Smoke tests + health checks; rewrite README/docs to match reality (C6).
+
+> **Not committed** — all Phase 0 changes are staged/working-tree only, for your review. Commit when ready.
+
+### Phase 1 — Multi-Agent Brain + Thinking Models
+- [ ] LLM layer: `GroqKeyPool` (round-robin + 429 failover) → Gemini → Ollama; model behind config (§5, D5).
+- [ ] Analyzers as structured-output LLM calls: crisis (+keyword fast-path), mood, sarcasm, clinical, health/fitness, intent+summary — collapse non-safety into one call (§5 perf note).
+- [ ] Orchestrator: parallel fan-out → aggregate → triage → guardrail → RAG → responder (reasoning) → (optional critic).
+- [ ] Robust crisis/escalation (signal-fusion, not keyword-only); surface structured analysis in API/metadata.
+- [ ] Disclaimer + basic rate limiting + input caps (S5).
+
+### Phase 2 — Profile Card + Roles + Human Handoff
+- [ ] Roles + RBAC; admin-verified professionals; admin role (§6).
+- [ ] `profiles` collection + Profile Updater (rolling summary, risk trend, categories).
+- [ ] Consent model + share tokens; user-controlled sharing; access logging.
+- [ ] Professional dashboard (shared/escalated clients; card + consented transcript); live takeover via WS; escalation queue + notifications.
+
+### Phase 3 — Clean Clinical UI
+- [ ] Redesign per §8; multi-page; role-aware; profile card UI; dashboards; crisis banner; responsive/accessible.
+
+### Phase 4 — Polish & Extras (future / nice-to-have)
+- [ ] Real appointments; mood journal/tracker; analytics; multilingual; voice.
+- [ ] Agent **evaluation harness** (quality/safety regression tests) + observability (e.g., LangSmith).
+- [ ] Data-retention controls + encryption-at-rest review; deployment (Vercel + Render/Fly) + CI.
+
+---
+
+## 10. Open Questions (decide before/while building)
+- **Vector DB:** stay on Pinecone, or switch RAG to local **FAISS/Chroma** to drop an external dependency for the demo? (Lower ops, fully free, offline.)
+- **Anonymous users + Profile Card:** anonymous accounts have no recovery — how should their profile/consent work if they clear the session?
+- **Professional verification:** what proof/flow does admin use to verify a clinician (for the course demo, a manual admin toggle is fine)?
+- **Reasoning-model cost/latency budget:** is the slower thinking model acceptable for the composer, or reserve it for triage only?
+- **Region for crisis resources:** auto-detect vs. user setting (currently hardcoded to India).
+
+---
+
+## 11. Quick Wins (safe to do anytime, low risk)
+- Rotate the three API keys (do this first).
+- Untrack `.pyc`; tidy `.gitignore`.
+- Delete the three dead modules + dedup enums.
+- Add `.env.example` with placeholders; remove secrets-shaped defaults from code.
+- Fix the `JWT_SECRET` mismatch (one-line, closes a real auth hole).

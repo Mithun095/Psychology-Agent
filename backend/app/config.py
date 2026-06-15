@@ -5,8 +5,18 @@ Loads settings from .env file
 Author: Vignesh (Backend Developer)
 """
 
+import os
+
 from pydantic_settings import BaseSettings
+from pydantic import model_validator
 from typing import List
+
+# Absolute path to the repo-root .env, so settings load regardless of CWD
+# (the backend runs from backend/, but .env lives at the repo root).
+_ROOT_ENV = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    ".env",
+)
 
 
 class Settings(BaseSettings):
@@ -26,7 +36,9 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://redis:6379"
     
     # JWT Settings
-    SECRET_KEY: str = "your-secret-key-change-this-in-production"
+    # Loaded from the JWT_SECRET env var. The default is for LOCAL DEV ONLY; the
+    # validator below refuses weak/default secrets when ENVIRONMENT=production.
+    JWT_SECRET: str = "dev-only-insecure-change-me"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
     
@@ -39,10 +51,26 @@ class Settings(BaseSettings):
     # App Settings
     APP_NAME: str = "Psychology Agent"
     API_V1_PREFIX: str = "/api/v1"
-    
+
+    @model_validator(mode="after")
+    def _reject_weak_secret_in_prod(self):
+        weak = {
+            "",
+            "dev-only-insecure-change-me",
+            "your-secret-key-change-this-in-production",
+            "your-super-secret-key-change-me",
+        }
+        if self.ENVIRONMENT == "production" and self.JWT_SECRET in weak:
+            raise ValueError(
+                "JWT_SECRET must be set to a strong, unique value when "
+                "ENVIRONMENT=production (set it in your .env)."
+            )
+        return self
+
     class Config:
-        env_file = ".env"
+        env_file = _ROOT_ENV
         case_sensitive = True
+        extra = "ignore"  # ignore agent-only keys (GROQ_*, PINECONE_*, ...) in the shared .env
 
 
 # Global settings instance
