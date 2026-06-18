@@ -47,9 +47,9 @@ class Settings(BaseSettings):
     # General responder (non-reasoning default / safe fallback).
     groq_model: str = "llama-3.3-70b-versatile"
     # THINKING models — distinct reasoners so the agents deliberate with diversity:
-    groq_reasoning_model: str = "openai/gpt-oss-120b"            # response composer
-    groq_triage_model: str = "deepseek-r1-distill-llama-70b"    # triage / escalation reasoning
-    groq_critic_model: str = "qwen/qwen3-32b"                   # reply critic
+    groq_reasoning_model: str = "openai/gpt-oss-120b"   # response composer
+    groq_triage_model: str = "openai/gpt-oss-20b"       # triage / escalation reasoning
+    groq_critic_model: str = "qwen/qwen3-32b"           # reply critic
     # Safety / scope guardrail.
     groq_guard_model: str = "openai/gpt-oss-safeguard-20b"
 
