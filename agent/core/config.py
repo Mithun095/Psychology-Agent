@@ -1,9 +1,15 @@
 """
 Configuration for the Psychology Agent.
 
-LLM provider: **Groq** (primary, multi-key round-robin) with **Gemini** as the
-fallback. The actual LLM routing lives in `core.llm`; this module only holds
-settings. (Ollama support has been removed.)
+LLM provider: **Groq only**. Inference is spread across a pool of Groq API keys
+consumed round-robin, so a fleet of free-tier keys behaves like one higher-limit
+key. There is no third-party fallback — when every key is cooling down we surface
+a clear error and the agent degrades gracefully.
+
+The multi-agent brain is heterogeneous on purpose: different *thinking* models are
+assigned to different reasoning roles (triage, composer, critic) so the agents
+genuinely deliberate with diverse models rather than one model talking to itself.
+The actual routing lives in `core.llm`; this module only holds settings.
 """
 
 import os
@@ -21,25 +27,36 @@ _ROOT_ENV = os.path.join(
 
 
 class Settings(BaseSettings):
-    """Agent configuration settings."""
+    """Agent configuration settings (Groq-only)."""
 
     # Environment
     environment: str = "development"
 
-    # --- Groq (primary) ----------------------------------------------------
-    # Preferred: a comma-separated list of keys for round-robin + rate-limit failover.
+    # --- Groq key pool -----------------------------------------------------
+    # Preferred: a comma-separated list of keys (up to ~10) for round-robin +
+    # rate-limit failover. Add more keys to raise the effective throughput.
     groq_api_keys: Optional[str] = None
     # Legacy single key (still honoured when the list above is empty).
     groq_api_key: Optional[str] = None
-    groq_model: str = "llama-3.3-70b-versatile"                  # default responder
-    groq_fast_model: str = "llama-3.1-8b-instant"               # cheap analyzers (Phase 1)
-    groq_reasoning_model: str = "openai/gpt-oss-120b"           # thinking/composer (reasoning)
-    groq_guard_model: str = "openai/gpt-oss-safeguard-20b"      # safety/scope guardrail (Phase 1)
-    groq_cooldown_seconds: int = 60                             # per-key cool-down after a 429
+    groq_cooldown_seconds: int = 60          # per-key cool-down after a 429
+    groq_max_retries_per_call: int = 3       # transient (non-429) retries before giving up
 
-    # --- Google Gemini (fallback) -----------------------------------------
-    google_api_key: Optional[str] = None
-    gemini_model: str = "gemini-1.5-flash"
+    # --- Per-role models (all Groq-hosted; one-line swappable) -------------
+    # Fast worker model for the parallel analyzers / classification.
+    groq_fast_model: str = "llama-3.1-8b-instant"
+    # General responder (non-reasoning default / safe fallback).
+    groq_model: str = "llama-3.3-70b-versatile"
+    # THINKING models — distinct reasoners so the agents deliberate with diversity:
+    groq_reasoning_model: str = "openai/gpt-oss-120b"            # response composer
+    groq_triage_model: str = "deepseek-r1-distill-llama-70b"    # triage / escalation reasoning
+    groq_critic_model: str = "qwen/qwen3-32b"                   # reply critic
+    # Safety / scope guardrail.
+    groq_guard_model: str = "openai/gpt-oss-safeguard-20b"
+
+    # --- Orchestration toggles --------------------------------------------
+    enable_critic: bool = True               # run the Reply Critic + one revise pass
+    enable_llm_triage: bool = True           # use the reasoning-model triage (safety floor still applies)
+    enable_trace: bool = True                # collect a per-request multi-agent trace
 
     # --- Agent generation defaults ----------------------------------------
     max_conversation_turns: int = 50

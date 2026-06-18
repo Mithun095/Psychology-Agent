@@ -1,30 +1,32 @@
 """
-LLM routing layer for the Psychology Agent.
+LLM routing layer for the Psychology Agent — **Groq only**.
 
-Primary provider: **Groq**, using a pool of API keys consumed **round-robin**.
-When a key hits its rate limit (HTTP 429) it is put on a short cool-down and the
-next key is tried automatically. When every Groq key is missing or cooling down,
-we fall back to **Google Gemini**.
+Inference is spread across a pool of Groq API keys consumed **round-robin**. When
+a key hits its rate limit (HTTP 429) it is parked on a short cool-down (honouring
+the provider's `retry-after` when present) and the next key is tried. Transient
+errors are retried a few times across keys. When every key is cooling down we
+raise a clear error — there is no third-party fallback by design.
 
-(Ollama / local-dev fallback has been removed.)
+Add more keys to `GROQ_API_KEYS` (comma-separated, up to ~10) to raise the
+effective throughput: N free-tier keys behave like one key with N× the limit.
 
-The agent calls `get_llm()` and then `await router.ainvoke(messages)`. The router
-exposes an `ainvoke` compatible with how LangChain chat models are used here.
+The agent calls `get_llm()` then `await router.ainvoke(messages)` /
+`router.astructured(messages, schema)`.
 """
 
 import json
 import re
 import time
 import threading
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
-from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 
 from core.config import settings
 
 
 def _is_rate_limit(err: Exception) -> bool:
-    """Best-effort detection of a rate-limit (429) error across providers/SDKs."""
+    """Best-effort detection of a rate-limit (429) error across SDKs."""
     status = getattr(err, "status_code", None)
     if status is None:
         status = getattr(getattr(err, "response", None), "status_code", None)
@@ -32,6 +34,22 @@ def _is_rate_limit(err: Exception) -> bool:
         return True
     text = str(err).lower()
     return any(s in text for s in ("rate limit", "rate_limit", "429", "too many requests"))
+
+
+def _retry_after_seconds(err: Exception) -> Optional[float]:
+    """Pull a retry-after hint from a 429 (header or 'try again in 7.5s' message)."""
+    resp = getattr(err, "response", None)
+    headers = getattr(resp, "headers", None)
+    if headers:
+        for h in ("retry-after", "Retry-After", "x-ratelimit-reset-tokens"):
+            val = headers.get(h) if hasattr(headers, "get") else None
+            if val:
+                try:
+                    return float(re.sub(r"[^\d.]", "", str(val)) or 0) or None
+                except ValueError:
+                    pass
+    m = re.search(r"try again in ([\d.]+)\s*s", str(err).lower())
+    return float(m.group(1)) if m else None
 
 
 def _parse_json_object(text: str) -> dict:
@@ -64,6 +82,13 @@ class GroqKeyPool:
     def __len__(self) -> int:
         return len(self._keys)
 
+    def index_of(self, key: str) -> int:
+        """Stable 1-based position of a key in the pool (for tracing/observability)."""
+        try:
+            return self._keys.index(key) + 1
+        except ValueError:
+            return 0
+
     def candidates(self) -> List[str]:
         """Keys to try this request, in round-robin order, skipping cooling keys."""
         now = time.time()
@@ -75,18 +100,32 @@ class GroqKeyPool:
             self._idx = (self._idx + 1) % n  # advance the round-robin pointer
         return [k for k in order if self._cooling.get(k, 0.0) <= now]
 
-    def mark_rate_limited(self, key: str) -> None:
+    def mark_rate_limited(self, key: str, retry_after: Optional[float] = None) -> None:
         with self._lock:
-            self._cooling[key] = time.time() + self._cooldown
+            self._cooling[key] = time.time() + (retry_after or self._cooldown)
+
+    def stats(self) -> dict:
+        """Snapshot for health checks: total keys and how many are cooling now."""
+        now = time.time()
+        with self._lock:
+            cooling = sum(1 for t in self._cooling.values() if t > now)
+            return {"total_keys": len(self._keys), "cooling": cooling,
+                    "available": len(self._keys) - cooling}
 
 
 class LLMRouter:
-    """Invoke Groq (round-robin keys, 429 failover), then fall back to Gemini."""
+    """Invoke Groq with round-robin keys + 429 failover. No other providers."""
 
     def __init__(self):
         self._pool = GroqKeyPool(settings.groq_keys, settings.groq_cooldown_seconds)
+        # Set by the active request via use_trace(); see core.trace.
+        self._trace = None
 
-    # --- provider builders -------------------------------------------------
+    @property
+    def pool(self) -> GroqKeyPool:
+        return self._pool
+
+    # --- provider builder --------------------------------------------------
     def _groq(self, api_key: str, model: str, temperature: float, max_tokens: int):
         from langchain_groq import ChatGroq
 
@@ -97,46 +136,40 @@ class LLMRouter:
             max_tokens=max_tokens,
         )
 
-    def _gemini(self, model: str, temperature: float, max_tokens: int):
-        if not settings.google_api_key:
-            return None
-        from langchain_google_genai import ChatGoogleGenerativeAI
-
-        return ChatGoogleGenerativeAI(
-            google_api_key=settings.google_api_key,
-            model=model,
-            temperature=temperature,
-            max_output_tokens=max_tokens,
-        )
-
     # --- core round-robin runner ------------------------------------------
-    async def _run(self, make_model, messages):
-        """Try each available Groq key (round-robin), then Gemini.
-
-        `make_model(provider, key)` returns a ready-to-invoke chat model
-        (or None when an unavailable Gemini is requested).
-        """
-        last_err: Optional[Exception] = None
-        for api_key in self._pool.candidates():
-            try:
-                return await make_model("groq", api_key).ainvoke(messages)
-            except Exception as e:  # noqa: BLE001 - classified below
-                if _is_rate_limit(e):
-                    self._pool.mark_rate_limited(api_key)
-                    last_err = e
-                    continue
-                raise
-
-        gemini = make_model("gemini", None)
-        if gemini is not None:
-            return await gemini.ainvoke(messages)
-
-        if len(self._pool) == 0:
+    async def _run(self, model: str, temperature: float, max_tokens: int, messages):
+        """Try each available Groq key (round-robin) with bounded transient retries."""
+        candidates = self._pool.candidates()
+        if not candidates:
+            if len(self._pool) == 0:
+                raise RuntimeError(
+                    "No Groq API keys configured. Set GROQ_API_KEYS (comma-separated) in .env."
+                )
             raise RuntimeError(
-                "No Groq API keys configured. Set GROQ_API_KEYS (comma-separated) in .env."
+                "All Groq keys are currently rate-limited (cooling down). "
+                "Add more keys to GROQ_API_KEYS or wait for the cool-down to clear."
             )
+
+        last_err: Optional[Exception] = None
+        transient_left = settings.groq_max_retries_per_call
+        for api_key in candidates:
+            try:
+                model_obj = self._groq(api_key, model, temperature, max_tokens)
+                return await model_obj.ainvoke(messages)
+            except Exception as e:  # noqa: BLE001 - classified below
+                last_err = e
+                if _is_rate_limit(e):
+                    self._pool.mark_rate_limited(api_key, _retry_after_seconds(e))
+                    continue
+                # Transient (network/5xx): retry on the next key a bounded number of times.
+                transient_left -= 1
+                if transient_left <= 0:
+                    raise
+                continue
+
         raise RuntimeError(
-            "All Groq keys are rate-limited and no Gemini fallback is configured."
+            "All Groq keys failed for this request (rate-limited or erroring). "
+            "Add more keys to GROQ_API_KEYS."
         ) from last_err
 
     # --- public API --------------------------------------------------------
@@ -148,17 +181,11 @@ class LLMRouter:
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
     ):
-        """Free-text generation with Groq key round-robin + Gemini failover."""
+        """Free-text generation with Groq key round-robin failover."""
         model = model or settings.groq_model
         temperature = settings.temperature if temperature is None else temperature
         max_tokens = max_tokens or settings.max_tokens
-
-        def make(provider: str, key: Optional[str]):
-            if provider == "groq":
-                return self._groq(key, model, temperature, max_tokens)
-            return self._gemini(settings.gemini_model, temperature, max_tokens)
-
-        return await self._run(make, messages)
+        return await self._run(model, temperature, max_tokens, messages)
 
     async def astructured(
         self,
@@ -178,20 +205,13 @@ class LLMRouter:
         model = model or settings.groq_fast_model
         max_tokens = max_tokens or settings.max_tokens
 
-        # The caller's system prompt describes the exact JSON fields; here we just
-        # nudge for clean JSON output (plain values, no prose/fences).
         nudge = HumanMessage(content=(
             "Respond with ONLY the JSON object described — plain JSON values "
             "(strings, numbers, booleans, arrays), no prose and no code fences."
         ))
         msgs = list(messages) + [nudge]
 
-        def make(provider: str, key: Optional[str]):
-            if provider == "groq":
-                return self._groq(key, model, temperature, max_tokens)
-            return self._gemini(settings.gemini_model, temperature, max_tokens)
-
-        resp = await self._run(make, msgs)
+        resp = await self._run(model, temperature, max_tokens, msgs)
         text = resp.content if hasattr(resp, "content") else str(resp)
         try:
             return schema(**_parse_json_object(text))
@@ -218,9 +238,4 @@ def get_llm() -> LLMRouter:
 
 def get_available_providers() -> List[str]:
     """Which providers are configured right now (for health checks / startup logs)."""
-    providers: List[str] = []
-    if settings.groq_keys:
-        providers.append("groq")
-    if settings.google_api_key:
-        providers.append("gemini")
-    return providers
+    return ["groq"] if settings.groq_keys else []

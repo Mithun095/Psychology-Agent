@@ -17,7 +17,7 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - .env                      # GROQ_API_KEYS, GOOGLE_API_KEY, PINECONE_*, JWT_SECRET, ...
+      - .env                      # GROQ_API_KEYS, PINECONE_*, JWT_SECRET, ...
     environment:
       - ENVIRONMENT=development
       - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS

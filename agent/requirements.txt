@@ -9,13 +9,8 @@ langgraph>=0.0.20
 langchain-core>=0.1.0
 langchain-community>=0.0.20
 
-# LLM Providers (FREE options)
+# LLM Provider — Groq only (round-robin key pool; no third-party fallback)
 langchain-groq>=0.0.1       # Groq free tier
-langchain-google-genai>=0.0.5  # Google Gemini free
-ollama>=0.1.0               # Local Ollama
-
-# Memory & State
-redis>=5.0.0
 
 # HTTP & Configuration
 httpx>=0.26.0

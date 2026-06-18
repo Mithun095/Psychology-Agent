@@ -43,9 +43,11 @@ async def lifespan(app: FastAPI):
     try:
         providers = get_available_providers()
         if providers:
-            print(f"✓ Available LLM providers: {', '.join(providers)}")
+            from core.llm import get_router
+            stats = get_router().pool.stats()
+            print(f"✓ LLM provider: groq · {stats['total_keys']} key(s) in round-robin pool")
         else:
-            print("⚠ No LLM providers available. Set GROQ_API_KEYS (or GOOGLE_API_KEY) in .env.")
+            print("⚠ No Groq keys available. Set GROQ_API_KEYS (comma-separated) in .env.")
     except Exception as e:
         print(f"⚠ Could not check providers: {e}")
     
