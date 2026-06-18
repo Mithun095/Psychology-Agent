@@ -1,7 +1,7 @@
 # Psychology Agent — Rebuild & Hardening Plan
 
-> **Status:** Planning complete (this document). Implementation not yet started.
-> **Owner:** Myth (Project Lead / AI) · **Last updated:** 2026-06-15
+> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/handoff) ▶ in progress.
+> **Owner:** Myth (Project Lead / AI) · **Last updated:** 2026-06-18
 > **This file is the source of truth.** Update the checkboxes and "Decisions Log" as work progresses so future sessions keep context.
 
 ---
@@ -27,7 +27,8 @@ A **RAG-based, multi-agent mental-health triage companion** — the *first level
 | D2 | Specialist agents | Build **all four** chosen (Safety/Crisis+Mood, Sarcasm/Tone, Clinical classifier, Health+Fitness) **plus** the additional agents researched in §5. |
 | D3 | Run/deploy | **Slim docker-compose**: `backend (+agent)`, `frontend`, `mongo`. Drop Redis + the separate agent container. |
 | D4 | Phasing | **Recommended order:** Stabilize/clean → Multi-agent brain → Profile card + roles/handoff → Clean UI. |
-| D5 | LLM strategy | **Groq** primary: **multi-key round-robin + per-key 429 cool-down/failover** → **Gemini** fallback. **Ollama removed.** Per-role models: responder `llama-3.3-70b-versatile`, analyzers `llama-3.1-8b-instant`, reasoning/composer `openai/gpt-oss-120b`, guardrail `openai/gpt-oss-safeguard-20b`. |
+| D5 | LLM strategy | **Groq ONLY** (revised 2026-06-18): **multi-key round-robin (up to ~10 keys) + per-key 429 cool-down/`retry-after` failover**. **Gemini fallback and Ollama fully removed** — no third-party provider. Heterogeneous *thinking* models per reasoning role so agents deliberate with diversity: analyzers `llama-3.1-8b-instant`, guardrail `openai/gpt-oss-safeguard-20b`, triage `openai/gpt-oss-20b`, composer `openai/gpt-oss-120b`, critic `qwen/qwen3-32b`, general/responder `llama-3.3-70b-versatile`. All swappable via `.env`. |
+| D6 | Orchestration framework | **Keep & deepen LangGraph** (revised 2026-06-18). Considered CrewAI/AutoGen but chose LangGraph: it is already a real multi-agent framework, keeps deterministic crisis safety, and preserves the custom Groq key-pool + per-request orchestration trace. |
 
 > ⚠️ These can change — if you revisit a decision, edit the row and note why.
 
@@ -109,7 +110,7 @@ A **RAG-based, multi-agent mental-health triage companion** — the *first level
                 │   │ 9. profile updater → persist signals/summary │  │
                 │   └──────────────────────────────────────────────┘  │
                 │   LLM layer: GroqKeyPool(round-robin+429 failover)  │
-                │              → Gemini fallback → Ollama (dev)       │
+                │              Groq ONLY — no third-party fallback    │
                 └───────┬───────────────────────────┬────────────────┘
                         │                           │
                  ┌──────▼──────┐            ┌────────▼────────┐
@@ -159,8 +160,8 @@ Running 6 analyzers as 6 LLM calls per message is slow and burns rate limits. Mi
 
 ### Groq multi-key round-robin (`GroqKeyPool`)
 - `GROQ_API_KEYS` = comma-separated keys in `.env`.
-- Round-robin per request; on `429`/rate-limit mark that key cooling-down for N seconds and try the next; when all keys cool → fall back to Gemini.
-- **Chosen models** (verified available on Groq, 2026-06-15): responder `llama-3.3-70b-versatile`, analyzers `llama-3.1-8b-instant`, reasoning/composer `openai/gpt-oss-120b`, guardrail `openai/gpt-oss-safeguard-20b`. All behind config for one-line swaps.
+- Round-robin per request; on `429`/rate-limit mark that key cooling-down (honour `retry-after`) and try the next; when **all** keys cool → raise a clear error (no third-party fallback).
+- **Chosen models** (verified available on Groq, 2026-06-18): analyzers `llama-3.1-8b-instant`, guardrail `openai/gpt-oss-safeguard-20b`, triage `openai/gpt-oss-20b`, composer `openai/gpt-oss-120b`, critic `qwen/qwen3-32b`, general responder `llama-3.3-70b-versatile`. (`deepseek-r1-distill-llama-70b` was decommissioned by Groq → replaced.) All behind config for one-line swaps.
 
 ---
 
@@ -247,12 +248,16 @@ psychology-agent/
 
 > **Not committed** — all Phase 0 changes are staged/working-tree only, for your review. Commit when ready.
 
-### Phase 1 — Multi-Agent Brain + Thinking Models
-- [x] LLM layer: `GroqKeyPool` (round-robin + per-key 429 cool-down) → Gemini fallback; per-role models in config; **Ollama removed**. `agent/core/llm.py`. *(done 2026-06-15)*
+### Phase 1 — Multi-Agent Brain + Thinking Models  ✅ COMPLETE (2026-06-18)
+- [x] LLM layer: Groq-ONLY `GroqKeyPool` (round-robin up to ~10 keys + per-key 429 cool-down honouring `retry-after` + bounded transient retries; clear error when all cool). **Gemini/Ollama removed.** `pool.stats()`/`index_of()`. `agent/core/llm.py`. *(rebuilt 2026-06-18)*
 - [x] Analyzers as structured-output LLM calls: crisis (+keyword fast-path) + combined mood/sarcasm/clinical/health/intent+summary in one call; run concurrently. `core/analysis.py`, `core/enums.py`, router `astructured()`. *(done 2026-06-15)*
-- [~] Orchestrator: concurrent analyzers + guardrail → aggregate → triage → RAG → responder (reasoning model). `core/agent.py`, `core/triage.py`, `core/responder.py`. **Reply-critic still pending.** *(core done 2026-06-15)*
-- [x] Robust crisis/escalation via signal fusion (not keyword-only); structured analysis (mood, sarcasm, intent, clinical, triage, requires_human) surfaced in the chat API. *(done 2026-06-15)*
-- [~] Guardrail/scope agent (`core/guardrails.py`, model `gpt-oss-safeguard-20b`): blocks self-harm-methods / harm-to-others / jailbreak / off-topic without muzzling genuine distress; robust JSON structured output (string-bool/enum coercion). Disclaimer + rate limiting still pending. *(guardrail done 2026-06-15)*
+- [x] Orchestrator: concurrent analyzers + guardrail → aggregate → triage → RAG → responder (reasoning model) → **reply critic**. `core/agent.py`, `core/triage.py`, `core/responder.py`, `core/critic.py`. *(done 2026-06-18)*
+- [x] **Deliberative triage**: deterministic safety floor (acute risk → `immediate_human`, no LLM) + reasoning-model deliberation clamped so it can only *raise* care. `core/triage.py` (`openai/gpt-oss-20b`). *(done 2026-06-18)*
+- [x] **Reply Critic**: a second thinking model (`qwen/qwen3-32b`) reviews safety/empathy/scope and one-shot-revises the draft; crisis templates never critiqued; flag-gated `ENABLE_CRITIC`. `core/critic.py`. *(done 2026-06-18)*
+- [x] **Orchestration trace**: per-request, async-safe record of every agent call (agent · model · key# · latency · note) + milestones, surfaced live on REST/WS + standalone `/chat`; `/health` reports key-pool stats. `core/trace.py`. *(done 2026-06-18)*
+- [x] Robust crisis/escalation via signal fusion (not keyword-only); structured analysis (mood, sarcasm, intent, clinical, triage rationale/confidence, requires_human) surfaced in the chat API. *(done 2026-06-18)*
+- [x] Guardrail/scope agent (`core/guardrails.py`, model `gpt-oss-safeguard-20b`): blocks self-harm-methods / harm-to-others / jailbreak / off-topic without muzzling genuine distress; robust JSON structured output (string-bool/enum coercion). *(done 2026-06-15)*
+- [ ] Still pending (moved to Phase 2/4): medical-advice **disclaimer** + basic **rate limiting** (S5); Profile Updater (Phase 2).
 
 ### Phase 2 — Profile Card + Roles + Human Handoff
 - [ ] Roles + RBAC; admin-verified professionals; admin role (§6).
