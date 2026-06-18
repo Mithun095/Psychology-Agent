@@ -270,6 +270,26 @@ curl -X POST http://localhost:8001/chat \
 
 ---
 
+## 🎨 The interface (clean clinical UI)
+
+A calm, role-aware Next.js app — light sage-tinted palette, Bricolage Grotesque /
+Inter / IBM Plex Mono, responsive and keyboard-accessible. Pages by role:
+
+| Page | Who | What |
+|------|-----|------|
+| `/` landing · `/login` · `/register` | anyone | start anonymously, or sign in / register as **member** or **clinician** |
+| `/chat` | members | live chat over WebSocket with the **AgentOrchestra** trace (which agents/models/keys ran, latency), mood/risk chips, triage rationale, crisis banner, disclaimer |
+| `/profile` | members | the Profile Card (summary, mood-trend sparkline, themes, key facts) + share controls (mint code, revoke, access logs) |
+| `/pro` | verified clinicians | real-time escalation queue, **take over** a session (live transcript relay, respond in person, hand back), gated client cards |
+| `/admin` | admins | verify / revoke clinicians |
+
+The **AgentOrchestra** panel is the signature: it shows the crew of thinking agents
+collaborating on each reply in real time — the research thesis made visible.
+
+```bash
+cd frontend && npm install && npm run dev   # http://localhost:3000
+```
+
 ## 🗺️ Roadmap
 
 - ✅ **Phase 0** — stabilise/clean; merge brain into backend; fix RAG; slim compose.
@@ -277,8 +297,9 @@ curl -X POST http://localhost:8001/chat \
   heterogeneous thinking models; deliberative triage; reply critic; orchestration trace.
 - ✅ **Phase 2** — roles + RBAC; admin-verified professionals; Profile Card +
   consent-gated sharing + access logs; escalation queue + live human handoff (backend).
-- ⏳ **Phase 3** — clean clinical UI (multi-page, role-aware, crisis banner) +
-  a live "agents working together" trace visualiser; profile/dashboard front-ends.
+- ✅ **Phase 3** — clean clinical UI: calm role-aware multi-page app (landing, auth,
+  chat, profile, clinician + admin dashboards) with a live AgentOrchestra trace
+  visualiser, crisis banner, and live human-takeover.
 - ⏳ **Phase 4** — appointments, mood journal, evaluation harness, observability.
 
 ---

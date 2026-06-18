@@ -1,6 +1,6 @@
 # Psychology Agent — Rebuild & Hardening Plan
 
-> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/consent/handoff — backend) ✅ · Phase 3 (clean clinical UI) ▶ next.
+> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/consent/handoff) ✅ · Phase 3 (clean clinical UI, all roles) ✅. Phase 4 polish ▶ next.
 > **Owner:** Myth (Project Lead / AI) · **Last updated:** 2026-06-18
 > **This file is the source of truth.** Update the checkboxes and "Decisions Log" as work progresses so future sessions keep context.
 
@@ -257,7 +257,7 @@ psychology-agent/
 - [x] **Orchestration trace**: per-request, async-safe record of every agent call (agent · model · key# · latency · note) + milestones, surfaced live on REST/WS + standalone `/chat`; `/health` reports key-pool stats. `core/trace.py`. *(done 2026-06-18)*
 - [x] Robust crisis/escalation via signal fusion (not keyword-only); structured analysis (mood, sarcasm, intent, clinical, triage rationale/confidence, requires_human) surfaced in the chat API. *(done 2026-06-18)*
 - [x] Guardrail/scope agent (`core/guardrails.py`, model `gpt-oss-safeguard-20b`): blocks self-harm-methods / harm-to-others / jailbreak / off-topic without muzzling genuine distress; robust JSON structured output (string-bool/enum coercion). *(done 2026-06-15)*
-- [ ] Still pending (moved to Phase 2/4): medical-advice **disclaimer** + basic **rate limiting** (S5); Profile Updater (Phase 2).
+- [x] Medical-advice **disclaimer** (chat composer) + basic **rate limiting** (30 msgs/min/user on REST+WS, `app/utils/ratelimit.py`) — closes S5. *(done 2026-06-18)*
 
 ### Phase 2 — Profile Card + Roles + Human Handoff  ✅ COMPLETE (backend, 2026-06-18)
 - [x] Roles + RBAC: `UserRole` (user/professional/admin) + `is_verified`; `require_role`/`require_admin`/`require_verified_professional`; admin-verified professionals (never self-claimable); admin API + `/admin/bootstrap` (X-Bootstrap-Secret) to seed the first admin. *(done 2026-06-18)*
@@ -266,8 +266,14 @@ psychology-agent/
 - [x] Professional dashboard (`/professionals/*`): consented + escalated clients; gated+logged Profile Card & transcript views; **escalation queue** (auto-created on `immediate_human`); **live takeover** via WS (claim → bot steps back, messages relay both ways → close); professional notification WS feed. *(done 2026-06-18)*
 - [ ] Frontend for these (role-aware login, profile card UI, professional dashboard) → **Phase 3**.
 
-### Phase 3 — Clean Clinical UI
-- [ ] Redesign per §8; multi-page; role-aware; profile card UI; dashboards; crisis banner; responsive/accessible.
+### Phase 3 — Clean Clinical UI  ✅ COMPLETE (2026-06-18)
+- [x] New design system: calm sage-tinted clinical palette, Bricolage Grotesque / Inter / IBM Plex Mono, shared primitives, role-aware `Shell`. `frontend/src/components`, `styles/globals.css`, `tailwind.config.js`. *(done)*
+- [x] Multi-page, role-aware: landing · login/register (member/clinician + anonymous) · chat · profile card · clinician dashboard · admin. Full typed API client + `AuthProvider` guards. *(done)*
+- [x] **Chat over WebSocket** with the signature **AgentOrchestra** trace visualiser (agents/models/keys/latency), mood/intent/risk chips, triage rationale, crisis banner (Tele-MANAS), disclaimer, and clinician-handoff banner. *(done)*
+- [x] **Profile Card UI** (summary, mood-trend sparkline, themes, key facts) + consent/sharing (mint share code, revoke, access logs). *(done)*
+- [x] **Clinician dashboard**: live escalation queue (WS), claim→take-over→hand-back, live transcript relay, gated client card view, redeem share code; pending-verification state. *(done)*
+- [x] **Admin dashboard**: filter + verify/revoke clinicians. *(done)*
+- [x] Responsive, visible keyboard focus, reduced-motion respected; `next build` passes (9 pages). *(done)*
 
 ### Phase 4 — Polish & Extras (future / nice-to-have)
 - [ ] Real appointments; mood journal/tracker; analytics; multilingual; voice.
