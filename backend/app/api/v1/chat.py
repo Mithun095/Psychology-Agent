@@ -26,6 +26,7 @@ from app.services.chat import (
     mark_escalated,
 )
 from app.services.brain import process_message, to_metadata, to_orchestration
+from app.services.profile import update_profile_after_turn
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
 
@@ -182,6 +183,12 @@ async def post_chat_message(
     if result.get("should_escalate"):
         await mark_escalated(session_id)
 
+    # Fold this turn into the user's Profile Card (best-effort; never breaks chat).
+    try:
+        await update_profile_after_turn(current_user["id"], payload.content, result["response"], result)
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ profile update skipped: {e}")
+
     return {
         "session_id": session_id,
         "response": result["response"],
@@ -277,6 +284,12 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                 await mark_crisis_detected(session_id)
             if result.get("should_escalate"):
                 await mark_escalated(session_id)
+
+            # Fold this turn into the user's Profile Card (best-effort).
+            try:
+                await update_profile_after_turn(user_id, user_message, agent_message, result)
+            except Exception as e:  # noqa: BLE001
+                print(f"⚠ profile update skipped: {e}")
 
             # Send agent response to user (live orchestration trace included, not persisted)
             await manager.send_personal_message(

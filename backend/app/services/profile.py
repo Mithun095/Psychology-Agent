@@ -1,0 +1,109 @@
+"""
+Profile Card service.
+
+Maintains a per-user rolling Profile Card. Each turn we merge deterministic signals
+(mood trend, issue categories, current risk) and run the Profile Updater agent to
+refresh the narrative fields (rolling summary + key facts). Sharing is consent-gated
+elsewhere — this service only reads/writes the card.
+"""
+
+from datetime import datetime
+from typing import List, Optional
+
+from app.models.profile import ProfileModel
+from app.services.brain import refresh_profile_narrative
+from app.utils.database import get_collection
+
+_MOOD_TREND_CAP = 50
+_ISSUE_CAP = 25
+
+
+def _clean(profile: dict) -> dict:
+    """Normalise a Mongo profile doc for API return."""
+    profile = dict(profile)
+    if "_id" in profile:
+        profile["id"] = str(profile.pop("_id"))
+    return profile
+
+
+async def get_profile(user_id: str) -> Optional[dict]:
+    """Return the user's profile card, or None if it doesn't exist yet."""
+    doc = await get_collection("profiles").find_one({"user_id": user_id})
+    return _clean(doc) if doc else None
+
+
+async def get_or_create_profile(user_id: str) -> dict:
+    """Return the user's profile card, creating an empty one if needed."""
+    profiles = get_collection("profiles")
+    doc = await profiles.find_one({"user_id": user_id})
+    if doc:
+        return _clean(doc)
+    new = ProfileModel(user_id=user_id)
+    await profiles.insert_one(new.model_dump(by_alias=True))
+    doc = await profiles.find_one({"user_id": user_id})
+    return _clean(doc)
+
+
+def _merge_categories(existing: List[str], new: List[str]) -> List[str]:
+    out = list(existing)
+    for c in new:
+        c = (c or "").strip().lower()
+        if c and c not in out:
+            out.append(c)
+    return out[-_ISSUE_CAP:]
+
+
+async def update_profile_after_turn(
+    user_id: str,
+    user_message: str,
+    assistant_message: str,
+    brain_result: dict,
+) -> dict:
+    """Fold one chat turn into the user's Profile Card. Best-effort, never raises."""
+    profiles = get_collection("profiles")
+    current = await get_or_create_profile(user_id)
+
+    analysis = (brain_result.get("analysis") or {})
+    signals = analysis.get("signals", {})
+    mood = brain_result.get("mood") or signals.get("mood", "neutral")
+    valence = float(signals.get("mood_valence", 0.0) or 0.0)
+    crisis = brain_result.get("crisis_level") or "none"
+    turn_summary = signals.get("summary", "")
+
+    # Deterministic merges.
+    mood_trend = list(current.get("mood_trend", []))
+    mood_trend.append({"mood": mood, "valence": valence, "at": datetime.utcnow()})
+    mood_trend = mood_trend[-_MOOD_TREND_CAP:]
+    issue_categories = _merge_categories(
+        current.get("issue_categories", []), signals.get("clinical_categories", [])
+    )
+
+    # Narrative refresh via the Profile Updater agent (fails safe to old values).
+    try:
+        narrative = await refresh_profile_narrative(
+            current.get("rolling_summary", ""),
+            current.get("key_facts", []),
+            user_message,
+            assistant_message,
+            turn_summary,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ profile narrative refresh skipped: {e}")
+        narrative = {
+            "rolling_summary": current.get("rolling_summary", ""),
+            "key_facts": current.get("key_facts", []),
+        }
+
+    update = {
+        "rolling_summary": narrative["rolling_summary"],
+        "key_facts": narrative["key_facts"],
+        "current_risk": crisis,
+        "mood_trend": mood_trend,
+        "issue_categories": issue_categories,
+        "updated_at": datetime.utcnow(),
+    }
+    await profiles.update_one(
+        {"user_id": user_id},
+        {"$set": update, "$inc": {"turn_count": 1}},
+    )
+    return _clean(await profiles.find_one({"user_id": user_id}))
