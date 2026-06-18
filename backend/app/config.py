@@ -28,13 +28,7 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "mongodb://mongo:27017/psychology"
     DATABASE_NAME: str = "psychology"
-    
-    # AI Agent
-    AGENT_URL: str = "http://agent:8001"
-    
-    # Redis
-    REDIS_URL: str = "redis://redis:6379"
-    
+
     # JWT Settings
     # Loaded from the JWT_SECRET env var. The default is for LOCAL DEV ONLY; the
     # validator below refuses weak/default secrets when ENVIRONMENT=production.

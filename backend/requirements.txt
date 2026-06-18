@@ -1,27 +1,37 @@
-# FastAPI Backend Dependencies
+# Psychology Agent — single Python service (FastAPI API + in-process multi-agent brain).
+
+# --- Web API ---------------------------------------------------------------
 fastapi>=0.109.0
 uvicorn[standard]>=0.27.0
 python-dotenv>=1.0.0
+python-multipart>=0.0.6
+httpx>=0.26.0
 
-# Database
+# --- Database --------------------------------------------------------------
 motor>=3.3.0          # MongoDB async driver
 pymongo>=4.6.0
-redis>=5.0.0
 
-# Authentication
+# --- Auth & validation -----------------------------------------------------
 python-jose[cryptography]>=3.3.0
 bcrypt>=4.0.0
-
-# WebSocket
 websockets>=12.0
-
-# Validation
 pydantic>=2.5.0
 pydantic-settings>=2.1.0
 email-validator>=2.1.0
 
-# HTTP Client (for AI agent calls)
-httpx>=0.26.0
+# --- Multi-agent brain (LangGraph + Groq) ----------------------------------
+langchain>=0.1.0
+langgraph>=0.0.20
+langchain-core>=0.1.0
+langchain-community>=0.0.20
+langchain-groq>=0.0.1         # Groq only — round-robin key pool, no third-party fallback
 
-# CORS
-python-multipart>=0.0.6
+# --- RAG (vector store + local embeddings) ---------------------------------
+pinecone-client>=3.0.0
+sentence-transformers>=2.2.0
+pymupdf>=1.23.0               # PDF ingestion
+
+# --- Data tooling (ingestion scripts; optional) ----------------------------
+datasets>=2.14.0
+pandas>=2.0.0
+kaggle>=1.5.0

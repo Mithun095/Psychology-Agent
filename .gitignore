@@ -106,8 +106,8 @@ docker-compose.override.yml
 *.pt
 *.pth
 *.onnx
-agent/data/raw/
-agent/data/processed/
+backend/brain/data/raw/
+backend/brain/data/processed/
 *.csv
 *.json.gz
 *.parquet
@@ -140,3 +140,4 @@ docker-working.txt
 .coverage
 coverage/
 .nyc_output/
+graphify-out/

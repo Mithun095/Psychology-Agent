@@ -67,7 +67,6 @@ async def health_check():
         "status": "healthy",
         "environment": settings.ENVIRONMENT,
         "database": "connected",
-        "agent_url": settings.AGENT_URL
     }
 
 

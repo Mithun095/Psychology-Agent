@@ -18,12 +18,20 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings
 
-# Absolute path to the repo-root .env, so settings load regardless of CWD
-# (the agent runs from agent/, but .env lives at the repo root).
-_ROOT_ENV = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    ".env",
-)
+# The brain lives at backend/brain/, but the .env is at the repo root. Walk up
+# from this file to find it, so settings load regardless of CWD or nesting depth.
+def _find_repo_env() -> str:
+    d = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(6):
+        candidate = os.path.join(d, ".env")
+        if os.path.exists(candidate):
+            return candidate
+        d = os.path.dirname(d)
+    # Fallback (e.g. in Docker where env comes from the environment, not a file).
+    return os.path.join(d, ".env")
+
+
+_ROOT_ENV = _find_repo_env()
 
 
 class Settings(BaseSettings):

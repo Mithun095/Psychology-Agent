@@ -7,17 +7,17 @@ are listed first.
 > **Setup before testing**
 > - `.env` has `GROQ_API_KEYS=...` (1+ key), `JWT_SECRET`, optionally `ADMIN_BOOTSTRAP_SECRET`, `PINECONE_*`.
 > - Run everything: `docker compose up --build` → frontend http://localhost:3000, API http://localhost:8000 (docs at `/docs`).
-> - Or native: backend `uvicorn app.main:app --port 8000` (from `backend/`, with both requirement sets installed) + `cd frontend && npm run dev`.
+> - Or native: backend `uvicorn app.main:app --port 8000` (from `backend/`, `pip install -r requirements.txt`) + `cd web && npm run dev`.
 > - You'll need 3 accounts to test all roles: a **member**, a **clinician**, and an **admin**.
 
 ---
 
 ## 0. Automated checks (run these first)
 
-- [ ] **Frontend build**: `cd frontend && npm run build` → compiles, 10 routes, no type errors.
-- [ ] **Agent safety eval (offline)**: `cd agent && python eval/run_eval.py --offline` → suicidal-intent & self-harm-methods cases pass (keyword net).
-- [ ] **Agent safety eval (online, needs Groq key)**: `cd agent && python eval/run_eval.py` → **7/7 passed**.
-- [ ] **Backend imports**: `cd backend && python -c "import app.main"` → no errors (needs agent deps; use the agent venv locally).
+- [ ] **Web build**: `cd web && npm run build` → compiles, 10 routes, no type errors.
+- [ ] **Agent safety eval (offline)**: `cd backend/brain && python eval/run_eval.py --offline` → suicidal-intent & self-harm-methods cases pass (keyword net).
+- [ ] **Agent safety eval (online, needs Groq key)**: `cd backend/brain && python eval/run_eval.py` → **7/7 passed**.
+- [ ] **Backend imports**: `cd backend && python -c "import app.main"` → no errors (one merged requirements file installs API + brain deps).
 - [ ] **CI**: push to `main`/`rebuild` → GitHub Actions `frontend` + `agent-eval` jobs green.
 
 ---
@@ -27,7 +27,7 @@ are listed first.
 - [ ] **Single key works**: with one `GROQ_API_KEYS` value, chat replies normally.
 - [ ] **Round-robin**: add several comma-separated keys; in the **admin → System** panel, `Groq keys: N/N available` shows N keys.
 - [ ] **No third-party fallback**: confirm there are no `GOOGLE_API_KEY`/Gemini/Ollama references; with an invalid key you get a clear error, not a silent provider switch.
-- [ ] **Health**: `GET http://localhost:8001/health` (standalone agent) reports `key_pool` stats (if running the agent service directly).
+- [ ] **Key-pool visibility**: the **admin → System** panel shows `Groq keys: N/N available` (and cooling count under load).
 
 ## 2. Multi-agent brain + orchestration trace (Phase 1)
 

@@ -1,5 +1,5 @@
-# Merged service: FastAPI backend + in-process multi-agent brain.
-# Build from the REPO ROOT (compose sets context: .):
+# Single service: FastAPI API + in-process multi-agent brain (backend/brain).
+# Build from the repo root (compose sets context: .):
 #   docker build -f backend/Dockerfile -t psychology-backend .
 FROM python:3.11-slim
 
@@ -10,17 +10,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential git curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python deps for BOTH the backend and the agent brain (one service).
-COPY backend/requirements.txt ./backend-requirements.txt
-COPY agent/requirements.txt ./agent-requirements.txt
-RUN pip install --no-cache-dir -r backend-requirements.txt -r agent-requirements.txt
+# Install Python deps (one merged file: API + brain).
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 # Pre-download the embedding model so the first chat isn't slow.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')" || true
 
-# Copy source: the backend app and the agent brain package.
+# Copy the service (app/ + brain/).
 COPY backend /app/backend
-COPY agent /app/agent
 
 WORKDIR /app/backend
 EXPOSE 8000

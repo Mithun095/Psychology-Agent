@@ -183,43 +183,42 @@ Running 6 analyzers as 6 LLM calls per message is slow and burns rate limits. Mi
 
 ---
 
-## 7. Proposed Folder Structure (post-merge)
+## 7. Folder Structure (ACTUAL, after the 2026-06-19 restructure)
+
+The brain was moved from a top-level `agent/` service into `backend/brain/` (it
+always ran in-process), `frontend/` → `web/`, the two requirements files merged into
+one, and dead scaffolding was deleted (`shared/`, `docs/`, `.agent/`, `start_project.sh`,
+the standalone agent server + its Dockerfile, `docker-working.txt`, `tunnel.log`).
 
 ```
 psychology-agent/
-├── backend/                         # single Python service (API + agent brain)
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── config.py                # ONE settings source of truth
-│   │   ├── api/v1/                  # auth, chat, users, profile, professionals, admin, appointments
-│   │   ├── core/                    # security, deps, rbac
-│   │   ├── models/                  # user, session, message, profile, professional, consent, escalation
-│   │   ├── schemas/
-│   │   ├── services/                # auth, chat, profile, escalation
-│   │   ├── agent/                   # ← merged brain
-│   │   │   ├── orchestrator.py      # LangGraph graph
-│   │   │   ├── state.py             # single AgentState
-│   │   │   ├── enums.py             # one MoodType/CrisisLevel/...
-│   │   │   ├── analyzers/           # crisis, mood, sarcasm, clinical, health_fitness, intent_summary
-│   │   │   ├── triage.py
-│   │   │   ├── guardrails.py
-│   │   │   ├── responder.py         # thinking-model composer
-│   │   │   ├── critic.py            # optional
-│   │   │   ├── profile_updater.py
-│   │   │   ├── prompts/             # system + templates
-│   │   │   ├── llm/                 # provider layer + GroqKeyPool
-│   │   │   └── rag/                 # config, embeddings, ingestion (fixed), retriever
-│   │   └── utils/                   # database, websocket
-│   ├── data/                        # PDFs + datasets (large → gitignored)
-│   ├── requirements.txt
+├── backend/                         # ONE Python service (API + brain)
+│   ├── app/                         # FastAPI web service
+│   │   ├── main.py  config.py
+│   │   ├── api/v1/                  # auth, chat, users, profile, consent, professionals, admin, appointments
+│   │   ├── api/deps.py              # RBAC (require_role / require_admin / require_verified_professional)
+│   │   ├── models/  schemas/
+│   │   ├── services/                # auth, chat, brain(bridge), profile, consent, escalation,
+│   │   │                            #   professionals, admin, account, mood, appointments
+│   │   └── utils/                   # database, websocket, security, ratelimit
+│   ├── brain/                       # ← the multi-agent brain (sources root, on sys.path)
+│   │   ├── core/                    # agent(LangGraph), analysis, triage, responder, critic,
+│   │   │                            #   guardrails, llm(GroqKeyPool), trace, profile, enums, config
+│   │   ├── prompts/  tools/  rag/   # prompts · crisis/mood tools · embeddings/ingestion/retriever
+│   │   ├── eval/                    # safety/quality harness (scenarios + runner)
+│   │   └── data/                    # PDFs + datasets (gitignored)
+│   ├── requirements.txt             # one merged file (API + brain)
 │   └── Dockerfile
-├── frontend/                        # Next.js — clean clinical, multi-page, role-aware
-│   └── src/{pages,components,hooks,lib,styles}
-├── docker-compose.yml               # slim: backend, frontend, mongo
-├── .env.example                     # placeholders only
-├── plan.md                          # this file
-└── README.md                        # rewritten to match reality
+├── web/                             # Next.js — clean clinical, multi-page, role-aware
+│   └── src/{pages,components,lib,styles}
+├── docker-compose.yml               # backend · web · mongo
+├── .env.example  README.md  plan.md  TESTING.md  CONTRIBUTING.md
+└── .github/workflows/ci.yml
 ```
+
+> **D7 (2026-06-19):** merge `agent/` → `backend/brain/`, rename `frontend/` → `web/`,
+> one requirements file, remove the standalone agent server (brain is library-only,
+> imported in-process) and all dead scaffolding.
 
 ---
 

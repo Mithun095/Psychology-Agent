@@ -1,13 +1,12 @@
-# Slim Docker Compose for Psychology Agent (merged service).
+# Slim Docker Compose for Psychology Agent.
 #   docker compose up --build
 #
-# Services: backend (FastAPI + in-process multi-agent brain), frontend (Next.js),
-# mongo (database). The old separate `agent` and `redis` services were removed
-# when the brain was merged into the backend.
+# Services: backend (FastAPI API + in-process multi-agent brain at backend/brain),
+# web (Next.js), mongo (database).
 
 services:
   # ============================================
-  # BACKEND + AGENT BRAIN (one service)
+  # BACKEND — API + multi-agent brain (one service)
   # ============================================
   backend:
     build:
@@ -22,25 +21,24 @@ services:
       - ENVIRONMENT=development
       - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS
     volumes:
-      - ./backend:/app/backend    # hot reload
-      - ./agent:/app/agent        # brain package
+      - ./backend:/app/backend    # hot reload (includes brain/)
     depends_on:
       - mongo
     networks:
       - psychology-network
 
   # ============================================
-  # FRONTEND - Next.js
+  # WEB - Next.js frontend
   # ============================================
-  frontend:
+  web:
     build:
-      context: ./frontend
+      context: ./web
       dockerfile: Dockerfile
-    container_name: psychology-frontend
+    container_name: psychology-web
     ports:
       - "3000:3000"
     volumes:
-      - ./frontend:/app
+      - ./web:/app
       - /app/node_modules
       - /app/.next
     environment:

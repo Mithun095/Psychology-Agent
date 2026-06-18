@@ -130,7 +130,7 @@ Groq API keys** (create them from multiple accounts) consumed **round-robin**:
 | **LLM** | **Groq only** (multi-key round-robin; heterogeneous thinking models) |
 | **RAG** | Pinecone + local `all-MiniLM-L6-v2` embeddings (384-dim) |
 | **Database** | MongoDB |
-| **Containerisation** | Docker + Docker Compose (slim: backend, frontend, mongo) |
+| **Containerisation** | Docker + Docker Compose (backend, web, mongo) |
 
 ---
 
@@ -138,31 +138,29 @@ Groq API keys** (create them from multiple accounts) consumed **round-robin**:
 
 ```
 psychology-agent/
-├── backend/                  # FastAPI service — API + auth + DB + in-process brain
-│   └── app/
-│       ├── api/v1/           # auth, chat (REST+WS), users, profile, consent,
-│       │                     #   professionals, admin, appointments
-│       ├── services/         # auth, chat, brain, profile, consent, escalation,
-│       │                     #   professionals, admin
-│       ├── api/deps.py       # RBAC: require_role / require_admin / require_verified_professional
-│       ├── models/ schemas/ utils/
-│       └── config.py
-├── agent/                    # the multi-agent brain (imported by the backend)
-│   └── core/
-│       ├── agent.py          # LangGraph orchestrator (analyze → triage → respond)
-│       ├── analysis.py       # safety + signals analyzers
-│       ├── triage.py         # deterministic floor + reasoning triage
-│       ├── responder.py      # composer (thinking model) + RAG
-│       ├── critic.py         # reply critic (thinking model) + revise loop
-│       ├── guardrails.py     # scope/safety screener
-│       ├── llm.py            # Groq-only router + round-robin key pool
-│       ├── trace.py          # per-request multi-agent trace
-│       ├── enums.py config.py
-│       └── rag/              # embeddings, ingestion, retriever
-├── frontend/                 # Next.js app (chats via the backend, never the brain directly)
-├── docker-compose.yml        # slim: backend, frontend, mongo
-├── .env.example              # placeholders only
-└── README.md                 # ← this file
+├── backend/                      # ONE Python service: FastAPI API + the brain
+│   ├── app/                      # the web service
+│   │   ├── api/v1/               # auth, chat (REST+WS), users, profile, consent,
+│   │   │                         #   professionals, admin, appointments
+│   │   ├── api/deps.py           # RBAC: require_role / require_admin / require_verified_professional
+│   │   ├── services/             # auth, chat, brain(bridge), profile, consent,
+│   │   │                         #   escalation, professionals, admin, account, mood
+│   │   ├── models/ schemas/ utils/
+│   │   └── config.py
+│   ├── brain/                    # the multi-agent brain (run in-process by app/services/brain.py)
+│   │   ├── core/                 # agent.py (LangGraph) · analysis · triage · responder ·
+│   │   │                         #   critic · guardrails · llm (Groq pool) · trace · profile · enums
+│   │   ├── prompts/ tools/       # system prompts · crisis/mood tools
+│   │   ├── rag/                  # embeddings, ingestion, retriever
+│   │   ├── eval/                 # agent safety/quality harness
+│   │   └── data/                 # PDFs/datasets (gitignored)
+│   ├── requirements.txt          # one merged deps file (API + brain)
+│   └── Dockerfile
+├── web/                          # Next.js frontend (talks to the backend, never the brain directly)
+├── docker-compose.yml            # backend · web · mongo
+├── .env.example                  # placeholders only
+├── README.md  plan.md  TESTING.md
+└── .github/workflows/ci.yml
 ```
 
 ---
@@ -207,22 +205,22 @@ docker compose up --build
 ```
 | Service | URL |
 |---------|-----|
-| Frontend | http://localhost:3000 |
+| Web (frontend) | http://localhost:3000 |
 | Backend API | http://localhost:8000 |
 | API docs (Swagger) | http://localhost:8000/docs |
 | MongoDB | localhost:27017 |
 
 ### 2b. Run natively (dev)
 ```bash
-# Backend + brain (one process)
-cd backend && pip install -r requirements.txt && pip install -r ../agent/requirements.txt
+# Backend = API + brain in one process (one requirements file installs both)
+cd backend && pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# Frontend
-cd frontend && npm install && npm run dev
+# Web
+cd web && npm install && npm run dev
 ```
-The standalone agent service (`agent/main.py`, port 8001) still exists for direct
-brain testing, but the product path is **frontend → backend (authed) → brain**.
+The product path is always **web → backend (authed) → brain (in-process)** — there
+is no separate agent service.
 
 ---
 
@@ -261,11 +259,11 @@ A `POST /api/v1/chat/message` reply includes: `response`, `mood`, `crisis_level`
   live; a professional **claims** it (the bot steps back, messages relay both ways) and
   **closes** it to hand control back.
 
-### Quick test (standalone brain on :8001)
+### Quick test
 ```bash
-curl -X POST http://localhost:8001/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "I have been overwhelmed at work and not sleeping"}'
+# Exercise the brain + agents directly (safety/quality scenarios):
+cd backend/brain && python eval/run_eval.py        # full run needs a Groq key
+# …or just open the web app at http://localhost:3000 and start talking.
 ```
 
 ---
@@ -287,7 +285,7 @@ The **AgentOrchestra** panel is the signature: it shows the crew of thinking age
 collaborating on each reply in real time — the research thesis made visible.
 
 ```bash
-cd frontend && npm install && npm run dev   # http://localhost:3000
+cd web && npm install && npm run dev   # http://localhost:3000
 ```
 
 ## 🗺️ Roadmap
@@ -301,31 +299,34 @@ cd frontend && npm install && npm run dev   # http://localhost:3000
   chat, profile, clinician + admin dashboards) with a live AgentOrchestra trace
   visualiser, crisis banner, and live human-takeover.
 - ✅ **Phase 4** — appointments, mood journal, **agent safety/quality eval harness**
-  (`agent/eval`, 7/7), admin system metrics, account+data deletion, and CI.
+  (`backend/brain/eval`, 7/7), admin system metrics, account+data deletion, and CI.
 - ⏳ **Deferred** (low demo value / infra): multilingual, voice/video, deployment
   automation, encryption-at-rest review, LangSmith.
 
 > **Testing:** see [`TESTING.md`](TESTING.md) for a full per-phase manual checklist.
-- ⏳ **Phase 4** — appointments, mood journal, evaluation harness, observability.
 
 ---
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
 
 - **Groq-only LLM core.** Removed the Gemini/Google fallback and Ollama entirely.
-  New `agent/core/llm.py` with a hardened round-robin **`GroqKeyPool`** (up to ~10
+  New `backend/brain/core/llm.py` with a hardened round-robin **`GroqKeyPool`** (up to ~10
   keys, per-key 429 cool-down + `retry-after`, bounded transient retries, clear
   errors, `stats()`/`index_of()` for health & tracing).
-- **Heterogeneous thinking models + trace.** New `agent/core/trace.py` records the
+- **Heterogeneous thinking models + trace.** New `backend/brain/core/trace.py` records the
   full multi-agent collaboration per request (agent · model · key · latency · note).
   Per-role models in config drive genuinely different reasoners across the brain.
-- **Deliberative triage.** `agent/core/triage.py` now pairs a deterministic safety
+- **Deliberative triage.** `backend/brain/core/triage.py` now pairs a deterministic safety
   floor with a reasoning-model deliberation, clamped so it can only raise care.
-- **Reply critic.** New `agent/core/critic.py` — a second thinking model reviews and
+- **Reply critic.** New `backend/brain/core/critic.py` — a second thinking model reviews and
   optionally rewrites the composer's draft (gated by `ENABLE_CRITIC`).
-- **API surface.** The backend REST/WS responses and the standalone agent now expose
-  triage rationale/confidence and the orchestration trace; `/health` reports key-pool
-  stats. Persisted message metadata stays lean.
+- **Repo restructure.** The brain moved from a top-level `agent/` service into
+  `backend/brain/` (it always ran in-process), `frontend/` → `web/`, the two
+  requirements files merged into one, and dead scaffolding (`shared/`, `docs/`,
+  `start_project.sh`, the standalone agent server) was removed.
+- **API surface.** The backend REST/WS responses expose triage rationale/confidence
+  and the orchestration trace; admin metrics report key-pool stats. Persisted message
+  metadata stays lean.
 
 ---
 

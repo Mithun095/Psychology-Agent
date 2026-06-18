@@ -1,9 +1,9 @@
 """
 In-process bridge to the multi-agent brain.
 
-Replaces the old HTTP ai_bridge: the backend now runs the agent brain in the same
+Replaces the old HTTP ai_bridge: the backend runs the multi-agent brain in the same
 process (behind auth + DB) instead of calling a separate service. The brain code
-lives in <repo>/agent and is imported as a package.
+lives in backend/brain/ and is imported as a package.
 """
 
 import os
@@ -11,11 +11,12 @@ import sys
 import uuid
 from typing import Any, Dict, List, Optional
 
-# Make the agent brain package importable (it lives at <repo>/agent).
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-_AGENT_DIR = os.path.join(_REPO_ROOT, "agent")
-if _AGENT_DIR not in sys.path:
-    sys.path.insert(0, _AGENT_DIR)
+# Make the multi-agent brain importable. It lives at backend/brain/ (a sources
+# root whose top-level packages are core/, tools/, prompts/, rag/, eval/).
+_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_BRAIN_DIR = os.path.join(_BACKEND_DIR, "brain")
+if _BRAIN_DIR not in sys.path:
+    sys.path.insert(0, _BRAIN_DIR)
 
 from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.profile import refresh as _refresh_profile  # noqa: E402
