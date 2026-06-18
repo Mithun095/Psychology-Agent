@@ -10,9 +10,11 @@ This is a major engineering **research project**, and its core contribution is t
 [Groq](https://console.groq.com) working together (analysing, triaging, composing,
 and critiquing) rather than a single LLM answering alone.
 
-> 📌 **This README is the single source of project documentation.** It is kept up
-> to date with every change. The "Changelog" at the bottom records what was
-> rewritten during the Groq-only multi-agent rebuild.
+> 📌 **This README is the overview.** Companion docs:
+> - **[RUN.md](RUN.md)** — how to run it (fresh clone *and* from this machine), setup, troubleshooting.
+> - **[ARCHITECTURE.md](ARCHITECTURE.md)** — the full design: why, how, the orchestration, every component.
+> - **[TESTING.md](TESTING.md)** — per-phase manual test checklist.
+> - **[plan.md](plan.md)** — the running plan + dated decision log.
 
 ---
 
