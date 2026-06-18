@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "dev-only-insecure-change-me"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+
+    # Admin bootstrap: promote the first admin via POST /api/v1/admin/bootstrap
+    # with header X-Bootstrap-Secret matching this value. Empty disables bootstrap.
+    ADMIN_BOOTSTRAP_SECRET: str = ""
     
     # CORS
     CORS_ORIGINS: List[str] = [

@@ -6,7 +6,7 @@ Author: Vignesh (Backend Developer)
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Literal
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -17,6 +17,10 @@ class UserRegister(BaseModel):
     password: str = Field(..., min_length=6)
     email: Optional[EmailStr] = None
     is_anonymous: bool = False
+    # Only `user` or `professional` may self-register. A professional account is
+    # created UNVERIFIED and gains access only after an admin verifies it.
+    # `admin` can never be self-assigned (see auth service / admin bootstrap).
+    role: Literal["user", "professional"] = "user"
 
 
 class UserLogin(BaseModel):
@@ -38,8 +42,10 @@ class UserResponse(BaseModel):
     display_name: Optional[str] = None
     is_anonymous: bool
     is_professional: bool
+    role: str = "user"
+    is_verified: bool = False
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -53,10 +59,12 @@ class UserProfile(BaseModel):
     avatar_url: Optional[str] = None
     is_anonymous: bool
     is_professional: bool
+    role: str = "user"
+    is_verified: bool = False
     is_active: bool
     created_at: datetime
     last_active: datetime
-    
+
     class Config:
         from_attributes = True
 

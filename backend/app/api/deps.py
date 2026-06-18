@@ -74,3 +74,47 @@ async def get_current_active_user(
     return current_user
 
 
+# ---------------------------------------------------------------------------
+# Role-based access control (RBAC)
+# ---------------------------------------------------------------------------
+def require_role(*allowed_roles: str):
+    """Dependency factory: allow only users whose role is in `allowed_roles`."""
+
+    async def _checker(current_user: dict = Depends(get_current_user)) -> dict:
+        if current_user.get("role", "user") not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires one of roles: {', '.join(allowed_roles)}",
+            )
+        return current_user
+
+    return _checker
+
+
+async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    """Allow only admins."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+    return current_user
+
+
+async def require_verified_professional(
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    """Allow only professionals that an admin has verified."""
+    if current_user.get("role") != "professional":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Professional access required",
+        )
+    if not current_user.get("is_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your professional account is awaiting admin verification",
+        )
+    return current_user
+
+

@@ -10,7 +10,7 @@ from typing import Optional
 import uuid
 from fastapi import HTTPException, status
 
-from app.models.user import UserModel
+from app.models.user import UserModel, UserRole
 from app.schemas.user import UserRegister, UserLogin, AnonymousUserCreate, UserResponse, Token
 from app.utils.database import get_collection
 from app.utils.security import verify_password, get_password_hash, create_access_token
@@ -28,22 +28,31 @@ async def register_user(user_data: UserRegister) -> Token:
             detail="Username already registered"
         )
     
+    # Resolve role. Only `user`/`professional` may self-register; `admin` is never
+    # self-assignable. A professional starts UNVERIFIED (no access until an admin
+    # verifies them — never let anyone self-claim a clinician on a health product).
+    role = user_data.role if user_data.role in (UserRole.USER.value, UserRole.PROFESSIONAL.value) else UserRole.USER.value
+    is_professional = role == UserRole.PROFESSIONAL.value
+
     # Create new user
     new_user = UserModel(
         username=user_data.username,
         email=user_data.email,
         hashed_password=get_password_hash(user_data.password),
         is_anonymous=user_data.is_anonymous,
+        role=role,
+        is_professional=is_professional,
+        is_verified=False,
         display_name=user_data.username if not user_data.is_anonymous else "Anonymous"
     )
-    
+
     # Insert into database
     result = await users_collection.insert_one(new_user.model_dump(by_alias=True))
     user_id = str(result.inserted_id)
-    
+
     # Create access token
     access_token = create_access_token(data={"user_id": user_id})
-    
+
     # Return token with user info
     user_response = UserResponse(
         id=user_id,
@@ -51,9 +60,11 @@ async def register_user(user_data: UserRegister) -> Token:
         display_name=new_user.display_name,
         is_anonymous=new_user.is_anonymous,
         is_professional=new_user.is_professional,
+        role=new_user.role,
+        is_verified=new_user.is_verified,
         created_at=new_user.created_at
     )
-    
+
     return Token(access_token=access_token, user=user_response)
 
 
@@ -86,9 +97,11 @@ async def create_anonymous_user(user_data: AnonymousUserCreate) -> Token:
         display_name=new_user.display_name,
         is_anonymous=new_user.is_anonymous,
         is_professional=new_user.is_professional,
+        role=new_user.role,
+        is_verified=new_user.is_verified,
         created_at=new_user.created_at
     )
-    
+
     return Token(access_token=access_token, user=user_response)
 
 
@@ -135,9 +148,11 @@ async def login_user(login_data: UserLogin) -> Token:
         display_name=user.get("display_name"),
         is_anonymous=user.get("is_anonymous", False),
         is_professional=user.get("is_professional", False),
+        role=user.get("role", UserRole.USER.value),
+        is_verified=user.get("is_verified", False),
         created_at=user["created_at"]
     )
-    
+
     return Token(access_token=access_token, user=user_response)
 
 

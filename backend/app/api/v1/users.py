@@ -31,6 +31,8 @@ async def get_my_profile(current_user: dict = Depends(get_current_user)):
         avatar_url=current_user.get("avatar_url"),
         is_anonymous=current_user.get("is_anonymous", False),
         is_professional=current_user.get("is_professional", False),
+        role=current_user.get("role", "user"),
+        is_verified=current_user.get("is_verified", False),
         is_active=current_user.get("is_active", True),
         created_at=current_user["created_at"],
         last_active=current_user.get("last_active", current_user["created_at"])
@@ -67,6 +69,8 @@ async def get_user_profile(
             avatar_url=user.get("avatar_url"),
             is_anonymous=user.get("is_anonymous", False),
             is_professional=user.get("is_professional", False),
+            role=user.get("role", "user"),
+            is_verified=user.get("is_verified", False),
             is_active=user.get("is_active", True),
             created_at=user["created_at"],
             last_active=user.get("last_active", user["created_at"])

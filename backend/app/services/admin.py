@@ -1,0 +1,76 @@
+"""
+Admin service — professional verification and admin bootstrap.
+
+Professionals must be **admin-verified** before they gain any clinician access
+(never let anyone self-claim a clinician on a health product). The first admin is
+created out-of-band via a bootstrap secret, after which admins verify professionals.
+"""
+
+from datetime import datetime
+from typing import List, Optional
+
+from bson import ObjectId
+from fastapi import HTTPException, status
+
+from app.models.user import UserRole
+from app.utils.database import get_collection
+
+
+def _public(user: dict) -> dict:
+    """Strip sensitive fields from a user document for API responses."""
+    return {
+        "id": str(user["_id"]),
+        "username": user.get("username"),
+        "display_name": user.get("display_name"),
+        "email": user.get("email"),
+        "role": user.get("role", UserRole.USER.value),
+        "is_professional": user.get("is_professional", False),
+        "is_verified": user.get("is_verified", False),
+        "is_active": user.get("is_active", True),
+        "created_at": user.get("created_at"),
+    }
+
+
+async def bootstrap_admin(username: str) -> dict:
+    """Promote an existing user to admin (used once to seed the first admin)."""
+    users = get_collection("users")
+    user = await users.find_one({"username": username})
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    await users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"role": UserRole.ADMIN.value, "is_verified": True,
+                  "last_active": datetime.utcnow()}},
+    )
+    user = await users.find_one({"_id": user["_id"]})
+    return _public(user)
+
+
+async def list_professionals(verified: Optional[bool] = None) -> List[dict]:
+    """List professional accounts, optionally filtered by verification status."""
+    users = get_collection("users")
+    query: dict = {"role": UserRole.PROFESSIONAL.value}
+    if verified is not None:
+        query["is_verified"] = verified
+    cursor = users.find(query).sort("created_at", -1)
+    return [_public(u) for u in await cursor.to_list(length=200)]
+
+
+async def set_professional_verified(user_id: str, verified: bool) -> dict:
+    """Verify (or un-verify) a professional account."""
+    users = get_collection("users")
+    try:
+        oid = ObjectId(user_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid user id")
+
+    user = await users.find_one({"_id": oid})
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.get("role") != UserRole.PROFESSIONAL.value:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User is not a professional")
+
+    await users.update_one({"_id": oid}, {"$set": {"is_verified": verified}})
+    user = await users.find_one({"_id": oid})
+    return _public(user)

@@ -6,9 +6,17 @@ Author: Vignesh (Backend Developer)
 """
 
 from datetime import datetime
+from enum import Enum
 from typing import Optional
 from pydantic import BaseModel, Field, EmailStr
 from bson import ObjectId
+
+
+class UserRole(str, Enum):
+    """Account roles. `professional` must be admin-verified before it has power."""
+    USER = "user"
+    PROFESSIONAL = "professional"
+    ADMIN = "admin"
 
 
 class PyObjectId(ObjectId):
@@ -38,7 +46,12 @@ class UserModel(BaseModel):
     hashed_password: str
     is_anonymous: bool = False
     is_active: bool = True
-    is_professional: bool = False  # True if psychologist/professional
+
+    # Role-based access. `role` is authoritative; `is_professional` is kept for
+    # backward compatibility (mirrors role == professional).
+    role: str = UserRole.USER.value
+    is_professional: bool = False     # True if psychologist/professional
+    is_verified: bool = False         # professionals are admin-verified before they get access
     
     # Profile
     display_name: Optional[str] = None

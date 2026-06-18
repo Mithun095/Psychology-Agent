@@ -1,0 +1,66 @@
+"""
+Admin API — bootstrap the first admin and verify professionals.
+
+- POST /bootstrap : promote a username to admin; guarded by the X-Bootstrap-Secret
+  header (must equal settings.ADMIN_BOOTSTRAP_SECRET). This is how the very first
+  admin is created; afterwards admins manage professionals via the routes below.
+- GET  /professionals : list professional accounts (optionally only unverified).
+- POST /professionals/{user_id}/verify   : verify a professional.
+- POST /professionals/{user_id}/unverify : revoke verification.
+"""
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.api.deps import require_admin
+from app.config import settings
+from app.services.admin import (
+    bootstrap_admin,
+    list_professionals,
+    set_professional_verified,
+)
+
+router = APIRouter()
+
+
+class BootstrapRequest(BaseModel):
+    username: str = Field(..., description="Existing username to promote to admin")
+
+
+@router.post("/bootstrap")
+async def bootstrap(
+    payload: BootstrapRequest,
+    x_bootstrap_secret: Optional[str] = Header(default=None),
+):
+    """Promote an existing user to admin using the bootstrap secret."""
+    if not settings.ADMIN_BOOTSTRAP_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin bootstrap is disabled (set ADMIN_BOOTSTRAP_SECRET in .env)",
+        )
+    if x_bootstrap_secret != settings.ADMIN_BOOTSTRAP_SECRET:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid bootstrap secret")
+    return await bootstrap_admin(payload.username)
+
+
+@router.get("/professionals")
+async def get_professionals(
+    verified: Optional[bool] = None,
+    _admin: dict = Depends(require_admin),
+):
+    """List professional accounts (filter by `verified=true|false`)."""
+    return await list_professionals(verified)
+
+
+@router.post("/professionals/{user_id}/verify")
+async def verify_professional(user_id: str, _admin: dict = Depends(require_admin)):
+    """Verify a professional account so it gains clinician access."""
+    return await set_professional_verified(user_id, True)
+
+
+@router.post("/professionals/{user_id}/unverify")
+async def unverify_professional(user_id: str, _admin: dict = Depends(require_admin)):
+    """Revoke a professional's verification."""
+    return await set_professional_verified(user_id, False)
