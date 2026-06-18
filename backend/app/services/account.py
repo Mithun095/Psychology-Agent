@@ -1,0 +1,41 @@
+"""
+Account service — full data deletion ("right to be forgotten").
+
+Removes the user and every record tied to them across collections. Best-effort and
+idempotent; returns a per-collection count of what was deleted.
+"""
+
+from bson import ObjectId
+
+from app.utils.database import get_collection
+
+
+async def delete_user_data(user_id: str) -> dict:
+    """Delete the account and all associated data. Returns deletion counts."""
+    counts: dict = {}
+
+    # Sessions + their messages.
+    sessions = get_collection("sessions")
+    session_ids = [s["session_id"] async for s in sessions.find({"user_id": user_id}, {"session_id": 1})]
+    if session_ids:
+        counts["messages"] = (await get_collection("messages").delete_many({"session_id": {"$in": session_ids}})).deleted_count
+    counts["sessions"] = (await sessions.delete_many({"user_id": user_id})).deleted_count
+
+    counts["profiles"] = (await get_collection("profiles").delete_many({"user_id": user_id})).deleted_count
+    counts["mood_logs"] = (await get_collection("mood_logs").delete_many({"user_id": user_id})).deleted_count
+    counts["escalations"] = (await get_collection("escalations").delete_many({"user_id": user_id})).deleted_count
+    counts["share_tokens"] = (await get_collection("share_tokens").delete_many({"owner_user_id": user_id})).deleted_count
+    counts["access_logs"] = (await get_collection("access_logs").delete_many({"owner_user_id": user_id})).deleted_count
+    counts["consents"] = (await get_collection("consents").delete_many(
+        {"$or": [{"owner_user_id": user_id}, {"professional_id": user_id}]}
+    )).deleted_count
+    counts["appointments"] = (await get_collection("appointments").delete_many(
+        {"$or": [{"user_id": user_id}, {"professional_id": user_id}]}
+    )).deleted_count
+
+    try:
+        counts["user"] = (await get_collection("users").delete_one({"_id": ObjectId(user_id)})).deleted_count
+    except Exception:
+        counts["user"] = 0
+
+    return {"deleted": True, "counts": counts}

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/router';
 import { Shell } from '../components/Shell';
 import { Button, Card, Chip, Banner, Spinner, Input, Label, cx } from '../components/ui';
 import { useRequireAuth } from '../lib/auth';
@@ -29,7 +30,8 @@ function MoodTrend({ points }: { points: Profile['mood_trend'] }) {
 }
 
 export default function ProfilePage() {
-  const { user } = useRequireAuth();
+  const { user, logout } = useRequireAuth();
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [consents, setConsents] = useState<Consent[]>([]);
   const [logs, setLogs] = useState<Array<{ accessor_role: string; resource: string; at: string }>>([]);
@@ -69,6 +71,10 @@ export default function ProfilePage() {
   };
 
   const revoke = async (id: string) => { await api.revokeConsent(id); setConsents(c => c.filter(x => x.id !== id)); };
+  const deleteAccount = async () => {
+    if (!window.confirm('Permanently delete your account and all your data? This cannot be undone.')) return;
+    try { await api.deleteMyAccount(); } finally { logout(); router.push('/'); }
+  };
   const copy = () => { if (token) { navigator.clipboard.writeText(token.token); setCopied(true); setTimeout(() => setCopied(false), 1500); } };
 
   if (!user) return null;
@@ -200,6 +206,19 @@ export default function ProfilePage() {
             </Card>
           </div>
         </div>
+      )}
+
+      {!loading && (
+        <Card className="mt-6 border-signal/30 p-6">
+          <span className="eyebrow text-signal">Danger zone</span>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-md text-[13px] leading-relaxed text-muted">
+              Delete your account and erase everything tied to it — conversations, profile card,
+              mood journal, shares, and appointments. This can’t be undone.
+            </p>
+            <Button variant="danger" onClick={deleteAccount}>Delete my account &amp; data</Button>
+          </div>
+        </Card>
       )}
     </Shell>
   );

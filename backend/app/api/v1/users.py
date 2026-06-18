@@ -10,6 +10,7 @@ from datetime import datetime
 
 from app.api.deps import get_current_user
 from app.schemas.user import UserProfile
+from app.services.account import delete_user_data
 from app.utils.database import get_collection
 
 
@@ -116,6 +117,12 @@ async def update_my_profile(
     )
     
     return {"message": "Profile updated successfully", "updated": update_data}
+
+
+@router.delete("/me")
+async def delete_my_account(current_user: dict = Depends(get_current_user)):
+    """Permanently delete your account and all associated data."""
+    return await delete_user_data(current_user["id"])
 
 
 @router.get("/test/public")

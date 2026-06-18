@@ -165,6 +165,9 @@ export async function fetchMe(): Promise<User> {
   const u = await request<User>('/api/v1/users/me');
   setStoredUser(u); return u;
 }
+export function deleteMyAccount(): Promise<{ deleted: boolean; counts: Record<string, number> }> {
+  return request('/api/v1/users/me', { method: 'DELETE' });
+}
 export function logout() { clearToken(); }
 
 /** Ensure some session exists (anonymous if needed). Returns the user. */
