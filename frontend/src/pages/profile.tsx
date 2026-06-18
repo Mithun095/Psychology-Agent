@@ -3,7 +3,9 @@ import { Shell } from '../components/Shell';
 import { Button, Card, Chip, Banner, Spinner, Input, Label, cx } from '../components/ui';
 import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
-import { Profile, Consent } from '../lib/api';
+import { Profile, Consent, MoodLog } from '../lib/api';
+
+const MOODS = ['happy', 'content', 'hopeful', 'neutral', 'anxious', 'overwhelmed', 'sad', 'lonely', 'angry'];
 
 function riskTone(level?: string): 'neutral' | 'primary' | 'warm' | 'signal' {
   if (level === 'high' || level === 'critical') return 'signal';
@@ -31,6 +33,10 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [consents, setConsents] = useState<Consent[]>([]);
   const [logs, setLogs] = useState<Array<{ accessor_role: string; resource: string; at: string }>>([]);
+  const [journal, setJournal] = useState<MoodLog[]>([]);
+  const [pickMood, setPickMood] = useState('');
+  const [moodNote, setMoodNote] = useState('');
+  const [logging, setLogging] = useState(false);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState<{ token: string; expires_at: string } | null>(null);
   const [scope, setScope] = useState<{ profile: boolean; transcript: boolean }>({ profile: true, transcript: false });
@@ -39,10 +45,17 @@ export default function ProfilePage() {
 
   const load = useCallback(async () => {
     try {
-      const [p, c, l] = await Promise.all([api.getMyProfile(), api.listMyConsents(), api.getAccessLogs()]);
-      setProfile(p); setConsents(c); setLogs(l);
+      const [p, c, l, j] = await Promise.all([api.getMyProfile(), api.listMyConsents(), api.getAccessLogs(), api.getMoodJournal()]);
+      setProfile(p); setConsents(c); setLogs(l); setJournal(j);
     } finally { setLoading(false); }
   }, []);
+
+  const logCheckin = async () => {
+    if (!pickMood) return;
+    setLogging(true);
+    try { const entry = await api.logMood(pickMood, moodNote); setJournal(j => [entry, ...j]); setPickMood(''); setMoodNote(''); }
+    finally { setLogging(false); }
+  };
 
   useEffect(() => { if (user) load(); }, [user, load]);
 
@@ -88,6 +101,32 @@ export default function ProfilePage() {
             <Card className="p-6">
               <span className="eyebrow">Mood trend</span>
               <div className="mt-3"><MoodTrend points={profile?.mood_trend || []} /></div>
+            </Card>
+
+            <Card className="p-6">
+              <span className="eyebrow">Mood journal</span>
+              <p className="mt-2 text-[13px] text-muted">How are you feeling right now?</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {MOODS.map(m => (
+                  <button key={m} onClick={() => setPickMood(m)}
+                    className={cx('rounded-full px-3 py-1.5 text-[12px] font-medium capitalize transition',
+                      pickMood === m ? 'bg-primary text-white' : 'bg-ink/5 text-muted hover:bg-ink/10')}>
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <Input className="mt-3" value={moodNote} onChange={e => setMoodNote(e.target.value)} placeholder="Add a note (optional)" />
+              <Button className="mt-3" size="sm" onClick={logCheckin} disabled={!pickMood || logging}>{logging ? <Spinner /> : 'Log check-in'}</Button>
+              {journal.length > 0 && (
+                <div className="mt-4 space-y-1.5 border-t border-line pt-3">
+                  {journal.slice(0, 5).map(e => (
+                    <div key={e.id} className="flex items-center justify-between text-[12px]">
+                      <span className="capitalize text-ink">{e.mood}{e.note ? <span className="text-muted"> — {e.note}</span> : ''}</span>
+                      <span className="font-mono text-muted">{new Date(e.at).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
 
             <div className="grid gap-5 sm:grid-cols-2">

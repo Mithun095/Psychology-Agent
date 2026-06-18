@@ -198,7 +198,10 @@ export function chatWsUrl(sessionId: string): string {
 }
 
 // ---------------------------------------------------------------- profile + consent
+export interface MoodLog { id: string; mood: string; valence: number; note: string; at: string }
 export function getMyProfile(): Promise<Profile> { return request('/api/v1/profile/me'); }
+export function logMood(mood: string, note = ''): Promise<MoodLog> { return request('/api/v1/profile/mood', { method: 'POST', body: { mood, note } }); }
+export function getMoodJournal(): Promise<MoodLog[]> { return request('/api/v1/profile/mood'); }
 export function listMyConsents(): Promise<Consent[]> { return request('/api/v1/consent/mine'); }
 export function grantConsent(p: { professional_id: string; scope?: string[]; ttl_hours?: number }): Promise<Consent> {
   return request('/api/v1/consent/grant', { method: 'POST', body: p });

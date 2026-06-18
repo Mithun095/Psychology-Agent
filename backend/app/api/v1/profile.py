@@ -1,20 +1,40 @@
 """
-Profile Card API.
+Profile Card + mood journal API.
 
 A user's rolling Profile Card — what they're going through, mood/risk trend, issue
-categories, key facts. It is **private by default**; only the user can read it here.
-Professional/shared access is consent-gated and lives in the professionals API.
+categories, key facts — plus their self-logged mood journal. All private by default;
+only the user reads it here. Professional/shared access is consent-gated elsewhere.
 """
 
+from typing import List
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user
 from app.services.profile import get_or_create_profile
+from app.services.mood import log_mood, list_moods
 
 router = APIRouter()
+
+
+class MoodCheckin(BaseModel):
+    mood: str = Field(..., description="A mood label, e.g. anxious, hopeful, overwhelmed")
+    note: str = Field(default="", max_length=500)
 
 
 @router.get("/me")
 async def get_my_profile_card(current_user: dict = Depends(get_current_user)):
     """Return the current user's own Profile Card (creates an empty one if needed)."""
     return await get_or_create_profile(current_user["id"])
+
+
+@router.post("/mood")
+async def add_mood_checkin(payload: MoodCheckin, current_user: dict = Depends(get_current_user)):
+    """Log a self-reported mood check-in."""
+    return await log_mood(current_user["id"], payload.mood, payload.note)
+
+
+@router.get("/mood")
+async def get_mood_journal(current_user: dict = Depends(get_current_user)):
+    """Return the user's recent mood check-ins (newest first)."""
+    return await list_moods(current_user["id"])
