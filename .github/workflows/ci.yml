@@ -33,4 +33,4 @@ jobs:
       # Offline eval only needs settings + the keyword crisis screen (no LLM deps),
       # so CI guards the safety net without Groq keys or heavy ML installs.
       - run: pip install "pydantic>=2.5.0" "pydantic-settings>=2.1.0"
-      - run: python backend/brain/eval/run_eval.py --offline
+      - run: python server/brain/eval/run_eval.py --offline

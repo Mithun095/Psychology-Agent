@@ -106,8 +106,8 @@ docker-compose.override.yml
 *.pt
 *.pth
 *.onnx
-backend/brain/data/raw/
-backend/brain/data/processed/
+server/brain/data/raw/
+server/brain/data/processed/
 *.csv
 *.json.gz
 *.parquet

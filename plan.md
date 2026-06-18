@@ -185,14 +185,15 @@ Running 6 analyzers as 6 LLM calls per message is slow and burns rate limits. Mi
 
 ## 7. Folder Structure (ACTUAL, after the 2026-06-19 restructure)
 
-The brain was moved from a top-level `agent/` service into `backend/brain/` (it
-always ran in-process), `frontend/` → `web/`, the two requirements files merged into
-one, and dead scaffolding was deleted (`shared/`, `docs/`, `.agent/`, `start_project.sh`,
-the standalone agent server + its Dockerfile, `docker-working.txt`, `tunnel.log`).
+The brain was moved from a top-level `agent/` service into `server/brain/` (it
+always ran in-process), `frontend/` → `web/`, `backend/` → `server/`, the two
+requirements files merged into one, and dead scaffolding was deleted (`shared/`,
+`docs/`, `.agent/`, `start_project.sh`, the standalone agent server + its Dockerfile,
+`docker-working.txt`, `tunnel.log`).
 
 ```
 psychology-agent/
-├── backend/                         # ONE Python service (API + brain)
+├── server/                          # ONE Python service (API + brain)
 │   ├── app/                         # FastAPI web service
 │   │   ├── main.py  config.py
 │   │   ├── api/v1/                  # auth, chat, users, profile, consent, professionals, admin, appointments
@@ -211,14 +212,14 @@ psychology-agent/
 │   └── Dockerfile
 ├── web/                             # Next.js — clean clinical, multi-page, role-aware
 │   └── src/{pages,components,lib,styles}
-├── docker-compose.yml               # backend · web · mongo
+├── docker-compose.yml               # server · web · mongo
 ├── .env.example  README.md  plan.md  TESTING.md  CONTRIBUTING.md
 └── .github/workflows/ci.yml
 ```
 
-> **D7 (2026-06-19):** merge `agent/` → `backend/brain/`, rename `frontend/` → `web/`,
-> one requirements file, remove the standalone agent server (brain is library-only,
-> imported in-process) and all dead scaffolding.
+> **D7 (2026-06-19):** merge `agent/` → `server/brain/`, rename `frontend/` → `web/`
+> and `backend/` → `server/`, one requirements file, remove the standalone agent
+> server (brain is library-only, imported in-process) and all dead scaffolding.
 
 ---
 

@@ -11,10 +11,10 @@ import sys
 import uuid
 from typing import Any, Dict, List, Optional
 
-# Make the multi-agent brain importable. It lives at backend/brain/ (a sources
+# Make the multi-agent brain importable. It lives at server/brain/ (a sources
 # root whose top-level packages are core/, tools/, prompts/, rag/, eval/).
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_BRAIN_DIR = os.path.join(_BACKEND_DIR, "brain")
+_SERVER_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_BRAIN_DIR = os.path.join(_SERVER_DIR, "brain")
 if _BRAIN_DIR not in sys.path:
     sys.path.insert(0, _BRAIN_DIR)
 

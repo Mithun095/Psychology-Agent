@@ -7,7 +7,7 @@
 web/node_modules/
 web/.next/
 # Runtime data not needed in the image (PDFs/datasets are ingested to Pinecone separately)
-backend/brain/data/
+server/brain/data/
 # Secrets + local logs
 .env
 *.log

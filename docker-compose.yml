@@ -1,18 +1,18 @@
 # Slim Docker Compose for Psychology Agent.
 #   docker compose up --build
 #
-# Services: backend (FastAPI API + in-process multi-agent brain at backend/brain),
+# Services: server (FastAPI API + in-process multi-agent brain at server/brain),
 # web (Next.js), mongo (database).
 
 services:
   # ============================================
-  # BACKEND — API + multi-agent brain (one service)
+  # SERVER — API + multi-agent brain (one service)
   # ============================================
-  backend:
+  server:
     build:
       context: .
-      dockerfile: backend/Dockerfile
-    container_name: psychology-backend
+      dockerfile: server/Dockerfile
+    container_name: psychology-server
     ports:
       - "8000:8000"
     env_file:
@@ -21,7 +21,7 @@ services:
       - ENVIRONMENT=development
       - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS
     volumes:
-      - ./backend:/app/backend    # hot reload (includes brain/)
+      - ./server:/app/server      # hot reload (includes brain/)
     depends_on:
       - mongo
     networks:
@@ -45,7 +45,7 @@ services:
       - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
-      - backend
+      - server
     networks:
       - psychology-network
 

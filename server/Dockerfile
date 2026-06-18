@@ -1,6 +1,6 @@
-# Single service: FastAPI API + in-process multi-agent brain (backend/brain).
+# Single service: FastAPI API + in-process multi-agent brain (server/brain).
 # Build from the repo root (compose sets context: .):
-#   docker build -f backend/Dockerfile -t psychology-backend .
+#   docker build -f server/Dockerfile -t psychology-server .
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -11,16 +11,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python deps (one merged file: API + brain).
-COPY backend/requirements.txt ./requirements.txt
+COPY server/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Pre-download the embedding model so the first chat isn't slow.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')" || true
 
 # Copy the service (app/ + brain/).
-COPY backend /app/backend
+COPY server /app/server
 
-WORKDIR /app/backend
+WORKDIR /app/server
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=25s --retries=3 \
