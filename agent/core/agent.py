@@ -59,6 +59,8 @@ class AgentState(TypedDict):
     analysis: dict
     # Triage
     triage_action: str
+    triage_rationale: str
+    triage_confidence: float
     should_escalate: bool
     # Guardrail
     guard_allowed: bool
@@ -107,16 +109,18 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     }
 
 
-def triage_node(state: AgentState) -> Dict[str, Any]:
-    """Decide the action / escalation from the aggregated analysis."""
+async def triage_node(state: AgentState) -> Dict[str, Any]:
+    """Decide the level of care via the deliberative triage agent (safety-floored)."""
     analysis_dict = state.get("analysis")
     if not analysis_dict:
         return {}
     analysis = Analysis(**analysis_dict)
-    action = triage_agent.decide(analysis, state.get("turn_count", 0))
+    decision = await triage_agent.decide(analysis, state.get("turn_count", 0))
     return {
-        "triage_action": action.value,
-        "should_escalate": triage_agent.should_escalate(action),
+        "triage_action": decision.action.value,
+        "triage_rationale": decision.rationale,
+        "triage_confidence": decision.confidence,
+        "should_escalate": triage_agent.should_escalate(decision.action),
     }
 
 
@@ -193,6 +197,8 @@ def create_initial_state(session_id: str) -> AgentState:
         intent=Intent.OTHER.value,
         analysis={},
         triage_action=TriageAction.CONTINUE.value,
+        triage_rationale="",
+        triage_confidence=0.5,
         should_escalate=False,
         guard_allowed=True,
         guard_category=GuardCategory.OK.value,
@@ -240,6 +246,8 @@ async def run_agent(
         "should_escalate": result.get("should_escalate", False),
         "requires_human": result.get("requires_human", False),
         "triage_action": result.get("triage_action", TriageAction.CONTINUE.value),
+        "triage_rationale": result.get("triage_rationale", ""),
+        "triage_confidence": result.get("triage_confidence", 0.5),
         "intent": result.get("intent", Intent.OTHER.value),
         "guard_category": result.get("guard_category", GuardCategory.OK.value),
         "analysis": result.get("analysis", {}),

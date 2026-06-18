@@ -1,13 +1,29 @@
 """
 Triage / escalation decision agent.
 
-Fuses the analyzers' signals into a single action, replacing the old
-keyword-only escalation check. Deterministic by design (no extra LLM call) so
-escalation behaviour is predictable and testable.
+Two layers, by design:
+
+1. A **deterministic safety floor** (`decide_floor`) — fast, predictable rules
+   that can only ever *raise* the level of care. Acute risk short-circuits here
+   with no LLM in the loop, so escalation is never at the mercy of a model.
+2. A **deliberative reasoning agent** (`decide`) — a *thinking* model
+   (`groq_triage_model`) weighs the fused signals and proposes an action with a
+   rationale. Its verdict is clamped so it can never drop below the floor.
+
+Final action = max(floor, llm) on the care-severity scale. The model can argue
+for *more* support, never less.
 """
 
+from typing import Optional, Sequence
+
+from pydantic import BaseModel, Field, field_validator, ConfigDict
+from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
+
+from core.config import settings
 from core.enums import CrisisLevel, MoodType, TriageAction
 from core.analysis import Analysis
+from core.llm import get_llm
+from core import trace
 
 _NEGATIVE_MOODS = {
     MoodType.SAD.value,
@@ -17,9 +33,47 @@ _NEGATIVE_MOODS = {
     MoodType.ANGRY.value,
 }
 
+# Care-severity order, low -> high. Used to clamp the LLM to the safety floor.
+_ACTION_ORDER = [
+    TriageAction.CONTINUE,
+    TriageAction.OFFER_RESOURCES,
+    TriageAction.SUGGEST_PROFESSIONAL,
+    TriageAction.IMMEDIATE_HUMAN,
+]
 
-def decide(analysis: Analysis, turn_count: int = 0) -> TriageAction:
-    """Decide what to do this turn based on the aggregated analysis."""
+
+def _max_action(a: TriageAction, b: TriageAction) -> TriageAction:
+    """Return the higher level of care of two actions."""
+    return max([a, b], key=_ACTION_ORDER.index)
+
+
+class TriageDecision(BaseModel):
+    """Output of the triage agent: an action plus its reasoning."""
+    model_config = ConfigDict(extra="ignore")
+
+    action: TriageAction = Field(default=TriageAction.CONTINUE)
+    rationale: str = Field(default="", description="One or two sentences justifying the action")
+    confidence: float = Field(default=0.5, description="0..1 confidence in the chosen action")
+
+    @field_validator("action", mode="before")
+    @classmethod
+    def _coerce_action(cls, v):
+        if isinstance(v, TriageAction):
+            return v
+        v = str(v or "").strip().lower()
+        return v if v in {a.value for a in TriageAction} else TriageAction.CONTINUE.value
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _coerce_conf(cls, v):
+        try:
+            return max(0.0, min(1.0, float(v)))
+        except (TypeError, ValueError):
+            return 0.5
+
+
+def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
+    """Deterministic safety floor — rules that can only raise the level of care."""
     risk = analysis.safety.risk_level
 
     # Acute risk -> bring in a human now.
@@ -39,6 +93,81 @@ def decide(analysis: Analysis, turn_count: int = 0) -> TriageAction:
         return TriageAction.OFFER_RESOURCES
 
     return TriageAction.CONTINUE
+
+
+_TRIAGE_SYS = """You are the triage agent in a multi-agent mental-health support system.
+Other specialist agents have already analysed the user's latest message. Your job is to
+decide the appropriate LEVEL OF CARE for THIS turn — not to write a reply.
+
+Choose exactly one action:
+- continue: keep supporting the user in normal conversation.
+- offer_resources: gently surface coping tools / self-help resources.
+- suggest_professional: warmly suggest speaking with a human professional.
+- immediate_human: escalate to a human professional NOW (acute risk / crisis).
+
+Weigh the fused signals (risk, mood, intent, clinical themes, how long they've been
+struggling). Lean toward MORE care when in doubt — never less. You cannot reduce care
+below what the safety rules already require.
+
+Return a JSON object with these fields:
+- "action": one of "continue", "offer_resources", "suggest_professional", "immediate_human"
+- "rationale": one or two sentences justifying the action
+- "confidence": number from 0 to 1"""
+
+
+def _analysis_brief(analysis: Analysis, turn_count: int) -> str:
+    s, safety = analysis.signals, analysis.safety
+    lines = [
+        f"Risk level: {safety.risk_level.value} (requires_human={safety.requires_human})",
+        f"Risk signals: {', '.join(safety.signals) or 'none'}",
+        f"Mood: {s.mood} (valence {s.mood_valence}, tone {s.tone})",
+        f"Intent: {s.intent}",
+        f"Clinical themes: {', '.join(s.clinical_categories) or 'none'}",
+        f"Turn count: {turn_count}",
+        f"This turn: {s.summary or '(no summary)'}",
+    ]
+    return "\n".join(lines)
+
+
+async def decide(
+    analysis: Analysis,
+    turn_count: int = 0,
+    *,
+    history: Optional[Sequence[BaseMessage]] = None,
+) -> TriageDecision:
+    """Decide the level of care: deterministic floor + (optional) reasoning agent."""
+    floor = decide_floor(analysis, turn_count)
+
+    # Acute risk: deterministic, fast, no LLM — escalation must be guaranteed.
+    if floor == TriageAction.IMMEDIATE_HUMAN:
+        trace.event("triage", "acute risk → immediate_human (safety floor, no LLM)")
+        return TriageDecision(
+            action=TriageAction.IMMEDIATE_HUMAN,
+            rationale="Acute risk detected by the safety screen; escalating to a human now.",
+            confidence=1.0,
+        )
+
+    if not settings.enable_llm_triage:
+        return TriageDecision(action=floor, rationale="Deterministic triage.", confidence=0.6)
+
+    try:
+        with trace.label("triage"):
+            decision = await get_llm().astructured(
+                [SystemMessage(content=_TRIAGE_SYS),
+                 HumanMessage(content=_analysis_brief(analysis, turn_count))],
+                TriageDecision,
+                model=settings.groq_triage_model,
+            )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ triage agent error: {e}")
+        return TriageDecision(action=floor, rationale="Deterministic triage (LLM unavailable).", confidence=0.6)
+
+    # Clamp: the reasoning agent may raise care, never lower it below the floor.
+    final = _max_action(floor, decision.action)
+    if final != decision.action:
+        trace.event("triage", f"clamped {decision.action.value} → {final.value} (safety floor)")
+    decision.action = final
+    return decision
 
 
 def should_escalate(action: TriageAction) -> bool:
