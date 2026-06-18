@@ -62,7 +62,7 @@ async def book(user_id: str, professional_id: str, preferred_date: datetime, not
     appts = get_collection("appointments")
     appt = AppointmentModel(user_id=user_id, professional_id=professional_id, preferred_date=preferred_date, note=note.strip()[:500])
     res = await appts.insert_one(appt.model_dump(by_alias=True))
-    return _clean(await appts.find_one({"_id": res.inserted_id}))
+    return (await _enrich([_clean(await appts.find_one({"_id": res.inserted_id}))]))[0]
 
 
 async def list_for_member(user_id: str) -> List[dict]:
@@ -95,7 +95,7 @@ async def decide(appt_id: str, professional_id: str, new_status: str) -> dict:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
     appts = get_collection("appointments")
     await appts.update_one({"_id": doc["_id"]}, {"$set": {"status": new_status, "decided_at": datetime.utcnow()}})
-    return _clean(await appts.find_one({"_id": doc["_id"]}))
+    return (await _enrich([_clean(await appts.find_one({"_id": doc["_id"]}))]))[0]
 
 
 async def cancel(appt_id: str, user_id: str) -> dict:
@@ -105,4 +105,4 @@ async def cancel(appt_id: str, user_id: str) -> dict:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
     appts = get_collection("appointments")
     await appts.update_one({"_id": doc["_id"]}, {"$set": {"status": STATUS_CANCELLED, "decided_at": datetime.utcnow()}})
-    return _clean(await appts.find_one({"_id": doc["_id"]}))
+    return (await _enrich([_clean(await appts.find_one({"_id": doc["_id"]}))]))[0]

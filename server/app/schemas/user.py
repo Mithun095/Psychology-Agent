@@ -7,7 +7,7 @@ Author: Vignesh (Backend Developer)
 
 from datetime import datetime
 from typing import Optional, Literal
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 # Request Schemas
@@ -21,6 +21,14 @@ class UserRegister(BaseModel):
     # created UNVERIFIED and gains access only after an admin verifies it.
     # `admin` can never be self-assigned (see auth service / admin bootstrap).
     role: Literal["user", "professional"] = "user"
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _empty_email_to_none(cls, v):
+        """Treat an empty/whitespace email as omitted (avoids a 422 on '')."""
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
 
 class UserLogin(BaseModel):

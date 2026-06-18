@@ -25,6 +25,7 @@ from app.services.chat import (
     mark_crisis_detected,
     mark_escalated,
 )
+from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration
 from app.services.profile import update_profile_after_turn
 from app.services.escalation import create_escalation
@@ -249,7 +250,13 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
     if not user_id:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
-    
+
+    # Verify the user still exists and is active.
+    user = await get_user_by_id(user_id)
+    if not user or not user.get("is_active", True):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
     # Verify session belongs to user
     session = await get_session(session_id)
     if not session or session["user_id"] != user_id:
@@ -321,6 +328,17 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             result = await process_message(user_message, conversation_history)
             agent_message = result.get("response", "I'm having trouble responding right now.")
             metadata = to_metadata(result)
+
+            # A professional may have claimed the session while the brain was
+            # composing — re-check before replying so we don't double up.
+            live_session = await get_session(session_id)
+            if live_session and live_session.get("human_controlled"):
+                await manager.send_personal_message(
+                    {"type": "user_message", "sender": "user", "content": user_message,
+                     "session_id": session_id},
+                    live_session.get("taken_over_by"),
+                )
+                continue
 
             # Save agent response with analysis metadata
             await save_message(session_id, "agent", agent_message, metadata=metadata)

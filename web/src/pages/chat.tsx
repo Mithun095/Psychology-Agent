@@ -21,6 +21,7 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [fatal, setFatal] = useState('');
   const [trace, setTrace] = useState<Trace | undefined>();
   const [insight, setInsight] = useState<Insight>({});
@@ -29,46 +30,73 @@ export default function ChatPage() {
 
   const socketRef = useRef<WebSocket | null>(null);
   const started = useRef(false);
+  const sessionRef = useRef<string | null>(null);
+  const reconnectedRef = useRef(false);
+  const cancelledRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, thinking]);
 
+  const openSocket = (sid: string) => {
+    const socket = new WebSocket(chatWsUrl(sid));
+    socketRef.current = socket;
+    socket.onopen = () => { setConnected(true); setReconnecting(false); };
+    socket.onerror = () => setConnected(false);
+    socket.onclose = () => {
+      setConnected(false);
+      // Unexpected drop (not a fatal/initial error, not unmount): show a banner
+      // and try a single reconnect.
+      if (cancelledRef.current || fatal) return;
+      if (!reconnectedRef.current) {
+        reconnectedRef.current = true;
+        setReconnecting(true);
+        setTimeout(() => { if (!cancelledRef.current) openSocket(sid); }, 1500);
+      } else {
+        setReconnecting(false);
+        setFatal('Connection lost. Please refresh to continue.');
+      }
+    };
+    socket.onmessage = (ev) => {
+      let data: Record<string, unknown>;
+      try { data = JSON.parse(ev.data); } catch { return; }
+      const type = data.type as string;
+      if (type === 'agent_message') {
+        setThinking(false);
+        setMessages(m => [...m, { id: uid(), sender: 'agent', content: String(data.content || '') }]);
+        const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean };
+        setInsight(meta);
+        setTrace(data.orchestration as Trace | undefined);
+        if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
+      } else if (type === 'professional_message') {
+        setThinking(false); setHumanControlled(true);
+        setMessages(m => [...m, { id: uid(), sender: 'professional', content: String(data.content || '') }]);
+      } else if (type === 'control') {
+        // A clinician claimed (or released) the session — flip the banner and
+        // stop the bot-typing indicator immediately.
+        const hc = Boolean(data.human_controlled);
+        setHumanControlled(hc);
+        if (hc) setThinking(false);
+      }
+      // user_message echoes are our own — already shown optimistically.
+    };
+  };
+
   useEffect(() => {
     if (loading || started.current) return;
     started.current = true;
-    let cancelled = false;
+    cancelledRef.current = false;
 
     (async () => {
       if (!user) { try { await startAnonymous('Guest'); } catch { setFatal('Could not start a private session.'); return; } }
       let sid: string;
       try { sid = (await createSession()).session_id; } catch { setFatal('Could not open a conversation.'); return; }
-      if (cancelled) return;
-
-      const socket = new WebSocket(chatWsUrl(sid));
-      socketRef.current = socket;
-      socket.onopen = () => setConnected(true);
-      socket.onclose = () => setConnected(false);
-      socket.onerror = () => setConnected(false);
-      socket.onmessage = (ev) => {
-        let data: Record<string, unknown>;
-        try { data = JSON.parse(ev.data); } catch { return; }
-        const type = data.type as string;
-        if (type === 'agent_message') {
-          setThinking(false);
-          setMessages(m => [...m, { id: uid(), sender: 'agent', content: String(data.content || '') }]);
-          const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean };
-          setInsight(meta);
-          setTrace(data.orchestration as Trace | undefined);
-          if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
-        } else if (type === 'professional_message') {
-          setThinking(false); setHumanControlled(true);
-          setMessages(m => [...m, { id: uid(), sender: 'professional', content: String(data.content || '') }]);
-        }
-        // user_message echoes are our own — already shown optimistically.
-      };
+      if (cancelledRef.current) return;
+      sessionRef.current = sid;
+      openSocket(sid);
     })();
 
-    return () => { cancelled = true; socketRef.current?.close(); };
+    return () => { cancelledRef.current = true; socketRef.current?.close(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, user, startAnonymous]);
 
   const send = () => {
@@ -93,6 +121,9 @@ export default function ChatPage() {
       )}
       {humanControlled && (
         <Banner tone="warm" className="mb-3">A clinician has joined this conversation and is responding personally.</Banner>
+      )}
+      {reconnecting && !fatal && (
+        <Banner tone="warm" className="mb-3">Connection lost — trying to reconnect…</Banner>
       )}
       {fatal && <Banner tone="signal" className="mb-3">{fatal}</Banner>}
 

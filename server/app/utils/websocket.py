@@ -7,6 +7,7 @@ Author: Vignesh (Backend Developer)
 
 from typing import Dict, List, Set
 from fastapi import WebSocket
+from fastapi.encoders import jsonable_encoder
 
 
 class ConnectionManager:
@@ -41,14 +42,26 @@ class ConnectionManager:
     async def send_personal_message(self, message: dict, user_id: str):
         """Send message to specific user's all connections"""
         if user_id in self.active_connections:
-            for connection in self.active_connections[user_id]:
-                await connection.send_json(message)
-    
+            payload = jsonable_encoder(message)
+            # Iterate over a copy so a failing send can disconnect without
+            # mutating the list mid-loop.
+            for connection in list(self.active_connections[user_id]):
+                try:
+                    await connection.send_json(payload)
+                except Exception as e:  # noqa: BLE001 - one dead socket must not abort the rest
+                    print(f"⚠ send failed for user {user_id}: {e}")
+                    self.disconnect(connection, user_id)
+
     async def broadcast(self, message: dict):
         """Broadcast message to all connected clients"""
-        for user_connections in self.active_connections.values():
-            for connection in user_connections:
-                await connection.send_json(message)
+        payload = jsonable_encoder(message)
+        for user_id, user_connections in list(self.active_connections.items()):
+            for connection in list(user_connections):
+                try:
+                    await connection.send_json(payload)
+                except Exception as e:  # noqa: BLE001 - skip dead sockets, keep broadcasting
+                    print(f"⚠ broadcast failed for user {user_id}: {e}")
+                    self.disconnect(connection, user_id)
 
     # --- professional escalation feed -------------------------------------
     def register_professional(self, user_id: str):

@@ -38,13 +38,24 @@ async def get_escalations(
 @router.post("/escalations/{escalation_id}/claim")
 async def claim(escalation_id: str, pro: dict = Depends(require_verified_professional)):
     """Claim an escalation and take over the live session (bot steps back)."""
-    return await escalation_svc.claim_escalation(escalation_id, pro["id"])
+    escalation = await escalation_svc.claim_escalation(escalation_id, pro["id"])
+    # Let the member know a clinician has joined (banner + stop bot typing) right away.
+    await manager.send_personal_message(
+        {"type": "control", "human_controlled": True, "session_id": escalation.get("session_id")},
+        escalation.get("user_id"),
+    )
+    return escalation
 
 
 @router.post("/escalations/{escalation_id}/close")
 async def close(escalation_id: str, pro: dict = Depends(require_verified_professional)):
     """Close an escalation and return control to the bot."""
-    return await escalation_svc.close_escalation(escalation_id, pro["id"])
+    escalation = await escalation_svc.close_escalation(escalation_id, pro["id"])
+    await manager.send_personal_message(
+        {"type": "control", "human_controlled": False, "session_id": escalation.get("session_id")},
+        escalation.get("user_id"),
+    )
+    return escalation
 
 
 @router.get("/clients")
@@ -88,7 +99,12 @@ async def professional_feed(websocket: WebSocket):
         return
 
     user = await get_user_by_id(payload.get("user_id", ""))
-    if not user or user.get("role") != "professional" or not user.get("is_verified", False):
+    if (
+        not user
+        or not user.get("is_active", True)
+        or user.get("role") != "professional"
+        or not user.get("is_verified", False)
+    ):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
@@ -104,9 +120,12 @@ async def professional_feed(websocket: WebSocket):
         while True:
             await websocket.receive_text()  # keep-alive; feed is server→client
     except WebSocketDisconnect:
-        manager.unregister_professional(user_id)
         manager.disconnect(websocket, user_id)
+        # Only leave the feed once this professional has no sockets left.
+        if user_id not in manager.active_connections:
+            manager.unregister_professional(user_id)
     except Exception as e:  # noqa: BLE001
         print(f"professional WS error: {e}")
-        manager.unregister_professional(user_id)
         manager.disconnect(websocket, user_id)
+        if user_id not in manager.active_connections:
+            manager.unregister_professional(user_id)

@@ -45,10 +45,12 @@ def _retry_after_seconds(err: Exception) -> Optional[float]:
         for h in ("retry-after", "Retry-After", "x-ratelimit-reset-tokens"):
             val = headers.get(h) if hasattr(headers, "get") else None
             if val:
-                try:
-                    return float(re.sub(r"[^\d.]", "", str(val)) or 0) or None
-                except ValueError:
-                    pass
+                cleaned = re.sub(r"[^\d.]", "", str(val))
+                if cleaned:
+                    try:
+                        return float(cleaned)
+                    except ValueError:
+                        pass
     m = re.search(r"try again in ([\d.]+)\s*s", str(err).lower())
     return float(m.group(1)) if m else None
 

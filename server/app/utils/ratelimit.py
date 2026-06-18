@@ -1,7 +1,7 @@
 """
 Lightweight in-process rate limiter.
 
-A fixed-window counter keyed by identity (user id). Good enough to stop runaway
+A sliding-window counter keyed by identity (user id). Good enough to stop runaway
 loops / abuse on the expensive LLM chat path for a single-instance demo. For a
 multi-instance deployment, swap the backing store for Redis.
 """

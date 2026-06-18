@@ -48,11 +48,17 @@ async def get_user_profile(
     """
     Get another user's profile
     
-    Requires authentication
+    Requires authentication. Only the user themselves or an admin may view a profile.
     """
+    if user_id != current_user["id"] and current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to view this profile"
+        )
+
     from bson import ObjectId
     users_collection = get_collection("users")
-    
+
     try:
         user = await users_collection.find_one({"_id": ObjectId(user_id)})
         
@@ -100,9 +106,9 @@ async def update_my_profile(
     
     update_data = {}
     if display_name is not None:
-        update_data["display_name"] = display_name
+        update_data["display_name"] = display_name[:100]
     if avatar_url is not None:
-        update_data["avatar_url"] = avatar_url
+        update_data["avatar_url"] = avatar_url[:500]
     
     if not update_data:
         raise HTTPException(
