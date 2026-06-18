@@ -20,6 +20,7 @@ from app.services.admin import (
     bootstrap_admin,
     list_professionals,
     set_professional_verified,
+    system_metrics,
 )
 
 router = APIRouter()
@@ -43,6 +44,12 @@ async def bootstrap(
     if x_bootstrap_secret != settings.ADMIN_BOOTSTRAP_SECRET:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid bootstrap secret")
     return await bootstrap_admin(payload.username)
+
+
+@router.get("/metrics")
+async def metrics(_admin: dict = Depends(require_admin)):
+    """System metrics: user/session/escalation counts + LLM key-pool stats."""
+    return await system_metrics()
 
 
 @router.get("/professionals")

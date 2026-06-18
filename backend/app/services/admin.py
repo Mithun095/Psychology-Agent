@@ -57,6 +57,46 @@ async def list_professionals(verified: Optional[bool] = None) -> List[dict]:
     return [_public(u) for u in await cursor.to_list(length=200)]
 
 
+async def system_metrics() -> dict:
+    """Aggregate counts + LLM key-pool stats for the admin dashboard."""
+    from app.services.brain import key_pool_stats
+
+    users = get_collection("users")
+    sessions = get_collection("sessions")
+    escalations = get_collection("escalations")
+    appointments = get_collection("appointments")
+
+    async def n(coll, q=None):
+        return await coll.count_documents(q or {})
+
+    return {
+        "users": {
+            "total": await n(users),
+            "members": await n(users, {"role": UserRole.USER.value}),
+            "professionals": await n(users, {"role": UserRole.PROFESSIONAL.value}),
+            "verified_professionals": await n(users, {"role": UserRole.PROFESSIONAL.value, "is_verified": True}),
+            "admins": await n(users, {"role": UserRole.ADMIN.value}),
+            "anonymous": await n(users, {"is_anonymous": True}),
+        },
+        "sessions": {
+            "total": await n(sessions),
+            "crisis_detected": await n(sessions, {"crisis_detected": True}),
+            "escalated": await n(sessions, {"escalated_to_professional": True}),
+        },
+        "messages": await n(get_collection("messages")),
+        "escalations": {
+            "open": await n(escalations, {"status": "open"}),
+            "claimed": await n(escalations, {"status": "claimed"}),
+            "closed": await n(escalations, {"status": "closed"}),
+        },
+        "appointments": {
+            "requested": await n(appointments, {"status": "requested"}),
+            "confirmed": await n(appointments, {"status": "confirmed"}),
+        },
+        "llm_key_pool": key_pool_stats(),
+    }
+
+
 async def set_professional_verified(user_id: str, verified: bool) -> dict:
     """Verify (or un-verify) a professional account."""
     users = get_collection("users")

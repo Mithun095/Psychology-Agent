@@ -85,6 +85,15 @@ async def refresh_profile_narrative(
     return {"rolling_summary": delta.rolling_summary, "key_facts": delta.key_facts}
 
 
+def key_pool_stats() -> Dict[str, Any]:
+    """Groq key-pool stats (total/available/cooling) for observability."""
+    try:
+        from core.llm import get_router
+        return get_router().pool.stats()
+    except Exception:
+        return {}
+
+
 def to_orchestration(result: Dict[str, Any]) -> Dict[str, Any]:
     """The per-request multi-agent trace (which agent/model/key ran each step).
 

@@ -257,6 +257,15 @@ export function cancelAppointment(id: string): Promise<Appointment> {
 }
 
 // ---------------------------------------------------------------- admin
+export interface SystemMetrics {
+  users: Record<string, number>;
+  sessions: Record<string, number>;
+  messages: number;
+  escalations: Record<string, number>;
+  appointments: Record<string, number>;
+  llm_key_pool: { total_keys?: number; available?: number; cooling?: number };
+}
+export function adminMetrics(): Promise<SystemMetrics> { return request('/api/v1/admin/metrics'); }
 export function adminListProfessionals(verified?: boolean): Promise<User[]> {
   const q = verified === undefined ? '' : `?verified=${verified}`;
   return request(`/api/v1/admin/professionals${q}`);
