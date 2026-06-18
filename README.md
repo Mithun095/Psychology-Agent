@@ -300,6 +300,12 @@ cd frontend && npm install && npm run dev   # http://localhost:3000
 - ✅ **Phase 3** — clean clinical UI: calm role-aware multi-page app (landing, auth,
   chat, profile, clinician + admin dashboards) with a live AgentOrchestra trace
   visualiser, crisis banner, and live human-takeover.
+- ✅ **Phase 4** — appointments, mood journal, **agent safety/quality eval harness**
+  (`agent/eval`, 7/7), admin system metrics, account+data deletion, and CI.
+- ⏳ **Deferred** (low demo value / infra): multilingual, voice/video, deployment
+  automation, encryption-at-rest review, LangSmith.
+
+> **Testing:** see [`TESTING.md`](TESTING.md) for a full per-phase manual checklist.
 - ⏳ **Phase 4** — appointments, mood journal, evaluation harness, observability.
 
 ---

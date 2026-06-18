@@ -1,6 +1,6 @@
 # Psychology Agent — Rebuild & Hardening Plan
 
-> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/consent/handoff) ✅ · Phase 3 (clean clinical UI, all roles) ✅. Phase 4 polish ▶ next.
+> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/consent/handoff) ✅ · Phase 3 (clean clinical UI, all roles) ✅ · Phase 4 (appointments, journal, eval harness, metrics, data-deletion, CI) ✅. **All phases complete** — see `TESTING.md` for the test plan.
 > **Owner:** Myth (Project Lead / AI) · **Last updated:** 2026-06-18
 > **This file is the source of truth.** Update the checkboxes and "Decisions Log" as work progresses so future sessions keep context.
 
@@ -275,10 +275,15 @@ psychology-agent/
 - [x] **Admin dashboard**: filter + verify/revoke clinicians. *(done)*
 - [x] Responsive, visible keyboard focus, reduced-motion respected; `next build` passes (9 pages). *(done)*
 
-### Phase 4 — Polish & Extras (future / nice-to-have)
-- [ ] Real appointments; mood journal/tracker; analytics; multilingual; voice.
-- [ ] Agent **evaluation harness** (quality/safety regression tests) + observability (e.g., LangSmith).
-- [ ] Data-retention controls + encryption-at-rest review; deployment (Vercel + Render/Fly) + CI.
+### Phase 4 — Polish & Extras  ✅ CORE COMPLETE (2026-06-18)
+- [x] **Appointments**: members book verified clinicians; clinicians confirm/decline (`appointments` model/service/API + member `/appointments` page + clinician Sessions tab). *(done)*
+- [x] **Mood journal/tracker**: self-logged check-ins (`mood_logs`) on the Profile Card page. *(done)*
+- [x] **Agent evaluation harness** (`agent/eval/`): 7 safety/quality scenarios with range-based invariants; online (LLM) + offline (keyword) modes; **7/7 passing**. *(done)*
+- [x] **Observability**: admin **System metrics** (`GET /admin/metrics` — user/session/escalation/appointment counts + Groq key-pool stats) + the per-request orchestration trace. *(done)*
+- [x] **Data-retention control**: `DELETE /users/me` wipes the account + all data ("right to be forgotten") with a profile Danger Zone. *(done)*
+- [x] **CI**: GitHub Actions — frontend build + offline agent safety-net eval. *(done)*
+- [x] **TESTING.md**: full per-phase manual test checklist. *(done)*
+- [ ] Deferred (low demo value / infra): multilingual, voice/video, deployment automation (Vercel+Render), encryption-at-rest review (Mongo Atlas), LangSmith.
 
 ---
 
