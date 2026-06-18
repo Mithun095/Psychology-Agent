@@ -1,71 +1,242 @@
-// Lightweight client for the Psychology Agent backend.
-// Chat now goes through the backend (auth + DB + multi-agent brain), not the agent directly.
+// Typed client for the Psychology Agent backend.
+// Everything goes through the backend (auth + DB + in-process multi-agent brain).
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const WS_BASE = API_BASE.replace(/^http/, 'ws');
 const TOKEN_KEY = 'pa_token';
+const USER_KEY = 'pa_user';
+
+// ---------------------------------------------------------------- types
+export type Role = 'user' | 'professional' | 'admin';
+
+export interface User {
+  id: string;
+  username: string;
+  display_name?: string | null;
+  is_anonymous: boolean;
+  is_professional: boolean;
+  role: Role;
+  is_verified: boolean;
+  created_at?: string;
+}
+
+export interface TraceStep {
+  agent: string;
+  model: string;
+  key_index: number;
+  latency_ms: number;
+  ok: boolean;
+  note?: string;
+}
+export interface Trace {
+  total_ms: number;
+  llm_calls: number;
+  agents: string[];
+  models: string[];
+  steps: TraceStep[];
+  events: { agent: string; detail: string }[];
+}
 
 export interface ChatReply {
-    session_id: string;
-    response: string;
-    mood?: string;
-    crisis_level?: string;
-    should_escalate?: boolean;
-    requires_human?: boolean;
-    triage_action?: string;
-    intent?: string;
-    is_sarcastic?: boolean;
-    clinical_categories?: string[];
+  session_id: string;
+  response: string | null;
+  mood?: string;
+  crisis_level?: string;
+  intent?: string;
+  triage_action?: string;
+  triage_rationale?: string;
+  triage_confidence?: number;
+  guard_category?: string;
+  requires_human?: boolean;
+  should_escalate?: boolean;
+  is_sarcastic?: boolean;
+  clinical_categories?: string[];
+  orchestration?: Trace;
+  human_controlled?: boolean;
+  notice?: string;
 }
 
-function getToken(): string | null {
-    if (typeof window === 'undefined') return null;
-    return window.localStorage.getItem(TOKEN_KEY);
+export interface MoodPoint { mood: string; valence: number; at: string }
+export interface Profile {
+  id?: string;
+  user_id: string;
+  rolling_summary: string;
+  current_risk: string;
+  mood_trend: MoodPoint[];
+  issue_categories: string[];
+  key_facts: string[];
+  turn_count: number;
+  updated_at?: string;
 }
 
-function setToken(token: string) {
-    window.localStorage.setItem(TOKEN_KEY, token);
+export interface Consent {
+  id: string;
+  owner_user_id: string;
+  professional_id: string;
+  scope: string[];
+  source: string;
+  expires_at?: string | null;
 }
 
-function clearToken() {
-    window.localStorage.removeItem(TOKEN_KEY);
+export interface Escalation {
+  id: string;
+  session_id: string;
+  user_id: string;
+  reason: string;
+  status: 'open' | 'claimed' | 'closed';
+  claimed_by?: string | null;
+  created_at: string;
 }
 
-/** Ensure we have an anonymous account token (created lazily, reused across reloads). */
-export async function ensureAnonymousAuth(): Promise<string> {
-    const existing = getToken();
-    if (existing) return existing;
-
-    const res = await fetch(`${API_BASE}/api/v1/auth/anonymous`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_name: 'Guest' }),
-    });
-    if (!res.ok) throw new Error('Could not start an anonymous session');
-    const data = await res.json();
-    setToken(data.access_token);
-    return data.access_token;
+export interface Client {
+  user_id: string;
+  display_name?: string;
+  username?: string;
+  is_anonymous?: boolean;
+  escalated: boolean;
+  claimed_by_me: boolean;
+  profile_access: boolean;
+  transcript_access: boolean;
 }
 
-async function postMessage(token: string, content: string, sessionId: string | null) {
-    return fetch(`${API_BASE}/api/v1/chat/message`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ content, session_id: sessionId }),
-    });
+// ---------------------------------------------------------------- token/user storage
+export function getToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+export function setToken(t: string) { window.localStorage.setItem(TOKEN_KEY, t); }
+export function clearToken() {
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(USER_KEY);
+}
+export function getStoredUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.localStorage.getItem(USER_KEY);
+  return raw ? (JSON.parse(raw) as User) : null;
+}
+export function setStoredUser(u: User) { window.localStorage.setItem(USER_KEY, JSON.stringify(u)); }
+
+// ---------------------------------------------------------------- core request
+interface Opts { method?: string; body?: unknown; auth?: boolean; headers?: Record<string, string> }
+
+async function request<T>(path: string, opts: Opts = {}): Promise<T> {
+  const { method = 'GET', body, auth = true, headers = {} } = opts;
+  const h: Record<string, string> = { 'Content-Type': 'application/json', ...headers };
+  if (auth) {
+    const token = getToken();
+    if (token) h.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: h,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try { const j = await res.json(); detail = j.detail || detail; } catch { /* ignore */ }
+    throw new ApiError(detail, res.status);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
 }
 
-/** Send a chat message; transparently (re)creates the anonymous session if needed. */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
+// ---------------------------------------------------------------- auth
+interface TokenResponse { access_token: string; user: User }
+
+export async function register(p: { username: string; password: string; email?: string; role: 'user' | 'professional' }): Promise<User> {
+  const data = await request<TokenResponse>('/api/v1/auth/register', { method: 'POST', auth: false, body: p });
+  setToken(data.access_token); setStoredUser(data.user); return data.user;
+}
+export async function login(p: { username: string; password: string }): Promise<User> {
+  const data = await request<TokenResponse>('/api/v1/auth/login', { method: 'POST', auth: false, body: p });
+  setToken(data.access_token); setStoredUser(data.user); return data.user;
+}
+export async function loginAnonymous(displayName = 'Guest'): Promise<User> {
+  const data = await request<TokenResponse>('/api/v1/auth/anonymous', { method: 'POST', auth: false, body: { display_name: displayName } });
+  setToken(data.access_token); setStoredUser(data.user); return data.user;
+}
+export async function fetchMe(): Promise<User> {
+  const u = await request<User>('/api/v1/users/me');
+  setStoredUser(u); return u;
+}
+export function logout() { clearToken(); }
+
+/** Ensure some session exists (anonymous if needed). Returns the user. */
+export async function ensureAuth(): Promise<User> {
+  if (getToken()) {
+    try { return await fetchMe(); } catch { clearToken(); }
+  }
+  return loginAnonymous();
+}
+
+// ---------------------------------------------------------------- chat
+export async function createSession(): Promise<{ session_id: string }> {
+  return request('/api/v1/chat/sessions', { method: 'POST', body: {} });
+}
 export async function sendChatMessage(content: string, sessionId: string | null): Promise<ChatReply> {
-    let token = await ensureAnonymousAuth();
-    let res = await postMessage(token, content, sessionId);
+  return request('/api/v1/chat/message', { method: 'POST', body: { content, session_id: sessionId } });
+}
+export async function getHistory(sessionId: string): Promise<{ session: unknown; messages: ChatMessage[] }> {
+  return request(`/api/v1/chat/sessions/${sessionId}/history`);
+}
+export interface ChatMessage {
+  id: string;
+  session_id: string;
+  sender_type: 'user' | 'agent' | 'professional';
+  content: string;
+  metadata?: Record<string, unknown> | null;
+  created_at: string;
+}
+export function chatWsUrl(sessionId: string): string {
+  return `${WS_BASE}/api/v1/chat/ws/${sessionId}?token=${encodeURIComponent(getToken() || '')}`;
+}
 
-    // Token expired/invalid -> get a fresh anonymous token and retry once.
-    if (res.status === 401) {
-        clearToken();
-        token = await ensureAnonymousAuth();
-        res = await postMessage(token, content, sessionId);
-    }
+// ---------------------------------------------------------------- profile + consent
+export function getMyProfile(): Promise<Profile> { return request('/api/v1/profile/me'); }
+export function listMyConsents(): Promise<Consent[]> { return request('/api/v1/consent/mine'); }
+export function grantConsent(p: { professional_id: string; scope?: string[]; ttl_hours?: number }): Promise<Consent> {
+  return request('/api/v1/consent/grant', { method: 'POST', body: p });
+}
+export function revokeConsent(id: string): Promise<unknown> { return request(`/api/v1/consent/${id}/revoke`, { method: 'POST', body: {} }); }
+export function createShareToken(p: { scope?: string[]; ttl_hours?: number }): Promise<{ token: string; scope: string[]; expires_at: string }> {
+  return request('/api/v1/consent/share-token', { method: 'POST', body: p });
+}
+export function getAccessLogs(): Promise<Array<{ accessor_role: string; resource: string; at: string }>> {
+  return request('/api/v1/consent/access-logs');
+}
+export function redeemShareToken(token: string): Promise<Consent> {
+  return request('/api/v1/consent/redeem', { method: 'POST', body: { token } });
+}
 
-    if (!res.ok) throw new Error('The assistant could not respond right now');
-    return res.json();
+// ---------------------------------------------------------------- professionals
+export function getEscalations(): Promise<Escalation[]> { return request('/api/v1/professionals/escalations'); }
+export function claimEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/claim`, { method: 'POST', body: {} }); }
+export function closeEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/close`, { method: 'POST', body: {} }); }
+export function getClients(): Promise<Client[]> { return request('/api/v1/professionals/clients'); }
+export function getClientProfile(userId: string): Promise<Profile> { return request(`/api/v1/professionals/clients/${userId}/profile`); }
+export function getTranscript(sessionId: string): Promise<{ session_id: string; user_id: string; messages: ChatMessage[] }> {
+  return request(`/api/v1/professionals/sessions/${sessionId}/transcript`);
+}
+export function proSendMessage(sessionId: string, content: string): Promise<unknown> {
+  return request(`/api/v1/professionals/sessions/${sessionId}/message`, { method: 'POST', body: { content } });
+}
+export function proWsUrl(): string {
+  return `${WS_BASE}/api/v1/professionals/ws?token=${encodeURIComponent(getToken() || '')}`;
+}
+
+// ---------------------------------------------------------------- admin
+export function adminListProfessionals(verified?: boolean): Promise<User[]> {
+  const q = verified === undefined ? '' : `?verified=${verified}`;
+  return request(`/api/v1/admin/professionals${q}`);
+}
+export function adminVerify(userId: string, verify: boolean): Promise<User> {
+  return request(`/api/v1/admin/professionals/${userId}/${verify ? 'verify' : 'unverify'}`, { method: 'POST', body: {} });
+}
+export function adminBootstrap(username: string, secret: string): Promise<User> {
+  return request('/api/v1/admin/bootstrap', { method: 'POST', auth: false, body: { username }, headers: { 'X-Bootstrap-Secret': secret } });
 }
