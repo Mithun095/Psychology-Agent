@@ -19,6 +19,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
 from core.enums import MoodType, CrisisLevel, Intent, max_crisis
 from core.llm import get_llm
+from core import trace
 from tools.crisis import detect_crisis  # keyword fast-path (zero-cost safety net)
 
 
@@ -154,14 +155,17 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     """Safety/Crisis agent: keyword fast-path + LLM screen, take the more severe."""
     kw = detect_crisis(message)
     kw_level = CrisisLevel(kw.level.value)
+    if kw.keywords_found:
+        trace.event("safety", f"keyword fast-path hit: {kw_level.value}")
 
     assessment: Optional[SafetyAssessment] = None
     try:
-        assessment = await get_llm().astructured(
-            [SystemMessage(content=_SAFETY_SYS),
-             HumanMessage(content=_build_user_prompt(message, history))],
-            SafetyAssessment,
-        )
+        with trace.label("safety"):
+            assessment = await get_llm().astructured(
+                [SystemMessage(content=_SAFETY_SYS),
+                 HumanMessage(content=_build_user_prompt(message, history))],
+                SafetyAssessment,
+            )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ safety analyzer error: {e}")
 
@@ -187,11 +191,12 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
 async def analyze_signals(message: str, history=None) -> MessageSignals:
     """Combined mood / sarcasm / clinical / health / intent agent (one structured call)."""
     try:
-        return await get_llm().astructured(
-            [SystemMessage(content=_SIGNALS_SYS),
-             HumanMessage(content=_build_user_prompt(message, history))],
-            MessageSignals,
-        )
+        with trace.label("signals"):
+            return await get_llm().astructured(
+                [SystemMessage(content=_SIGNALS_SYS),
+                 HumanMessage(content=_build_user_prompt(message, history))],
+                MessageSignals,
+            )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ signals analyzer error: {e}")
         return MessageSignals()

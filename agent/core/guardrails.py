@@ -17,6 +17,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
 from core.config import settings
 from core.llm import get_llm
+from core import trace
 from core.enums import GuardCategory
 
 
@@ -87,12 +88,13 @@ def _user_prompt(message: str, history: Optional[Sequence[BaseMessage]], limit: 
 async def screen(message: str, history=None) -> GuardrailVerdict:
     """Screen a message for scope/safety. Fails open (allowed) if the LLM errors."""
     try:
-        return await get_llm().astructured(
-            [SystemMessage(content=_GUARD_SYS),
-             HumanMessage(content=_user_prompt(message, history))],
-            GuardrailVerdict,
-            model=settings.groq_guard_model,
-        )
+        with trace.label("guardrail"):
+            return await get_llm().astructured(
+                [SystemMessage(content=_GUARD_SYS),
+                 HumanMessage(content=_user_prompt(message, history))],
+                GuardrailVerdict,
+                model=settings.groq_guard_model,
+            )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ guardrail error: {e}")
         return GuardrailVerdict(allowed=True, category=GuardCategory.OK, reason="guard unavailable")

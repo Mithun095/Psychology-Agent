@@ -1,0 +1,124 @@
+"""
+Per-request orchestration trace.
+
+The whole point of this project is to *show* multiple thinking agents working
+together, so every LLM call records which agent made it, which Groq model and key
+it used, and how long it took. The trace is request-scoped via a contextvar, so
+the concurrent analyzers each tag their own calls without threading state through
+every function. The backend surfaces the trace so a UI can visualise the agents
+deliberating.
+
+Usage:
+    trace = new_trace()                 # at the start of a request
+    with label("safety"):               # tag the active logical agent
+        await get_llm().astructured(...) # the router auto-records the call
+    trace.event("triage", "escalate to human")   # non-LLM milestones
+    result["trace"] = trace.as_dict()
+"""
+
+import contextvars
+import time
+from dataclasses import dataclass, field, asdict
+from typing import List, Optional
+
+from core.config import settings
+
+
+@dataclass
+class AgentStep:
+    """One LLM call made by a logical agent."""
+    agent: str
+    model: str
+    key_index: int          # 1-based position in the Groq key pool (0 = unknown)
+    latency_ms: int
+    ok: bool
+    note: str = ""
+
+
+@dataclass
+class AgentEvent:
+    """A non-LLM orchestration milestone (decisions, fast-paths, revisions)."""
+    agent: str
+    detail: str
+
+
+@dataclass
+class AgentTrace:
+    started_at: float = field(default_factory=time.time)
+    steps: List[AgentStep] = field(default_factory=list)
+    events: List[AgentEvent] = field(default_factory=list)
+
+    def add_step(self, step: AgentStep) -> None:
+        self.steps.append(step)
+
+    def event(self, agent: str, detail: str) -> None:
+        self.events.append(AgentEvent(agent=agent, detail=detail))
+
+    def as_dict(self) -> dict:
+        return {
+            "total_ms": int((time.time() - self.started_at) * 1000),
+            "llm_calls": len(self.steps),
+            "agents": sorted({s.agent for s in self.steps if s.agent != "llm"}),
+            "models": sorted({s.model for s in self.steps}),
+            "steps": [asdict(s) for s in self.steps],
+            "events": [asdict(e) for e in self.events],
+        }
+
+
+# Request-scoped state (async-safe via contextvars; gather() copies context per task).
+_trace: contextvars.ContextVar[Optional[AgentTrace]] = contextvars.ContextVar("trace", default=None)
+_label: contextvars.ContextVar[str] = contextvars.ContextVar("agent_label", default="llm")
+
+
+def new_trace() -> AgentTrace:
+    """Start (and install) a fresh trace for the current request."""
+    t = AgentTrace()
+    _trace.set(t)
+    return t
+
+
+def get_trace() -> Optional[AgentTrace]:
+    return _trace.get()
+
+
+class label:
+    """Context manager tagging the active logical agent for trace records."""
+
+    def __init__(self, name: str):
+        self._name = name
+        self._token = None
+
+    def __enter__(self):
+        self._token = _label.set(self._name)
+        return self
+
+    def __exit__(self, *exc):
+        if self._token is not None:
+            _label.reset(self._token)
+        return False
+
+
+def record_call(model: str, key_index: int, latency_ms: int, ok: bool, note: str = "") -> None:
+    """Called by the LLM router after each Groq call (no-op if tracing is off)."""
+    if not settings.enable_trace:
+        return
+    t = _trace.get()
+    if t is None:
+        return
+    t.add_step(AgentStep(
+        agent=_label.get(),
+        model=model,
+        key_index=key_index,
+        latency_ms=int(latency_ms),
+        ok=ok,
+        note=note,
+    ))
+
+
+def event(agent: str, detail: str) -> None:
+    """Record a non-LLM orchestration milestone on the current trace."""
+    if not settings.enable_trace:
+        return
+    t = _trace.get()
+    if t is not None:
+        t.event(agent, detail)

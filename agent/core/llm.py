@@ -23,6 +23,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from langchain_core.messages import BaseMessage, HumanMessage
 
 from core.config import settings
+from core import trace
 
 
 def _is_rate_limit(err: Exception) -> bool:
@@ -153,15 +154,22 @@ class LLMRouter:
         last_err: Optional[Exception] = None
         transient_left = settings.groq_max_retries_per_call
         for api_key in candidates:
+            idx = self._pool.index_of(api_key)
+            started = time.perf_counter()
             try:
                 model_obj = self._groq(api_key, model, temperature, max_tokens)
-                return await model_obj.ainvoke(messages)
+                resp = await model_obj.ainvoke(messages)
+                trace.record_call(model, idx, (time.perf_counter() - started) * 1000, True)
+                return resp
             except Exception as e:  # noqa: BLE001 - classified below
                 last_err = e
+                latency = (time.perf_counter() - started) * 1000
                 if _is_rate_limit(e):
                     self._pool.mark_rate_limited(api_key, _retry_after_seconds(e))
+                    trace.record_call(model, idx, latency, False, "429 → next key")
                     continue
                 # Transient (network/5xx): retry on the next key a bounded number of times.
+                trace.record_call(model, idx, latency, False, str(e)[:120])
                 transient_left -= 1
                 if transient_left <= 0:
                     raise

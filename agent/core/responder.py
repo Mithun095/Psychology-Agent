@@ -14,6 +14,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
 from core.config import settings
 from core.llm import get_llm
+from core import trace
 from core.enums import CrisisLevel, ConversationPhase, TriageAction, phase_for_turn
 from core.analysis import Analysis
 from prompts.system import (
@@ -138,7 +139,8 @@ async def compose(
     llm_messages.extend(recent)
 
     try:
-        resp = await get_llm().ainvoke(llm_messages, model=settings.groq_reasoning_model)
+        with trace.label("composer"):
+            resp = await get_llm().ainvoke(llm_messages, model=settings.groq_reasoning_model)
         return _strip_reasoning(resp.content) or (
             "I'm here with you. Can you tell me a little more about what's on your mind?"
         )

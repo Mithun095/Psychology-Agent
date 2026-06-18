@@ -41,6 +41,7 @@ from core.enums import (  # noqa: E402
 from core.analysis import analyze, Analysis  # noqa: E402
 from core import triage as triage_agent  # noqa: E402
 from core import guardrails  # noqa: E402
+from core import trace  # noqa: E402
 from core.responder import compose  # noqa: E402
 
 
@@ -210,6 +211,7 @@ async def run_agent(
 ) -> Dict[str, Any]:
     """Run the multi-agent pipeline for one user message."""
     agent = get_agent()
+    t = trace.new_trace()  # request-scoped multi-agent trace
 
     if existing_state:
         state = dict(existing_state)
@@ -241,5 +243,6 @@ async def run_agent(
         "intent": result.get("intent", Intent.OTHER.value),
         "guard_category": result.get("guard_category", GuardCategory.OK.value),
         "analysis": result.get("analysis", {}),
+        "trace": t.as_dict(),
         "state": result,
     }
