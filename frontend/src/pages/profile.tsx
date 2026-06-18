@@ -1,0 +1,167 @@
+import { useEffect, useState, useCallback } from 'react';
+import { Shell } from '../components/Shell';
+import { Button, Card, Chip, Banner, Spinner, Input, Label, cx } from '../components/ui';
+import { useRequireAuth } from '../lib/auth';
+import * as api from '../lib/api';
+import { Profile, Consent } from '../lib/api';
+
+function riskTone(level?: string): 'neutral' | 'primary' | 'warm' | 'signal' {
+  if (level === 'high' || level === 'critical') return 'signal';
+  if (level === 'medium') return 'warm';
+  if (level === 'low') return 'primary';
+  return 'neutral';
+}
+
+function MoodTrend({ points }: { points: Profile['mood_trend'] }) {
+  const recent = points.slice(-24);
+  if (recent.length === 0) return <p className="text-[13px] text-muted">No readings yet — they’ll build as you talk.</p>;
+  return (
+    <div className="flex h-16 items-end gap-1">
+      {recent.map((p, i) => {
+        const h = Math.round(12 + ((p.valence + 1) / 2) * 40); // valence -1..1 → 12..52px
+        const tone = p.valence > 0.2 ? 'bg-primary' : p.valence < -0.2 ? 'bg-warm' : 'bg-mind';
+        return <div key={i} title={`${p.mood} (${p.valence.toFixed(1)})`} className={cx('w-2 rounded-full', tone)} style={{ height: h }} />;
+      })}
+    </div>
+  );
+}
+
+export default function ProfilePage() {
+  const { user } = useRequireAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [consents, setConsents] = useState<Consent[]>([]);
+  const [logs, setLogs] = useState<Array<{ accessor_role: string; resource: string; at: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState<{ token: string; expires_at: string } | null>(null);
+  const [scope, setScope] = useState<{ profile: boolean; transcript: boolean }>({ profile: true, transcript: false });
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [p, c, l] = await Promise.all([api.getMyProfile(), api.listMyConsents(), api.getAccessLogs()]);
+      setProfile(p); setConsents(c); setLogs(l);
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { if (user) load(); }, [user, load]);
+
+  const mintToken = async () => {
+    setBusy(true);
+    try {
+      const sc = [scope.profile && 'profile', scope.transcript && 'transcript'].filter(Boolean) as string[];
+      const t = await api.createShareToken({ scope: sc.length ? sc : ['profile'], ttl_hours: 24 });
+      setToken({ token: t.token, expires_at: t.expires_at });
+    } finally { setBusy(false); }
+  };
+
+  const revoke = async (id: string) => { await api.revokeConsent(id); setConsents(c => c.filter(x => x.id !== id)); };
+  const copy = () => { if (token) { navigator.clipboard.writeText(token.token); setCopied(true); setTimeout(() => setCopied(false), 1500); } };
+
+  if (!user) return null;
+
+  return (
+    <Shell>
+      <div className="mb-6">
+        <span className="eyebrow">Your profile card</span>
+        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">What Aria understands so far</h1>
+        <p className="mt-1 text-[14px] text-muted">Private to you. A clinician sees it only if you share it — and you can revoke that anytime.</p>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-muted"><Spinner /> Loading your card…</div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+          {/* The card */}
+          <div className="space-y-5">
+            <Card className="p-6">
+              <div className="flex items-center justify-between">
+                <span className="eyebrow">Rolling summary</span>
+                <Chip tone={riskTone(profile?.current_risk)}>current risk · {profile?.current_risk || 'none'}</Chip>
+              </div>
+              <p className="mt-3 text-[15px] leading-relaxed text-ink">
+                {profile?.rolling_summary || 'Nothing yet. After a few messages, a quiet summary of what you’re going through will appear here.'}
+              </p>
+              <div className="mt-4 text-[12px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? ` · updated ${new Date(profile.updated_at).toLocaleString()}` : ''}</div>
+            </Card>
+
+            <Card className="p-6">
+              <span className="eyebrow">Mood trend</span>
+              <div className="mt-3"><MoodTrend points={profile?.mood_trend || []} /></div>
+            </Card>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Card className="p-6">
+                <span className="eyebrow">Themes</span>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {profile && profile.issue_categories.length > 0
+                    ? profile.issue_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)
+                    : <span className="text-[13px] text-muted">None identified yet.</span>}
+                </div>
+              </Card>
+              <Card className="p-6">
+                <span className="eyebrow">Key facts</span>
+                <ul className="mt-3 space-y-1.5">
+                  {profile && profile.key_facts.length > 0
+                    ? profile.key_facts.map((f, i) => <li key={i} className="flex gap-2 text-[13px] text-ink"><span className="text-primary">•</span>{f}</li>)
+                    : <span className="text-[13px] text-muted">Nothing noted yet.</span>}
+                </ul>
+              </Card>
+            </div>
+          </div>
+
+          {/* Sharing */}
+          <div className="space-y-5">
+            <Card className="p-6">
+              <span className="eyebrow">Share with a clinician</span>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">Create a 24-hour code and give it to a clinician you trust. They redeem it to gain access.</p>
+              <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
+                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={scope.profile} onChange={e => setScope(s => ({ ...s, profile: e.target.checked }))} /> Profile card</label>
+                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={scope.transcript} onChange={e => setScope(s => ({ ...s, transcript: e.target.checked }))} /> Transcripts</label>
+              </div>
+              <Button className="mt-4 w-full" onClick={mintToken} disabled={busy}>{busy ? <Spinner /> : 'Create share code'}</Button>
+              {token && (
+                <div className="mt-4 rounded-xl border border-line bg-canvas p-3">
+                  <div className="break-all font-mono text-[12px] text-ink">{token.token}</div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-[11px] text-muted">Expires {new Date(token.expires_at).toLocaleString()}</span>
+                    <button onClick={copy} className="link text-[12px]">{copied ? 'Copied' : 'Copy'}</button>
+                  </div>
+                </div>
+              )}
+            </Card>
+
+            <Card className="p-6">
+              <span className="eyebrow">Active shares</span>
+              <div className="mt-3 space-y-2">
+                {consents.length === 0 && <p className="text-[13px] text-muted">You haven’t shared with anyone.</p>}
+                {consents.map(c => (
+                  <div key={c.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
+                    <div>
+                      <div className="font-mono text-[12px] text-ink">clinician · {c.professional_id.slice(-6)}</div>
+                      <div className="mt-0.5 flex gap-1">{c.scope.map(s => <Chip key={s} tone="neutral">{s}</Chip>)}</div>
+                    </div>
+                    <button onClick={() => revoke(c.id)} className="text-[12px] font-medium text-signal hover:underline">Revoke</button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="p-6">
+              <span className="eyebrow">Who accessed your data</span>
+              <div className="mt-3 space-y-1.5">
+                {logs.length === 0 && <p className="text-[13px] text-muted">No access yet.</p>}
+                {logs.slice(0, 8).map((l, i) => (
+                  <div key={i} className="flex items-center justify-between text-[12px]">
+                    <span className="text-ink">{l.accessor_role} viewed your {l.resource}</span>
+                    <span className="font-mono text-muted">{new Date(l.at).toLocaleDateString()}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+    </Shell>
+  );
+}
