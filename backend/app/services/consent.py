@@ -1,0 +1,175 @@
+"""
+Consent service — user-controlled, revocable sharing + access logging.
+
+The user is always in control: they grant a specific professional access to their
+profile and/or transcripts, or mint a time-limited share token a professional
+redeems. `has_consent` is the single gate the professional API must pass, and
+`log_access` records every read for auditability.
+"""
+
+import secrets
+from datetime import datetime, timedelta
+from typing import List, Optional
+
+from bson import ObjectId
+from fastapi import HTTPException, status
+
+from app.models.consent import (
+    ConsentModel,
+    ShareTokenModel,
+    AccessLogModel,
+    VALID_SCOPES,
+    SCOPE_PROFILE,
+)
+from app.models.user import UserRole
+from app.utils.database import get_collection
+
+
+def _clean(doc: dict) -> dict:
+    doc = dict(doc)
+    if "_id" in doc:
+        doc["id"] = str(doc.pop("_id"))
+    return doc
+
+
+def _normalise_scope(scope: Optional[List[str]]) -> List[str]:
+    scope = [s.strip().lower() for s in (scope or []) if s]
+    scope = [s for s in scope if s in VALID_SCOPES]
+    return scope or [SCOPE_PROFILE]
+
+
+async def _require_professional(professional_id: str) -> dict:
+    try:
+        oid = ObjectId(professional_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid professional id")
+    prof = await get_collection("users").find_one({"_id": oid})
+    if not prof or prof.get("role") != UserRole.PROFESSIONAL.value:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Professional not found")
+    return prof
+
+
+async def grant_consent(
+    owner_user_id: str,
+    professional_id: str,
+    scope: Optional[List[str]] = None,
+    ttl_hours: Optional[int] = None,
+    source: str = "direct",
+) -> dict:
+    """Grant (or refresh) a professional's access to the owner's data."""
+    await _require_professional(professional_id)
+    consents = get_collection("consents")
+    scope = _normalise_scope(scope)
+    expires_at = datetime.utcnow() + timedelta(hours=ttl_hours) if ttl_hours else None
+
+    existing = await consents.find_one(
+        {"owner_user_id": owner_user_id, "professional_id": professional_id, "revoked": False}
+    )
+    if existing:
+        await consents.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {"scope": scope, "expires_at": expires_at, "source": source}},
+        )
+        return _clean(await consents.find_one({"_id": existing["_id"]}))
+
+    grant = ConsentModel(
+        owner_user_id=owner_user_id, professional_id=professional_id,
+        scope=scope, source=source, expires_at=expires_at,
+    )
+    res = await consents.insert_one(grant.model_dump(by_alias=True))
+    return _clean(await consents.find_one({"_id": res.inserted_id}))
+
+
+async def revoke_consent(owner_user_id: str, consent_id: str) -> dict:
+    """Revoke a grant the user owns."""
+    consents = get_collection("consents")
+    try:
+        oid = ObjectId(consent_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid consent id")
+    grant = await consents.find_one({"_id": oid})
+    if not grant or grant.get("owner_user_id") != owner_user_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consent not found")
+    await consents.update_one({"_id": oid}, {"$set": {"revoked": True}})
+    return {"revoked": True, "consent_id": consent_id}
+
+
+async def list_my_consents(owner_user_id: str) -> List[dict]:
+    consents = get_collection("consents")
+    cursor = consents.find({"owner_user_id": owner_user_id, "revoked": False}).sort("created_at", -1)
+    return [_clean(c) for c in await cursor.to_list(length=200)]
+
+
+async def create_share_token(
+    owner_user_id: str,
+    scope: Optional[List[str]] = None,
+    ttl_hours: int = 24,
+) -> dict:
+    """Mint a time-limited share token the user can hand to a professional."""
+    tokens = get_collection("share_tokens")
+    token = secrets.token_urlsafe(24)
+    doc = ShareTokenModel(
+        owner_user_id=owner_user_id,
+        token=token,
+        scope=_normalise_scope(scope),
+        expires_at=datetime.utcnow() + timedelta(hours=max(1, ttl_hours)),
+    )
+    await tokens.insert_one(doc.model_dump(by_alias=True))
+    return {"token": token, "scope": doc.scope, "expires_at": doc.expires_at}
+
+
+async def redeem_share_token(professional_id: str, token: str) -> dict:
+    """A professional redeems a token → creates a direct consent grant to them."""
+    tokens = get_collection("share_tokens")
+    doc = await tokens.find_one({"token": token, "revoked": False})
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid or revoked token")
+    if doc.get("expires_at") and doc["expires_at"] < datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="Share token expired")
+
+    # Carry the token's remaining lifetime onto the grant.
+    ttl_hours = None
+    if doc.get("expires_at"):
+        ttl_hours = max(1, int((doc["expires_at"] - datetime.utcnow()).total_seconds() // 3600) or 1)
+    return await grant_consent(
+        doc["owner_user_id"], professional_id, scope=doc.get("scope"),
+        ttl_hours=ttl_hours, source="token",
+    )
+
+
+async def has_consent(owner_user_id: str, professional_id: str, resource: str) -> bool:
+    """The single access gate: is there an active grant covering `resource`?"""
+    grant = await get_collection("consents").find_one({
+        "owner_user_id": owner_user_id,
+        "professional_id": professional_id,
+        "revoked": False,
+        "scope": resource,
+    })
+    if not grant:
+        return False
+    if grant.get("expires_at") and grant["expires_at"] < datetime.utcnow():
+        return False
+    return True
+
+
+async def log_access(
+    accessor_id: str,
+    accessor_role: str,
+    owner_user_id: str,
+    resource: str,
+    session_id: Optional[str] = None,
+) -> None:
+    """Audit a professional/admin reading user data."""
+    entry = AccessLogModel(
+        accessor_id=accessor_id, accessor_role=accessor_role,
+        owner_user_id=owner_user_id, resource=resource, session_id=session_id,
+    )
+    await get_collection("access_logs").insert_one(entry.model_dump(by_alias=True))
+
+
+async def list_access_logs(owner_user_id: str, limit: int = 100) -> List[dict]:
+    """Let a user see who accessed their data (transparency)."""
+    cursor = get_collection("access_logs").find(
+        {"owner_user_id": owner_user_id}
+    ).sort("at", -1).limit(limit)
+    return [_clean(x) for x in await cursor.to_list(length=limit)]
