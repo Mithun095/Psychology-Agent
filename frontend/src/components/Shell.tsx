@@ -16,14 +16,14 @@ const NAV: NavItem[] = [
 
 const ROLE_LABEL: Record<Role, string> = { user: 'Member', professional: 'Clinician', admin: 'Admin' };
 
-export function Shell({ children, mainClassName }: { children: ReactNode; mainClassName?: string }) {
+export function Shell({ children, mainClassName, fullHeight }: { children: ReactNode; mainClassName?: string; fullHeight?: boolean }) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const items = NAV.filter(n => user && n.roles.includes(user.role));
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={cx('flex flex-col', fullHeight ? 'h-screen overflow-hidden' : 'min-h-screen')}>
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Brand href={user ? '/chat' : '/'} />

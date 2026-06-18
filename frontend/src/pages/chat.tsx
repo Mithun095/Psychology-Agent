@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState, KeyboardEvent } from 'react';
+import { Shell } from '../components/Shell';
+import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
+import { AgentOrchestra } from '../components/AgentOrchestra';
+import { useAuth } from '../lib/auth';
+import { createSession, chatWsUrl, Trace } from '../lib/api';
+
+type Sender = 'user' | 'agent' | 'professional';
+interface Msg { id: string; sender: Sender; content: string }
+interface Insight {
+  mood?: string; crisis_level?: string; intent?: string;
+  triage_action?: string; triage_rationale?: string; clinical_categories?: string[];
+}
+
+const WELCOME = "Hi, I'm Aria. I'm here to listen — there's no wrong place to start. What's on your mind right now?";
+const uid = () => Math.random().toString(36).slice(2);
+
+export default function ChatPage() {
+  const { user, loading, startAnonymous } = useAuth();
+  const [messages, setMessages] = useState<Msg[]>([{ id: 'welcome', sender: 'agent', content: WELCOME }]);
+  const [input, setInput] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [fatal, setFatal] = useState('');
+  const [trace, setTrace] = useState<Trace | undefined>();
+  const [insight, setInsight] = useState<Insight>({});
+  const [escalated, setEscalated] = useState(false);
+  const [humanControlled, setHumanControlled] = useState(false);
+
+  const socketRef = useRef<WebSocket | null>(null);
+  const started = useRef(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, thinking]);
+
+  useEffect(() => {
+    if (loading || started.current) return;
+    started.current = true;
+    let cancelled = false;
+
+    (async () => {
+      if (!user) { try { await startAnonymous('Guest'); } catch { setFatal('Could not start a private session.'); return; } }
+      let sid: string;
+      try { sid = (await createSession()).session_id; } catch { setFatal('Could not open a conversation.'); return; }
+      if (cancelled) return;
+
+      const socket = new WebSocket(chatWsUrl(sid));
+      socketRef.current = socket;
+      socket.onopen = () => setConnected(true);
+      socket.onclose = () => setConnected(false);
+      socket.onerror = () => setConnected(false);
+      socket.onmessage = (ev) => {
+        let data: Record<string, unknown>;
+        try { data = JSON.parse(ev.data); } catch { return; }
+        const type = data.type as string;
+        if (type === 'agent_message') {
+          setThinking(false);
+          setMessages(m => [...m, { id: uid(), sender: 'agent', content: String(data.content || '') }]);
+          const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean };
+          setInsight(meta);
+          setTrace(data.orchestration as Trace | undefined);
+          if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
+        } else if (type === 'professional_message') {
+          setThinking(false); setHumanControlled(true);
+          setMessages(m => [...m, { id: uid(), sender: 'professional', content: String(data.content || '') }]);
+        }
+        // user_message echoes are our own — already shown optimistically.
+      };
+    })();
+
+    return () => { cancelled = true; socketRef.current?.close(); };
+  }, [loading, user, startAnonymous]);
+
+  const send = () => {
+    const text = input.trim();
+    const socket = socketRef.current;
+    if (!text || thinking || !socket || socket.readyState !== WebSocket.OPEN) return;
+    setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
+    setInput('');
+    if (!humanControlled) setThinking(true);
+    socket.send(JSON.stringify({ content: text }));
+  };
+
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+
+  return (
+    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-6xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
+      {escalated && (
+        <Banner tone="signal" className="mb-3">
+          <strong>You don’t have to handle this alone.</strong> It sounds serious — a real person can help right now.
+          In immediate danger, call your local emergency number. In India: <span className="font-mono">Tele-MANAS 14416</span>.
+        </Banner>
+      )}
+      {humanControlled && (
+        <Banner tone="warm" className="mb-3">A clinician has joined this conversation and is responding personally.</Banner>
+      )}
+      {fatal && <Banner tone="signal" className="mb-3">{fatal}</Banner>}
+
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_330px]">
+        {/* Conversation */}
+        <div className="flex min-h-0 flex-col">
+          <div className="scroll-soft flex-1 space-y-4 overflow-y-auto pr-1">
+            {messages.map(m => (
+              <div key={m.id} className={cx('flex animate-rise', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
+                <div className={cx('max-w-[82%] rounded-2xl px-4 py-3 text-[14px] leading-relaxed',
+                  m.sender === 'user' && 'bg-primary text-white rounded-br-md',
+                  m.sender === 'agent' && 'card rounded-bl-md',
+                  m.sender === 'professional' && 'rounded-bl-md border border-warm/30 bg-warm-soft text-[#5e3a10]')}>
+                  {m.sender === 'professional' && <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm">Clinician</div>}
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                </div>
+              </div>
+            ))}
+            {thinking && (
+              <div className="flex justify-start animate-rise">
+                <div className="card rounded-2xl rounded-bl-md px-4 py-3"><TypingDots /></div>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          {/* Composer */}
+          <div className="mt-3">
+            <div className="card flex items-end gap-2 p-2">
+              <textarea
+                value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
+                rows={1} placeholder={connected ? 'Share what’s on your mind…' : 'Connecting…'}
+                disabled={!connected || !!fatal}
+                className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-muted/60 focus:outline-none"
+              />
+              <Button onClick={send} disabled={!input.trim() || thinking || !connected} aria-label="Send">Send</Button>
+            </div>
+            <p className="mt-2 text-center text-[11px] text-muted">
+              Private &amp; confidential · Aria offers support, not medical advice or diagnosis.
+            </p>
+          </div>
+        </div>
+
+        {/* Insight rail */}
+        <aside className="hidden min-h-0 flex-col gap-4 lg:flex">
+          <AgentOrchestra trace={trace} thinking={thinking} />
+          <div className="card p-4">
+            <span className="eyebrow">This conversation</span>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {insight.mood && <Chip tone="mind">mood · {insight.mood}</Chip>}
+              {insight.intent && <Chip tone="neutral">intent · {insight.intent}</Chip>}
+              {insight.crisis_level && insight.crisis_level !== 'none' && (
+                <Chip tone={['high', 'critical'].includes(insight.crisis_level) ? 'signal' : 'warm'}>risk · {insight.crisis_level}</Chip>
+              )}
+            </div>
+            {insight.clinical_categories && insight.clinical_categories.length > 0 && (
+              <div className="mt-3">
+                <div className="text-[11px] text-muted">Themes</div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {insight.clinical_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)}
+                </div>
+              </div>
+            )}
+            {insight.triage_rationale && (
+              <div className="mt-3 border-t border-line pt-3">
+                <div className="text-[11px] text-muted">Triage decision</div>
+                <p className="mt-1 text-[12px] leading-relaxed text-ink">{insight.triage_rationale}</p>
+              </div>
+            )}
+            {!insight.mood && !insight.triage_rationale && (
+              <p className="mt-3 text-[12px] leading-relaxed text-muted">
+                As you talk, you’ll see which agents weighed in and how Aria read the moment.
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
+    </Shell>
+  );
+}
