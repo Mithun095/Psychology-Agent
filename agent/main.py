@@ -115,9 +115,12 @@ class ChatResponse(BaseModel):
     should_escalate: bool = Field(..., description="Whether professional escalation is recommended")
     requires_human: bool = Field(False, description="Whether a human professional should step in now")
     triage_action: str = Field("continue", description="Triage decision for this turn")
+    triage_rationale: str = Field("", description="Why the triage agent chose this action")
+    triage_confidence: float = Field(0.5, description="Triage agent confidence (0..1)")
     intent: str = Field("other", description="Detected user intent")
     is_sarcastic: bool = Field(False, description="Whether sarcasm was detected")
     clinical_categories: list = Field(default_factory=list, description="Possible clinical themes (triage only, not a diagnosis)")
+    orchestration: dict = Field(default_factory=dict, description="Per-request multi-agent trace (agents/models/keys/latency)")
 
 
 class HealthResponse(BaseModel):
@@ -125,6 +128,7 @@ class HealthResponse(BaseModel):
     status: str
     environment: str
     available_providers: list
+    key_pool: dict = Field(default_factory=dict, description="Groq key-pool stats (total/available/cooling)")
 
 
 class SessionInfo(BaseModel):
@@ -144,11 +148,18 @@ async def health_check():
         provider_list = get_available_providers()
     except Exception:
         provider_list = []
-    
+
+    try:
+        from core.llm import get_router
+        pool_stats = get_router().pool.stats()
+    except Exception:
+        pool_stats = {}
+
     return HealthResponse(
         status="healthy",
         environment=settings.environment,
         available_providers=provider_list,
+        key_pool=pool_stats,
     )
 
 
@@ -187,9 +198,12 @@ async def chat(request: ChatRequest):
             should_escalate=result["should_escalate"],
             requires_human=result.get("requires_human", False),
             triage_action=result.get("triage_action", "continue"),
+            triage_rationale=result.get("triage_rationale", ""),
+            triage_confidence=result.get("triage_confidence", 0.5),
             intent=result.get("intent", "other"),
             is_sarcastic=bool(signals.get("is_sarcastic", False)),
             clinical_categories=signals.get("clinical_categories", []),
+            orchestration=result.get("trace", {}),
         )
         
     except Exception as e:

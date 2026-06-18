@@ -53,15 +53,27 @@ async def process_message(
 
 
 def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
-    """Flatten brain output into message metadata for persistence."""
+    """Flatten brain output into lean message metadata for persistence."""
     signals = (result.get("analysis") or {}).get("signals", {})
     return {
         "mood": result.get("mood"),
         "crisis_level": result.get("crisis_level"),
         "intent": result.get("intent"),
         "triage_action": result.get("triage_action"),
+        "triage_rationale": result.get("triage_rationale", ""),
+        "triage_confidence": result.get("triage_confidence", 0.5),
+        "guard_category": result.get("guard_category", "ok"),
         "requires_human": result.get("requires_human", False),
         "should_escalate": result.get("should_escalate", False),
         "is_sarcastic": bool(signals.get("is_sarcastic", False)),
         "clinical_categories": signals.get("clinical_categories", []),
     }
+
+
+def to_orchestration(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The per-request multi-agent trace (which agent/model/key ran each step).
+
+    Returned live so a UI can visualise the agents collaborating; intentionally
+    NOT persisted in message metadata to keep the DB lean.
+    """
+    return result.get("trace") or {}

@@ -25,7 +25,7 @@ from app.services.chat import (
     mark_crisis_detected,
     mark_escalated,
 )
-from app.services.brain import process_message, to_metadata
+from app.services.brain import process_message, to_metadata, to_orchestration
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
 
@@ -182,7 +182,12 @@ async def post_chat_message(
     if result.get("should_escalate"):
         await mark_escalated(session_id)
 
-    return {"session_id": session_id, "response": result["response"], **metadata}
+    return {
+        "session_id": session_id,
+        "response": result["response"],
+        **metadata,
+        "orchestration": to_orchestration(result),
+    }
 
 
 @router.websocket("/ws/{session_id}")
@@ -273,7 +278,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             if result.get("should_escalate"):
                 await mark_escalated(session_id)
 
-            # Send agent response to user
+            # Send agent response to user (live orchestration trace included, not persisted)
             await manager.send_personal_message(
                 {
                     "type": "agent_message",
@@ -281,6 +286,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                     "content": agent_message,
                     "session_id": session_id,
                     "metadata": metadata,
+                    "orchestration": to_orchestration(result),
                 },
                 user_id
             )
