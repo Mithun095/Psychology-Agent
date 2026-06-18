@@ -1,6 +1,6 @@
 # Psychology Agent — Rebuild & Hardening Plan
 
-> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/handoff) ▶ in progress.
+> **Status:** Phase 0 ✅ · Phase 1 (multi-agent brain, Groq-only) ✅ · Phase 2 (roles/profile/consent/handoff — backend) ✅ · Phase 3 (clean clinical UI) ▶ next.
 > **Owner:** Myth (Project Lead / AI) · **Last updated:** 2026-06-18
 > **This file is the source of truth.** Update the checkboxes and "Decisions Log" as work progresses so future sessions keep context.
 
@@ -259,11 +259,12 @@ psychology-agent/
 - [x] Guardrail/scope agent (`core/guardrails.py`, model `gpt-oss-safeguard-20b`): blocks self-harm-methods / harm-to-others / jailbreak / off-topic without muzzling genuine distress; robust JSON structured output (string-bool/enum coercion). *(done 2026-06-15)*
 - [ ] Still pending (moved to Phase 2/4): medical-advice **disclaimer** + basic **rate limiting** (S5); Profile Updater (Phase 2).
 
-### Phase 2 — Profile Card + Roles + Human Handoff
-- [ ] Roles + RBAC; admin-verified professionals; admin role (§6).
-- [ ] `profiles` collection + Profile Updater (rolling summary, risk trend, categories).
-- [ ] Consent model + share tokens; user-controlled sharing; access logging.
-- [ ] Professional dashboard (shared/escalated clients; card + consented transcript); live takeover via WS; escalation queue + notifications.
+### Phase 2 — Profile Card + Roles + Human Handoff  ✅ COMPLETE (backend, 2026-06-18)
+- [x] Roles + RBAC: `UserRole` (user/professional/admin) + `is_verified`; `require_role`/`require_admin`/`require_verified_professional`; admin-verified professionals (never self-claimable); admin API + `/admin/bootstrap` (X-Bootstrap-Secret) to seed the first admin. *(done 2026-06-18)*
+- [x] `profiles` collection + **Profile Updater agent** (`agent/core/profile.py`): rolling summary + key facts via LLM, deterministic mood-trend/issue-categories/risk merge; upserted after every turn (REST + WS); user reads own card at `GET /profile/me`. *(done 2026-06-18)*
+- [x] Consent model + share tokens; user-controlled grant/revoke; `has_consent` gate + `access_logs` (user sees who accessed via `/consent/access-logs`). *(done 2026-06-18)*
+- [x] Professional dashboard (`/professionals/*`): consented + escalated clients; gated+logged Profile Card & transcript views; **escalation queue** (auto-created on `immediate_human`); **live takeover** via WS (claim → bot steps back, messages relay both ways → close); professional notification WS feed. *(done 2026-06-18)*
+- [ ] Frontend for these (role-aware login, profile card UI, professional dashboard) → **Phase 3**.
 
 ### Phase 3 — Clean Clinical UI
 - [ ] Redesign per §8; multi-page; role-aware; profile card UI; dashboards; crisis banner; responsive/accessible.

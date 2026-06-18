@@ -140,8 +140,11 @@ Groq API keys** (create them from multiple accounts) consumed **round-robin**:
 psychology-agent/
 ├── backend/                  # FastAPI service — API + auth + DB + in-process brain
 │   └── app/
-│       ├── api/v1/           # auth, chat (REST + WS), users, appointments
-│       ├── services/         # auth, chat, brain (bridge into the agent package)
+│       ├── api/v1/           # auth, chat (REST+WS), users, profile, consent,
+│       │                     #   professionals, admin, appointments
+│       ├── services/         # auth, chat, brain, profile, consent, escalation,
+│       │                     #   professionals, admin
+│       ├── api/deps.py       # RBAC: require_role / require_admin / require_verified_professional
 │       ├── models/ schemas/ utils/
 │       └── config.py
 ├── agent/                    # the multi-agent brain (imported by the backend)
@@ -232,10 +235,31 @@ brain testing, but the product path is **frontend → backend (authed) → brain
 | `POST` | `/api/v1/chat/message` | send a message → reply + analysis + **orchestration trace** |
 | `WS` | `/api/v1/chat/ws/{session_id}?token=JWT` | real-time chat (emits the trace per turn) |
 | `GET` | `/api/v1/chat/sessions/{id}/history` | transcript + persisted analysis |
+| `GET` | `/api/v1/profile/me` | the user's own rolling Profile Card |
+| `POST` | `/api/v1/consent/grant` · `/share-token` · `/redeem` · `/{id}/revoke` | user-controlled sharing |
+| `GET` | `/api/v1/consent/access-logs` | who accessed your data (audit) |
+| `GET·POST` | `/api/v1/professionals/escalations` · `/{id}/claim` · `/{id}/close` | escalation queue + live takeover |
+| `GET` | `/api/v1/professionals/clients` · `/clients/{id}/profile` · `/sessions/{id}/transcript` | dashboard (consent/claim-gated, logged) |
+| `WS` | `/api/v1/professionals/ws?token=JWT` | real-time escalation feed |
+| `POST` | `/api/v1/admin/bootstrap` · `/professionals/{id}/verify` | seed admin · verify clinicians |
 
 A `POST /api/v1/chat/message` reply includes: `response`, `mood`, `crisis_level`,
 `intent`, `triage_action`, `triage_rationale`, `triage_confidence`, `guard_category`,
 `requires_human`, `should_escalate`, and the live `orchestration` trace.
+
+### Roles, Profile Card & human handoff (Phase 2)
+
+- **Roles:** `user` · `professional` · `admin`. Professionals self-register but stay
+  **unverified** until an admin verifies them; the first admin is seeded via
+  `POST /admin/bootstrap` with the `X-Bootstrap-Secret` header.
+- **Profile Card:** a private, rolling per-user card (summary, mood/risk trend, issue
+  categories, key facts) maintained by the **Profile Updater agent** each turn.
+- **Consent:** cards/transcripts are private; a user grants a specific professional
+  access (or mints a time-limited share token), revocable anytime, and every read is
+  audit-logged.
+- **Human handoff:** `immediate_human` queues an escalation and notifies professionals
+  live; a professional **claims** it (the bot steps back, messages relay both ways) and
+  **closes** it to hand control back.
 
 ### Quick test (standalone brain on :8001)
 ```bash
@@ -251,10 +275,10 @@ curl -X POST http://localhost:8001/chat \
 - ✅ **Phase 0** — stabilise/clean; merge brain into backend; fix RAG; slim compose.
 - ✅ **Phase 1** — Groq-only multi-key round-robin; multi-agent brain with
   heterogeneous thinking models; deliberative triage; reply critic; orchestration trace.
-- ⏳ **Phase 2** — roles + RBAC; admin-verified professionals; Profile Card +
-  consent-gated sharing; live human handoff / escalation queue.
+- ✅ **Phase 2** — roles + RBAC; admin-verified professionals; Profile Card +
+  consent-gated sharing + access logs; escalation queue + live human handoff (backend).
 - ⏳ **Phase 3** — clean clinical UI (multi-page, role-aware, crisis banner) +
-  a live "agents working together" trace visualiser.
+  a live "agents working together" trace visualiser; profile/dashboard front-ends.
 - ⏳ **Phase 4** — appointments, mood journal, evaluation harness, observability.
 
 ---
