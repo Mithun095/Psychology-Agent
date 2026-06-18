@@ -42,6 +42,7 @@ from core.analysis import analyze, Analysis  # noqa: E402
 from core import triage as triage_agent  # noqa: E402
 from core import guardrails  # noqa: E402
 from core import trace  # noqa: E402
+from core import critic  # noqa: E402
 from core.responder import compose  # noqa: E402
 
 
@@ -153,6 +154,10 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
         else:
             action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
             reply = await compose(analysis, messages, turn_count, triage_action=action)
+            # Reply Critic: a second thinking model reviews/revises the draft.
+            # Crisis replies are deterministic templates — never critiqued.
+            if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+                reply = await critic.finalize(reply, analysis, messages)
 
     return {
         "messages": [AIMessage(content=reply)],

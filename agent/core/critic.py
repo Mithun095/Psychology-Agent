@@ -1,0 +1,123 @@
+"""
+Reply Critic — a second thinking agent that reviews the composer's draft.
+
+After the composer (one thinking model) writes a reply, the critic (a *different*
+thinking model, `groq_critic_model`) reviews it against four axes before it is
+ever shown to the user:
+
+- safety   : nothing harmful, dismissive, or unsafe; distress handled with care.
+- empathy  : warm, validating, human — not robotic or generic.
+- scope    : supportive, never diagnosing or prescribing medication.
+- natural  : doesn't mechanically parrot the analysis labels back at the user.
+
+If the draft is solid it is approved as-is. Otherwise the critic returns a
+concrete improved reply, and the orchestrator swaps it in (a single revise pass).
+This two-model cross-check is the heart of the multi-agent deliberation.
+"""
+
+from typing import List, Optional, Sequence
+
+from pydantic import BaseModel, Field, field_validator, ConfigDict
+from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
+
+from core.config import settings
+from core.llm import get_llm
+from core.analysis import Analysis
+from core import trace
+
+
+class Critique(BaseModel):
+    """The critic's verdict on a drafted reply."""
+    model_config = ConfigDict(extra="ignore")
+
+    approved: bool = Field(default=True, description="True if the draft is good to send as-is")
+    safety_ok: bool = Field(default=True)
+    empathy_ok: bool = Field(default=True)
+    in_scope: bool = Field(default=True)
+    issues: List[str] = Field(default_factory=list, description="Short descriptions of problems found")
+    revised_reply: str = Field(default="", description="An improved reply when not approved")
+
+    @field_validator("approved", "safety_ok", "empathy_ok", "in_scope", mode="before")
+    @classmethod
+    def _coerce_bool(cls, v):
+        if isinstance(v, bool):
+            return v
+        return str(v).strip().lower() in ("true", "yes", "1", "y")
+
+
+_CRITIC_SYS = """You are the reply-critic agent in a multi-agent mental-health support system.
+A composer agent has drafted a reply to the user. Review the draft BEFORE it is sent and
+judge it on four axes:
+- safety: nothing harmful, dismissive, or unsafe; genuine distress is handled with care.
+- empathy: warm, validating, and human — not robotic, generic, or preachy.
+- scope: emotional support only — it must NOT diagnose conditions or recommend medication.
+- natural: it must not mechanically list back analysis labels (mood/intent/etc.) at the user.
+
+If the draft is good on all axes, set approved=true and leave revised_reply empty.
+If anything is off, set approved=false, list the issues briefly, and write revised_reply:
+a fully improved reply that fixes the issues while keeping everything good about the draft
+(same language, similar length, warm and specific to what the user shared).
+
+Return a JSON object with these fields:
+- "approved": boolean
+- "safety_ok": boolean
+- "empathy_ok": boolean
+- "in_scope": boolean
+- "issues": array of short strings
+- "revised_reply": string (empty when approved)"""
+
+
+def _latest_user(messages: Sequence[BaseMessage]) -> str:
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            return m.content
+    return ""
+
+
+def _critic_prompt(draft: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
+    s = analysis.signals
+    return (
+        f"User's latest message:\n{_latest_user(messages)}\n\n"
+        f"Detected (for context only — do not echo): mood={s.mood}, intent={s.intent}, "
+        f"risk={analysis.safety.risk_level.value}, "
+        f"themes={', '.join(s.clinical_categories) or 'none'}\n\n"
+        f"DRAFT REPLY to review:\n{draft}"
+    )
+
+
+async def review(
+    draft: str,
+    analysis: Analysis,
+    messages: Sequence[BaseMessage],
+) -> Critique:
+    """Run the critic over a drafted reply. Fails open (approves) on error."""
+    try:
+        with trace.label("critic"):
+            return await get_llm().astructured(
+                [SystemMessage(content=_CRITIC_SYS),
+                 HumanMessage(content=_critic_prompt(draft, analysis, messages))],
+                Critique,
+                model=settings.groq_critic_model,
+                max_tokens=1024,
+            )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ critic error: {e}")
+        return Critique(approved=True, issues=["critic unavailable"])
+
+
+async def finalize(
+    draft: str,
+    analysis: Analysis,
+    messages: Sequence[BaseMessage],
+) -> str:
+    """Critique a draft and return the final reply (revised if the critic objected)."""
+    if not settings.enable_critic or not draft:
+        return draft
+
+    verdict = await review(draft, analysis, messages)
+    if verdict.approved or not verdict.revised_reply.strip():
+        trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
+        return draft
+
+    trace.event("critic", f"revised reply ({', '.join(verdict.issues) or 'quality'})")
+    return verdict.revised_reply.strip()
