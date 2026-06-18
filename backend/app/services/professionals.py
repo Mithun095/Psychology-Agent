@@ -1,0 +1,132 @@
+"""
+Professional dashboard service.
+
+A verified professional sees two kinds of clients: those who granted consent, and
+those whose sessions were escalated to them. Profile/transcript access is gated by
+consent OR an active claimed escalation, and every read is logged.
+"""
+
+from datetime import datetime
+from typing import List, Optional
+
+from fastapi import HTTPException, status
+
+from app.models.consent import SCOPE_PROFILE, SCOPE_TRANSCRIPT
+from app.services import consent as consent_svc
+from app.services import escalation as escalation_svc
+from app.services.chat import get_session, get_session_messages, save_message
+from app.services.profile import get_or_create_profile
+from app.utils.database import get_collection
+from app.utils.websocket import manager
+
+from bson import ObjectId
+
+
+async def _user_brief(user_id: str) -> dict:
+    try:
+        user = await get_collection("users").find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        user = None
+    if not user:
+        return {"user_id": user_id, "display_name": "Unknown", "username": None}
+    return {
+        "user_id": user_id,
+        "display_name": user.get("display_name") or user.get("username"),
+        "username": user.get("username"),
+        "is_anonymous": user.get("is_anonymous", False),
+    }
+
+
+async def list_clients(professional_id: str) -> List[dict]:
+    """Clients visible to this professional: consented + escalated."""
+    now = datetime.utcnow()
+
+    # Consent grants to this professional.
+    grants = await get_collection("consents").find(
+        {"professional_id": professional_id, "revoked": False}
+    ).to_list(length=500)
+    scopes_by_user: dict = {}
+    for g in grants:
+        if g.get("expires_at") and g["expires_at"] < now:
+            continue
+        scopes_by_user.setdefault(g["owner_user_id"], set()).update(g.get("scope", []))
+
+    escalated = set(await escalation_svc.escalated_user_ids())
+    user_ids = set(scopes_by_user) | escalated
+
+    clients = []
+    for uid in user_ids:
+        brief = await _user_brief(uid)
+        scopes = scopes_by_user.get(uid, set())
+        is_escalated = uid in escalated
+        claimed = await escalation_svc.is_user_claimed_by(professional_id, uid)
+        brief.update({
+            "escalated": is_escalated,
+            "claimed_by_me": claimed,
+            "profile_access": (SCOPE_PROFILE in scopes) or claimed,
+            "transcript_access": (SCOPE_TRANSCRIPT in scopes) or claimed,
+        })
+        clients.append(brief)
+    return clients
+
+
+async def view_profile(professional: dict, user_id: str) -> dict:
+    """View a client's Profile Card (consent OR active claimed escalation). Logged."""
+    allowed = await consent_svc.has_consent(user_id, professional["id"], SCOPE_PROFILE)
+    if not allowed:
+        allowed = await escalation_svc.is_user_claimed_by(professional["id"], user_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No consent to view this client's profile",
+        )
+    await consent_svc.log_access(professional["id"], professional.get("role", "professional"),
+                                 user_id, SCOPE_PROFILE)
+    return await get_or_create_profile(user_id)
+
+
+async def view_transcript(professional: dict, session_id: str) -> dict:
+    """View a session transcript (consent OR active claimed escalation). Logged."""
+    session = await get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    owner_id = session["user_id"]
+
+    allowed = await consent_svc.has_consent(owner_id, professional["id"], SCOPE_TRANSCRIPT)
+    if not allowed:
+        allowed = await escalation_svc.is_session_claimed_by(professional["id"], session_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No consent to view this transcript",
+        )
+    await consent_svc.log_access(professional["id"], professional.get("role", "professional"),
+                                 owner_id, SCOPE_TRANSCRIPT, session_id=session_id)
+    messages = await get_session_messages(session_id)
+    return {"session_id": session_id, "user_id": owner_id, "messages": messages}
+
+
+async def send_message(professional: dict, session_id: str, content: str) -> dict:
+    """Professional replies in a session they've taken over; pushes to the user live."""
+    session = await get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    if not (session.get("human_controlled") and session.get("taken_over_by") == professional["id"]):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You have not taken over this session (claim the escalation first)",
+        )
+
+    await save_message(session_id, "professional", content,
+                       metadata={"professional_id": professional["id"]})
+    # Push live to the user if they're connected.
+    await manager.send_personal_message(
+        {
+            "type": "professional_message",
+            "sender": "professional",
+            "content": content,
+            "session_id": session_id,
+        },
+        session["user_id"],
+    )
+    return {"session_id": session_id, "delivered": True, "content": content}

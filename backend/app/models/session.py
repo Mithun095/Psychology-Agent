@@ -23,6 +23,10 @@ class SessionModel(BaseModel):
     is_active: bool = True
     crisis_detected: bool = False
     escalated_to_professional: bool = False
+
+    # Human handoff: when a professional takes over, the bot steps back.
+    human_controlled: bool = False
+    taken_over_by: Optional[str] = None   # professional user_id
     
     # Session metadata
     mood_history: list = Field(default_factory=list)  # Track mood changes

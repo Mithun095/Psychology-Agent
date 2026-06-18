@@ -27,6 +27,7 @@ from app.services.chat import (
 )
 from app.services.brain import process_message, to_metadata, to_orchestration
 from app.services.profile import update_profile_after_turn
+from app.services.escalation import create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
 
@@ -168,8 +169,24 @@ async def post_chat_message(
         new_session = await create_session(current_user["id"])
         session_id = new_session.session_id
 
-    # Persist the user message, gather history (excluding it), then run the brain.
+    # Persist the user message.
     await save_message(session_id, "user", payload.content)
+
+    # If a professional has taken over this session, relay to them — don't run the bot.
+    live_session = await get_session(session_id)
+    if live_session and live_session.get("human_controlled"):
+        await manager.send_personal_message(
+            {"type": "user_message", "sender": "user", "content": payload.content, "session_id": session_id},
+            live_session.get("taken_over_by"),
+        )
+        return {
+            "session_id": session_id,
+            "response": None,
+            "human_controlled": True,
+            "notice": "A professional is currently with you in this conversation.",
+        }
+
+    # Gather history (excluding the just-sent message), then run the brain.
     messages = await get_session_messages(session_id, limit=20)
     history = [{"role": m["sender_type"], "content": m["content"]} for m in messages[:-1]]
 
@@ -177,11 +194,14 @@ async def post_chat_message(
     metadata = to_metadata(result)
     await save_message(session_id, "agent", result["response"], metadata=metadata)
 
-    # Update session safety flags.
+    # Update session safety flags + queue an escalation if needed.
     if result.get("crisis_level") not in (None, "none"):
         await mark_crisis_detected(session_id)
     if result.get("should_escalate"):
         await mark_escalated(session_id)
+        escalation = await create_escalation(session_id, current_user["id"])
+        if escalation:
+            await manager.notify_professionals({"type": "escalation", "item": escalation})
 
     # Fold this turn into the user's Profile Card (best-effort; never breaks chat).
     try:
@@ -263,7 +283,17 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                 },
                 user_id
             )
-            
+
+            # If a professional has taken over, relay to them and skip the bot.
+            live_session = await get_session(session_id)
+            if live_session and live_session.get("human_controlled"):
+                await manager.send_personal_message(
+                    {"type": "user_message", "sender": "user", "content": user_message,
+                     "session_id": session_id},
+                    live_session.get("taken_over_by"),
+                )
+                continue
+
             # Get conversation history
             messages = await get_session_messages(session_id, limit=10)
             conversation_history = [
@@ -279,11 +309,14 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             # Save agent response with analysis metadata
             await save_message(session_id, "agent", agent_message, metadata=metadata)
 
-            # Update session safety flags
+            # Update session safety flags + queue an escalation if needed
             if result.get("crisis_level") not in (None, "none"):
                 await mark_crisis_detected(session_id)
             if result.get("should_escalate"):
                 await mark_escalated(session_id)
+                escalation = await create_escalation(session_id, user_id)
+                if escalation:
+                    await manager.notify_professionals({"type": "escalation", "item": escalation})
 
             # Fold this turn into the user's Profile Card (best-effort).
             try:

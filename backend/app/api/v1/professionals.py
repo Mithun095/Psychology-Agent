@@ -1,0 +1,112 @@
+"""
+Professional dashboard API (verified professionals only).
+
+- escalation queue: list / claim (take over) / close (hand back to the bot)
+- clients: consented + escalated, with gated profile/transcript views (logged)
+- send a message into a taken-over session (relayed live to the user)
+- WS feed: receive escalation notifications in real time
+"""
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
+from pydantic import BaseModel, Field
+
+from app.api.deps import require_verified_professional
+from app.services import escalation as escalation_svc
+from app.services import professionals as prof_svc
+from app.services.auth import get_user_by_id
+from app.utils.security import decode_access_token
+from app.utils.websocket import manager
+
+router = APIRouter()
+
+
+class ProMessageRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=5000)
+
+
+@router.get("/escalations")
+async def get_escalations(
+    status_filter: Optional[str] = None,
+    _pro: dict = Depends(require_verified_professional),
+):
+    """The escalation queue (open + claimed by default)."""
+    return await escalation_svc.list_escalations(status_filter)
+
+
+@router.post("/escalations/{escalation_id}/claim")
+async def claim(escalation_id: str, pro: dict = Depends(require_verified_professional)):
+    """Claim an escalation and take over the live session (bot steps back)."""
+    return await escalation_svc.claim_escalation(escalation_id, pro["id"])
+
+
+@router.post("/escalations/{escalation_id}/close")
+async def close(escalation_id: str, pro: dict = Depends(require_verified_professional)):
+    """Close an escalation and return control to the bot."""
+    return await escalation_svc.close_escalation(escalation_id, pro["id"])
+
+
+@router.get("/clients")
+async def clients(pro: dict = Depends(require_verified_professional)):
+    """Clients visible to you: those who consented + those escalated to you."""
+    return await prof_svc.list_clients(pro["id"])
+
+
+@router.get("/clients/{user_id}/profile")
+async def client_profile(user_id: str, pro: dict = Depends(require_verified_professional)):
+    """View a client's Profile Card (consent or active claim required; logged)."""
+    return await prof_svc.view_profile(pro, user_id)
+
+
+@router.get("/sessions/{session_id}/transcript")
+async def session_transcript(session_id: str, pro: dict = Depends(require_verified_professional)):
+    """View a session transcript (consent or active claim required; logged)."""
+    return await prof_svc.view_transcript(pro, session_id)
+
+
+@router.post("/sessions/{session_id}/message")
+async def send_session_message(
+    session_id: str,
+    payload: ProMessageRequest,
+    pro: dict = Depends(require_verified_professional),
+):
+    """Reply in a session you've taken over (delivered live to the user)."""
+    return await prof_svc.send_message(pro, session_id, payload.content)
+
+
+@router.websocket("/ws")
+async def professional_feed(websocket: WebSocket):
+    """Real-time escalation feed for verified professionals.
+
+    Connect: ws://.../api/v1/professionals/ws?token=JWT
+    """
+    token = websocket.query_params.get("token")
+    payload = decode_access_token(token) if token else None
+    if not payload:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    user = await get_user_by_id(payload.get("user_id", ""))
+    if not user or user.get("role") != "professional" or not user.get("is_verified", False):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    user_id = str(user["_id"])
+    await manager.connect(websocket, user_id)
+    manager.register_professional(user_id)
+    try:
+        # Send the current open queue on connect.
+        await manager.send_personal_message(
+            {"type": "escalation_queue", "items": await escalation_svc.list_escalations()},
+            user_id,
+        )
+        while True:
+            await websocket.receive_text()  # keep-alive; feed is server→client
+    except WebSocketDisconnect:
+        manager.unregister_professional(user_id)
+        manager.disconnect(websocket, user_id)
+    except Exception as e:  # noqa: BLE001
+        print(f"professional WS error: {e}")
+        manager.unregister_professional(user_id)
+        manager.disconnect(websocket, user_id)

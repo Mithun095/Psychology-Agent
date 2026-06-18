@@ -5,16 +5,18 @@ Manages WebSocket connections for real-time chat
 Author: Vignesh (Backend Developer)
 """
 
-from typing import Dict, List
+from typing import Dict, List, Set
 from fastapi import WebSocket
 
 
 class ConnectionManager:
     """Manages WebSocket connections"""
-    
+
     def __init__(self):
         # Map user_id to list of WebSocket connections
         self.active_connections: Dict[str, List[WebSocket]] = {}
+        # user_ids of professionals subscribed to the escalation feed
+        self.professional_ids: Set[str] = set()
     
     async def connect(self, websocket: WebSocket, user_id: str):
         """Accept and store WebSocket connection"""
@@ -47,7 +49,20 @@ class ConnectionManager:
         for user_connections in self.active_connections.values():
             for connection in user_connections:
                 await connection.send_json(message)
-    
+
+    # --- professional escalation feed -------------------------------------
+    def register_professional(self, user_id: str):
+        """Subscribe a professional to the escalation/notification feed."""
+        self.professional_ids.add(user_id)
+
+    def unregister_professional(self, user_id: str):
+        self.professional_ids.discard(user_id)
+
+    async def notify_professionals(self, message: dict):
+        """Push a message to every currently-connected professional."""
+        for pid in list(self.professional_ids):
+            await self.send_personal_message(message, pid)
+
     def get_active_users_count(self) -> int:
         """Get number of active users"""
         return len(self.active_connections)

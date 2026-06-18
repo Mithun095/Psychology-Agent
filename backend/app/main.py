@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.config import settings
-from app.api.v1 import auth, chat, users, appointments, admin, profile, consent
+from app.api.v1 import auth, chat, users, appointments, admin, profile, consent, professionals
 from app.utils.database import connect_to_mongo, close_mongo_connection
 
 
@@ -79,6 +79,7 @@ app.include_router(appointments.router, prefix="/api/v1/appointments", tags=["Ap
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 app.include_router(profile.router, prefix="/api/v1/profile", tags=["Profile"])
 app.include_router(consent.router, prefix="/api/v1/consent", tags=["Consent"])
+app.include_router(professionals.router, prefix="/api/v1/professionals", tags=["Professionals"])
 
 
 if __name__ == "__main__":
