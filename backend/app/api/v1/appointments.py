@@ -1,111 +1,64 @@
 """
-Appointments API Routes
-Book appointments with professionals (Phase 2 feature)
+Appointments API.
 
-Author: Vignesh (Backend Developer)
+Members book a session with a verified clinician; the clinician confirms or
+declines. Both sides see their list. Lightweight scheduling for the demo.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from typing import List
 from datetime import datetime
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
-from app.api.deps import get_current_user
-
+from app.api.deps import get_current_user, require_verified_professional
+from app.models.appointment import STATUS_CONFIRMED, STATUS_DECLINED
+from app.services import appointments as svc
 
 router = APIRouter()
 
 
-# Placeholder schemas for Phase 2
-class AppointmentCreate(BaseModel):
-    """Create appointment request"""
+class BookRequest(BaseModel):
     professional_id: str
     preferred_date: datetime
-    notes: str = ""
+    note: str = Field(default="", max_length=500)
 
 
-class AppointmentResponse(BaseModel):
-    """Appointment response"""
-    id: str
-    user_id: str
-    professional_id: str
-    scheduled_date: datetime
-    status: str  # "pending", "confirmed", "cancelled", "completed"
-    notes: str
-    created_at: datetime
+@router.get("/clinicians")
+async def clinicians(_user: dict = Depends(get_current_user)):
+    """List verified clinicians a member can book."""
+    return await svc.list_clinicians()
 
 
-@router.post("/", response_model=AppointmentResponse, status_code=status.HTTP_201_CREATED)
-async def create_appointment(
-    appointment_data: AppointmentCreate,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    Book an appointment with a professional
-    
-    **Phase 2 Feature** - Not yet implemented
-    """
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Appointments feature coming in Phase 2"
-    )
+@router.post("/")
+async def book(payload: BookRequest, current_user: dict = Depends(get_current_user)):
+    """Request a session with a verified clinician."""
+    return await svc.book(current_user["id"], payload.professional_id, payload.preferred_date, payload.note)
 
 
-@router.get("/", response_model=List[AppointmentResponse])
-async def get_my_appointments(
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    Get user's appointments
-    
-    **Phase 2 Feature** - Not yet implemented
-    """
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Appointments feature coming in Phase 2"
-    )
+@router.get("/")
+async def my_appointments(current_user: dict = Depends(get_current_user)):
+    """The current member's booked sessions."""
+    return await svc.list_for_member(current_user["id"])
 
 
-@router.get("/{appointment_id}", response_model=AppointmentResponse)
-async def get_appointment(
-    appointment_id: str,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    Get appointment details
-    
-    **Phase 2 Feature** - Not yet implemented
-    """
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Appointments feature coming in Phase 2"
-    )
+@router.get("/incoming")
+async def incoming(pro: dict = Depends(require_verified_professional)):
+    """Requests addressed to the current clinician."""
+    return await svc.list_for_professional(pro["id"])
 
 
-@router.delete("/{appointment_id}")
-async def cancel_appointment(
-    appointment_id: str,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    Cancel an appointment
-    
-    **Phase 2 Feature** - Not yet implemented
-    """
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Appointments feature coming in Phase 2"
-    )
+@router.post("/{appointment_id}/confirm")
+async def confirm(appointment_id: str, pro: dict = Depends(require_verified_professional)):
+    """Clinician confirms a request."""
+    return await svc.decide(appointment_id, pro["id"], STATUS_CONFIRMED)
 
 
-@router.get("/test/placeholder")
-async def test_appointments():
-    """Test appointments endpoint"""
-    return {
-        "message": "Appointments API is working!",
-        "note": "This is a Phase 2 feature - Not yet implemented",
-        "status": "placeholder",
-        "phase": 2
-    }
+@router.post("/{appointment_id}/decline")
+async def decline(appointment_id: str, pro: dict = Depends(require_verified_professional)):
+    """Clinician declines a request."""
+    return await svc.decide(appointment_id, pro["id"], STATUS_DECLINED)
 
 
+@router.post("/{appointment_id}/cancel")
+async def cancel(appointment_id: str, current_user: dict = Depends(get_current_user)):
+    """Member cancels their own request."""
+    return await svc.cancel(appointment_id, current_user["id"])

@@ -3,7 +3,7 @@ import { Shell } from '../../components/Shell';
 import { Button, Card, Chip, Banner, Spinner, Input, cx } from '../../components/ui';
 import { useRequireAuth } from '../../lib/auth';
 import * as api from '../../lib/api';
-import { Escalation, Client, Profile, ChatMessage } from '../../lib/api';
+import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
 
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
@@ -11,9 +11,10 @@ export default function ProDashboard() {
   const { user } = useRequireAuth(['professional']);
   const verified = !!user?.is_verified;
 
-  const [tab, setTab] = useState<'queue' | 'clients'>('queue');
+  const [tab, setTab] = useState<'queue' | 'clients' | 'requests'>('queue');
   const [escalations, setEscalations] = useState<Escalation[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [appts, setAppts] = useState<Appointment[]>([]);
   const [sel, setSel] = useState<Selection>(null);
   const [transcript, setTranscript] = useState<ChatMessage[]>([]);
   const [clientProfile, setClientProfile] = useState<Profile | null>(null);
@@ -28,10 +29,15 @@ export default function ProDashboard() {
   const refresh = useCallback(async () => {
     if (!verified) return;
     try {
-      const [esc, cl] = await Promise.all([api.getEscalations(), api.getClients()]);
-      setEscalations(esc); setClients(cl);
+      const [esc, cl, ap] = await Promise.all([api.getEscalations(), api.getClients(), api.incomingAppointments()]);
+      setEscalations(esc); setClients(cl); setAppts(ap);
     } catch { /* ignore */ }
   }, [verified]);
+
+  const decideAppt = async (id: string, decision: 'confirm' | 'decline') => {
+    try { const a = await api.decideAppointment(id, decision); setAppts(p => p.map(x => x.id === id ? a : x)); }
+    catch (e) { setNote(e instanceof Error ? e.message : 'Could not update'); }
+  };
 
   useEffect(() => { if (verified) refresh(); }, [verified, refresh]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [transcript]);
@@ -130,6 +136,9 @@ export default function ProDashboard() {
               Queue{openCount > 0 ? ` · ${openCount}` : ''}
             </button>
             <button onClick={() => setTab('clients')} className={cx('rounded-lg px-3 py-1.5 text-[13px] font-medium', tab === 'clients' ? 'bg-primary-soft text-primary-deep' : 'text-muted')}>Clients</button>
+            <button onClick={() => setTab('requests')} className={cx('rounded-lg px-3 py-1.5 text-[13px] font-medium', tab === 'requests' ? 'bg-warm-soft text-warm' : 'text-muted')}>
+              Sessions{appts.filter(a => a.status === 'requested').length > 0 ? ` · ${appts.filter(a => a.status === 'requested').length}` : ''}
+            </button>
           </div>
 
           <div className="space-y-2">
@@ -156,6 +165,23 @@ export default function ProDashboard() {
                   {c.transcript_access && <Chip tone="neutral">transcript</Chip>}
                 </div>
               </button>
+            ))}
+
+            {tab === 'requests' && appts.length === 0 && <Card className="p-5 text-[13px] text-muted">No session requests yet.</Card>}
+            {tab === 'requests' && appts.map(a => (
+              <Card key={a.id} className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium text-ink">{a.member_name}</span>
+                  <Chip tone={a.status === 'confirmed' ? 'primary' : a.status === 'requested' ? 'warm' : 'neutral'}>{a.status}</Chip>
+                </div>
+                <div className="mt-1 text-[12px] text-muted">{new Date(a.preferred_date).toLocaleString()}{a.note ? ` · ${a.note}` : ''}</div>
+                {a.status === 'requested' && (
+                  <div className="mt-3 flex gap-2">
+                    <Button size="sm" onClick={() => decideAppt(a.id, 'confirm')}>Confirm</Button>
+                    <Button size="sm" variant="outline" onClick={() => decideAppt(a.id, 'decline')}>Decline</Button>
+                  </div>
+                )}
+              </Card>
             ))}
           </div>
         </div>

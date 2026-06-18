@@ -10,6 +10,7 @@ interface NavItem { href: string; label: string; roles: Role[] }
 const NAV: NavItem[] = [
   { href: '/chat', label: 'Talk', roles: ['user', 'professional', 'admin'] },
   { href: '/profile', label: 'My card', roles: ['user', 'professional', 'admin'] },
+  { href: '/appointments', label: 'Sessions', roles: ['user', 'admin'] },
   { href: '/pro', label: 'Dashboard', roles: ['professional'] },
   { href: '/admin', label: 'Admin', roles: ['admin'] },
 ];

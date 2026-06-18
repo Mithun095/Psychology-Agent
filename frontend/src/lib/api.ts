@@ -233,6 +233,26 @@ export function proWsUrl(): string {
   return `${WS_BASE}/api/v1/professionals/ws?token=${encodeURIComponent(getToken() || '')}`;
 }
 
+// ---------------------------------------------------------------- appointments
+export interface Clinician { id: string; display_name: string; username: string }
+export interface Appointment {
+  id: string; user_id: string; professional_id: string; preferred_date: string;
+  note: string; status: 'requested' | 'confirmed' | 'declined' | 'cancelled';
+  member_name?: string; clinician_name?: string;
+}
+export function listClinicians(): Promise<Clinician[]> { return request('/api/v1/appointments/clinicians'); }
+export function bookAppointment(p: { professional_id: string; preferred_date: string; note?: string }): Promise<Appointment> {
+  return request('/api/v1/appointments/', { method: 'POST', body: p });
+}
+export function myAppointments(): Promise<Appointment[]> { return request('/api/v1/appointments/'); }
+export function incomingAppointments(): Promise<Appointment[]> { return request('/api/v1/appointments/incoming'); }
+export function decideAppointment(id: string, decision: 'confirm' | 'decline'): Promise<Appointment> {
+  return request(`/api/v1/appointments/${id}/${decision}`, { method: 'POST', body: {} });
+}
+export function cancelAppointment(id: string): Promise<Appointment> {
+  return request(`/api/v1/appointments/${id}/cancel`, { method: 'POST', body: {} });
+}
+
 // ---------------------------------------------------------------- admin
 export function adminListProfessionals(verified?: boolean): Promise<User[]> {
   const q = verified === undefined ? '' : `?verified=${verified}`;

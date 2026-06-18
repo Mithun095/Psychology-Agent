@@ -1,0 +1,108 @@
+"""Appointments service — book sessions with verified clinicians; confirm/decline."""
+
+from datetime import datetime
+from typing import List
+
+from bson import ObjectId
+from fastapi import HTTPException, status
+
+from app.models.appointment import (
+    AppointmentModel,
+    STATUS_REQUESTED, STATUS_CONFIRMED, STATUS_DECLINED, STATUS_CANCELLED,
+)
+from app.models.user import UserRole
+from app.utils.database import get_collection
+
+
+def _clean(doc: dict) -> dict:
+    doc = dict(doc)
+    if "_id" in doc:
+        doc["id"] = str(doc.pop("_id"))
+    return doc
+
+
+async def _enrich(appts: List[dict]) -> List[dict]:
+    """Attach clinician/member display names for friendlier UIs."""
+    users = get_collection("users")
+    ids = {a["user_id"] for a in appts} | {a["professional_id"] for a in appts}
+    names: dict = {}
+    for uid in ids:
+        try:
+            u = await users.find_one({"_id": ObjectId(uid)})
+            if u:
+                names[uid] = u.get("display_name") or u.get("username")
+        except Exception:
+            pass
+    for a in appts:
+        a["member_name"] = names.get(a["user_id"], "Member")
+        a["clinician_name"] = names.get(a["professional_id"], "Clinician")
+    return appts
+
+
+async def list_clinicians() -> List[dict]:
+    """Verified clinicians a member can book (public-safe brief)."""
+    cursor = get_collection("users").find(
+        {"role": UserRole.PROFESSIONAL.value, "is_verified": True}
+    ).sort("created_at", -1)
+    return [
+        {"id": str(u["_id"]), "display_name": u.get("display_name") or u.get("username"), "username": u.get("username")}
+        for u in await cursor.to_list(length=200)
+    ]
+
+
+async def book(user_id: str, professional_id: str, preferred_date: datetime, note: str = "") -> dict:
+    users = get_collection("users")
+    try:
+        prof = await users.find_one({"_id": ObjectId(professional_id)})
+    except Exception:
+        prof = None
+    if not prof or prof.get("role") != UserRole.PROFESSIONAL.value or not prof.get("is_verified"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clinician not found or not verified")
+
+    appts = get_collection("appointments")
+    appt = AppointmentModel(user_id=user_id, professional_id=professional_id, preferred_date=preferred_date, note=note.strip()[:500])
+    res = await appts.insert_one(appt.model_dump(by_alias=True))
+    return _clean(await appts.find_one({"_id": res.inserted_id}))
+
+
+async def list_for_member(user_id: str) -> List[dict]:
+    cursor = get_collection("appointments").find({"user_id": user_id}).sort("preferred_date", -1)
+    return await _enrich([_clean(a) for a in await cursor.to_list(length=200)])
+
+
+async def list_for_professional(professional_id: str) -> List[dict]:
+    cursor = get_collection("appointments").find({"professional_id": professional_id}).sort("preferred_date", -1)
+    return await _enrich([_clean(a) for a in await cursor.to_list(length=200)])
+
+
+async def _get(appt_id: str) -> dict:
+    try:
+        oid = ObjectId(appt_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid appointment id")
+    doc = await get_collection("appointments").find_one({"_id": oid})
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
+    return doc
+
+
+async def decide(appt_id: str, professional_id: str, new_status: str) -> dict:
+    """Clinician confirms or declines a request for themselves."""
+    if new_status not in (STATUS_CONFIRMED, STATUS_DECLINED):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid decision")
+    doc = await _get(appt_id)
+    if doc["professional_id"] != professional_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
+    appts = get_collection("appointments")
+    await appts.update_one({"_id": doc["_id"]}, {"$set": {"status": new_status, "decided_at": datetime.utcnow()}})
+    return _clean(await appts.find_one({"_id": doc["_id"]}))
+
+
+async def cancel(appt_id: str, user_id: str) -> dict:
+    """Member cancels their own request."""
+    doc = await _get(appt_id)
+    if doc["user_id"] != user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
+    appts = get_collection("appointments")
+    await appts.update_one({"_id": doc["_id"]}, {"$set": {"status": STATUS_CANCELLED, "decided_at": datetime.utcnow()}})
+    return _clean(await appts.find_one({"_id": doc["_id"]}))
