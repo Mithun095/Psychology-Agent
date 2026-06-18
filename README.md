@@ -1,329 +1,285 @@
 # 🧠 Psychology Agent
 
-> **An AI-powered mental health support companion** - A free, anonymous platform helping those who feel alone, depressed, or need someone to talk to.
+> A **RAG-based, multi-agent mental-health triage companion** — the *first level
+> before a real psychologist*. Multiple specialist **thinking agents** analyse
+> every message in parallel and deliberate to produce one empathetic, grounded,
+> safety-checked reply.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Made with Love](https://img.shields.io/badge/Made%20with-❤️-red.svg)]()
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)]()
+This is a major engineering **research project**, and its core contribution is the
+**orchestration of multiple AI agents** — several different "thinking" models from
+[Groq](https://console.groq.com) working together (analysing, triaging, composing,
+and critiquing) rather than a single LLM answering alone.
 
----
-
-## 🌟 Vision
-
-**Psychology Agent** is an NGO initiative providing free mental health support to anyone who needs it. We believe everyone deserves someone to listen, understand, and stand by them during difficult times.
-
-### Who is this for?
-- 💙 People feeling lonely or isolated
-- 💚 Those going through mental health challenges
-- 💛 Anyone needing a non-judgmental space to talk
-- 💜 People who want support before seeing a professional
+> 📌 **This README is the single source of project documentation.** It is kept up
+> to date with every change. The "Changelog" at the bottom records what was
+> rewritten during the Groq-only multi-agent rebuild.
 
 ---
 
-## ✨ Features
+## 🌟 What it does
 
-### Phase 1: AI Companion (MVP)
-- 🤖 **Empathetic AI Chatbot** - Trained on psychology principles, always available
-- 🔒 **Anonymous & Private** - No real names required, your data is safe
-- 🚨 **Crisis Detection** - AI identifies when you need immediate help
-- 👨‍⚕️ **Professional Escalation** - Seamlessly connect to real psychologists
-
-### Phase 2: Enhanced Communication
-- 🎤 Voice Chat - Talk instead of type
-- 📹 Video Sessions - Face-to-face with professionals
-- 📅 Appointment Booking - Schedule at your convenience
-
-### Phase 3: Wellness Tools
-- 📊 Mood Tracking & Journaling
-- 🧘 Breathing exercises & Meditation
-- 📚 Self-help Resource Library
-- 👥 Anonymous Peer Support Groups
+- Someone who can't reach a psychologist (night, cost, stigma, no appointment) can
+  chat here and be genuinely *heard*.
+- A **crew of specialist agents** reads each message in parallel — risk, mood,
+  sarcasm/tone, clinical themes, health/lifestyle, intent — then a **triage agent**
+  decides the level of care, a **composer** writes the reply, and a **critic**
+  reviews it before it is ever shown.
+- If a conversation turns **extreme / suicidal**, a deterministic safety floor
+  escalates to a human and always surfaces crisis resources.
+- Multi-role login: **user · professional · admin** (roles/handoff are on the
+  roadmap; see below).
 
 ---
 
-## 🛠️ Tech Stack (100% FREE)
+## 🤖 The multi-agent brain (the heart)
+
+The brain is a **LangGraph** orchestration that runs **in-process inside the
+backend** (behind auth + DB). One user message flows through three stages:
+
+```
+  user message
+       │
+       ▼
+┌──────────────────────── analyze (parallel fan-out) ────────────────────────┐
+│  safety/crisis   signals (mood·sarcasm·clinical·health·intent)   guardrail  │
+└──────────────────────────────────┬─────────────────────────────────────────┘
+                                    ▼
+                          triage  (thinking model)
+                    deterministic safety floor + deliberation
+                                    ▼
+                         compose (thinking model)
+                          RAG-grounded, phase-aware reply
+                                    ▼
+                          critic  (thinking model)
+                       reviews safety/empathy/scope → revise
+                                    ▼
+                              final reply
+```
+
+### Agent roster & models
+
+Each reasoning role runs a **different Groq model on purpose** — the agents
+deliberate with genuine diversity, not one model talking to itself.
+
+| Agent | Role | Default Groq model |
+|-------|------|--------------------|
+| **Safety / Crisis** | risk of self-harm/suicide; keyword fast-path **+** LLM, takes the more severe | `llama-3.1-8b-instant` |
+| **Signals** | mood, sarcasm/tone, clinical themes, health/lifestyle, intent, summary (one structured call) | `llama-3.1-8b-instant` |
+| **Guardrail** | keeps the bot in scope; blocks self-harm-methods / harm-to-others / jailbreak | `openai/gpt-oss-safeguard-20b` |
+| **Triage** | fuses signals → level of care, **deterministic safety floor** + reasoning | `openai/gpt-oss-20b` |
+| **Composer** | the main "thinking" responder; RAG-grounded, phase-aware | `openai/gpt-oss-120b` |
+| **Critic** | reviews the draft on safety/empathy/scope, one-shot revise | `qwen/qwen3-32b` |
+
+All models are swappable via `.env` (see below). Crisis replies are **deterministic
+templates** — never composed or critiqued by an LLM, so escalation is guaranteed.
+
+### Triage safety floor
+
+Triage is two layers: a **deterministic floor** (acute risk → `immediate_human`
+with no LLM in the loop) and a **reasoning agent** that deliberates below that
+floor. The model's verdict is clamped so it can argue for *more* care, never less.
+
+### Orchestration trace
+
+Every request produces a **trace** recording which agent made each LLM call, which
+model and which Groq key it used, latency, and outcome — plus milestones (keyword
+fast-path, triage clamp, critic revision). It is returned **live** on the API so a
+UI can visualise the agents collaborating (it is not persisted, to keep the DB lean).
+
+Example (from a real run):
+
+```
+total_ms: 3987 | llm_calls: 6 | agents: [composer, critic, guardrail, safety, signals, triage]
+  signals    llama-3.1-8b-instant           key#1  511ms  ok=True
+  safety     llama-3.1-8b-instant           key#1  466ms  ok=True
+  guardrail  openai/gpt-oss-safeguard-20b   key#1  612ms  ok=True
+  triage     openai/gpt-oss-20b             key#1  938ms  ok=True
+  composer   openai/gpt-oss-120b            key#1 5732ms  ok=True
+  critic     qwen/qwen3-32b                 key#1 1538ms  ok=True
+  event: safety - keyword fast-path hit: low
+  event: critic - approved draft as-is
+```
+
+---
+
+## ⚡ Groq-only, multi-key round-robin
+
+The system runs **exclusively on Groq** — no Gemini, no Ollama, no other provider.
+To avoid free-tier rate limits, inference is spread across a **pool of up to ~10
+Groq API keys** (create them from multiple accounts) consumed **round-robin**:
+
+- Requests rotate across keys; each key is used in turn.
+- On HTTP **429**, that key is parked on a short **cool-down** (honouring the
+  provider's `retry-after`) and the next key is tried automatically.
+- Transient (network/5xx) errors retry across keys with a bounded budget.
+- When **every** key is cooling down, the router raises a clear, actionable error
+  (there is no silent third-party fallback).
+
+`N` free-tier keys behave like one key with ~`N`× the throughput. Add keys to
+`GROQ_API_KEYS` (comma-separated) to scale.
+
+---
+
+## 🛠️ Tech stack
 
 | Component | Technology |
 |-----------|------------|
 | **Frontend** | Next.js + TypeScript + Tailwind CSS |
-| **Backend** | FastAPI (Python) |
-| **AI Agent** | LangGraph + LangChain |
-| **LLM** | Ollama (dev) / Groq + Gemini Free (prod) |
-| **Database** | MongoDB (via Docker) |
-| **Containerization** | Docker + Docker Compose |
-| **Hosting** | Vercel + Render (Free tier) |
+| **Backend** | FastAPI (Python) — **hosts the agent brain in-process** |
+| **Orchestration** | LangGraph + LangChain |
+| **LLM** | **Groq only** (multi-key round-robin; heterogeneous thinking models) |
+| **RAG** | Pinecone + local `all-MiniLM-L6-v2` embeddings (384-dim) |
+| **Database** | MongoDB |
+| **Containerisation** | Docker + Docker Compose (slim: backend, frontend, mongo) |
 
 ---
 
-## 🐳 Why Docker?
-
-Our team uses different operating systems (Linux & Windows). Docker ensures:
-- ✅ **Same environment everywhere** - No "works on my machine" issues
-- ✅ **One-command setup** - Just `docker-compose up`
-- ✅ **No dependency hell** - Python/Node versions don't clash
-- ✅ **Includes database** - MongoDB runs automatically
-
-> 📖 **New to the project?** Read the [Complete Project Documentation](docs/PROJECT_DOCS.md) for detailed explanations of everything!
-
----
-
-## 👥 Team
-
-| Member | Role | Focus Area |
-|--------|------|------------|
-| **Myth** | Project Lead / AI Engineer | AI Agent, Core Architecture |
-| **Thushara** | Frontend Developer | UI/UX, React Components |
-| **Vignesh** | Backend Developer | API, Database, Auth |
-
----
-
-## 📁 Project Structure
+## 📁 Project structure
 
 ```
 psychology-agent/
-├── frontend/          # 🔵 Next.js app (Thushara)
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   └── styles/
-│   └── package.json
-│
-├── backend/           # 🟢 FastAPI server (Vignesh)
-│   ├── app/
-│   │   ├── api/
-│   │   ├── models/
-│   │   └── services/
-│   └── requirements.txt
-│
-├── agent/             # 🔴 AI Agent (Myth)
-│   ├── core/
-│   ├── prompts/
-│   └── tools/
-│
-├── shared/            # 🟡 Shared types
-└── docs/              # 📚 Documentation
+├── backend/                  # FastAPI service — API + auth + DB + in-process brain
+│   └── app/
+│       ├── api/v1/           # auth, chat (REST + WS), users, appointments
+│       ├── services/         # auth, chat, brain (bridge into the agent package)
+│       ├── models/ schemas/ utils/
+│       └── config.py
+├── agent/                    # the multi-agent brain (imported by the backend)
+│   └── core/
+│       ├── agent.py          # LangGraph orchestrator (analyze → triage → respond)
+│       ├── analysis.py       # safety + signals analyzers
+│       ├── triage.py         # deterministic floor + reasoning triage
+│       ├── responder.py      # composer (thinking model) + RAG
+│       ├── critic.py         # reply critic (thinking model) + revise loop
+│       ├── guardrails.py     # scope/safety screener
+│       ├── llm.py            # Groq-only router + round-robin key pool
+│       ├── trace.py          # per-request multi-agent trace
+│       ├── enums.py config.py
+│       └── rag/              # embeddings, ingestion, retriever
+├── frontend/                 # Next.js app (chats via the backend, never the brain directly)
+├── docker-compose.yml        # slim: backend, frontend, mongo
+├── .env.example              # placeholders only
+└── README.md                 # ← this file
 ```
 
 ---
 
-## 🚀 Complete Setup Guide (Docker)
+## 🚀 Setup
 
-> **Why Docker?** Works the same on Linux, Windows, and Mac. No "it works on my machine" issues!
+### Prerequisites
+- Docker + Docker Compose **or** Python 3.11+ and Node 18+ for a native run.
+- At least one **Groq API key** (free at [console.groq.com](https://console.groq.com));
+  add more to dodge rate limits.
 
-### 📋 Prerequisites
-
-Before you begin, ensure you have the following installed:
-
-| Requirement | Windows/Mac | Linux | Check Command |
-|-------------|-------------|-------|---------------|
-| **Docker** | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `sudo apt install docker.io` | `docker --version` |
-| **Docker Compose** | Included with Docker Desktop | `sudo apt install docker-compose-plugin` or download from [GitHub](https://github.com/docker/compose/releases) | `docker-compose --version` |
-| **Git** | [Git for Windows](https://git-scm.com/) | `sudo apt install git` | `git --version` |
-
-**Optional:**
-- [Ollama](https://ollama.ai/) - For running LLMs locally (free, no API key needed)
-- Groq API Key - Get free at [console.groq.com](https://console.groq.com)
-- Google Gemini API Key - Get free at [ai.google.dev](https://ai.google.dev)
-
----
-
-### 🔧 Step-by-Step Installation
-
-#### Step 1: Clone the Repository
+### 1. Configure environment
 ```bash
-git clone https://github.com/Mithun095/Psychology-Agent.git
-cd Psychology-Agent
-```
-
-#### Step 2: Configure Environment Variables
-```bash
-# Copy the example environment file
 cp .env.example .env
-
-# Edit .env and add your API keys (optional but recommended)
-nano .env   # or use any text editor
 ```
-
-**Inside `.env`, configure:**
+Edit `.env`:
 ```env
-# At least ONE of these is required for AI responses:
-GROQ_API_KEY=your-groq-api-key-here      # Free: https://console.groq.com
-GOOGLE_API_KEY=your-gemini-api-key-here  # Free: https://ai.google.dev
+# Groq ONLY — comma-separated pool (add up to ~10 keys)
+GROQ_API_KEYS=gsk_key1,gsk_key2,gsk_key3
 
-# These are auto-configured (no changes needed)
-DATABASE_URL=mongodb://mongo:27017/psychology
-REDIS_URL=redis://redis:6379
+# Optional model overrides (defaults live in code):
+#   GROQ_FAST_MODEL=llama-3.1-8b-instant
+#   GROQ_REASONING_MODEL=openai/gpt-oss-120b
+#   GROQ_TRIAGE_MODEL=openai/gpt-oss-20b
+#   GROQ_CRITIC_MODEL=qwen/qwen3-32b
+#   GROQ_GUARD_MODEL=openai/gpt-oss-safeguard-20b
+#   ENABLE_CRITIC=true   ENABLE_LLM_TRIAGE=true   ENABLE_TRACE=true
+
+# RAG (optional)
+PINECONE_API_KEY=...
+PINECONE_INDEX_NAME=psychology-agent-384
+
+# Infra
+DATABASE_URL=mongodb://localhost:27017/psychology   # docker uses mongo:27017
+JWT_SECRET=change-me-to-a-long-random-string         # python3 -c "import secrets;print(secrets.token_urlsafe(48))"
+ENVIRONMENT=development
 ```
 
-#### Step 3: Start All Services
+### 2a. Run with Docker (recommended)
 ```bash
-# Build and start all containers (first time takes ~5-10 minutes)
-docker-compose up --build
-
-# Or run in background (detached mode)
-docker-compose up -d --build
+docker compose up --build
 ```
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| Backend API | http://localhost:8000 |
+| API docs (Swagger) | http://localhost:8000/docs |
+| MongoDB | localhost:27017 |
 
-#### Step 4: Verify Everything is Running
+### 2b. Run natively (dev)
 ```bash
-# Check all containers are up
-docker ps
+# Backend + brain (one process)
+cd backend && pip install -r requirements.txt && pip install -r ../agent/requirements.txt
+uvicorn app.main:app --reload --port 8000
 
-# Expected output: 5 containers running
-# - psychology-frontend
-# - psychology-backend
-# - psychology-agent
-# - psychology-mongo
-# - psychology-redis
+# Frontend
+cd frontend && npm install && npm run dev
 ```
+The standalone agent service (`agent/main.py`, port 8001) still exists for direct
+brain testing, but the product path is **frontend → backend (authed) → brain**.
 
 ---
 
-### 🌐 Access the Application
+## 🔌 Key API endpoints (backend)
 
-Once all containers are running, access these URLs in your browser:
+| Method | Path | Purpose |
+|--------|------|---------|
+| `POST` | `/api/v1/auth/register` · `/login` · `/anonymous` | auth (JWT) |
+| `POST` | `/api/v1/chat/sessions` | create a chat session |
+| `POST` | `/api/v1/chat/message` | send a message → reply + analysis + **orchestration trace** |
+| `WS` | `/api/v1/chat/ws/{session_id}?token=JWT` | real-time chat (emits the trace per turn) |
+| `GET` | `/api/v1/chat/sessions/{id}/history` | transcript + persisted analysis |
 
-| Service | URL | Description |
-|---------|-----|-------------|
-| 🖥️ **Frontend** | http://localhost:3000 | User interface |
-| 🔌 **Backend API** | http://localhost:8000 | REST API endpoints |
-| 📚 **API Docs** | http://localhost:8000/docs | Swagger/OpenAPI documentation |
-| 🤖 **AI Agent** | http://localhost:8001 | AI agent service |
-| 💾 **MongoDB** | localhost:27017 | Database (internal) |
-| ⚡ **Redis** | localhost:6379 | Cache (internal) |
+A `POST /api/v1/chat/message` reply includes: `response`, `mood`, `crisis_level`,
+`intent`, `triage_action`, `triage_rationale`, `triage_confidence`, `guard_category`,
+`requires_human`, `should_escalate`, and the live `orchestration` trace.
 
----
-
-### 🧪 Test the AI Agent
-
-You can test the AI agent directly using curl:
-
+### Quick test (standalone brain on :8001)
 ```bash
-# Health check
-curl http://localhost:8001/health
-
-# Send a test message
 curl -X POST http://localhost:8001/chat \
   -H "Content-Type: application/json" \
-  -d '{"message": "Hello, I am feeling stressed today"}'
-```
-
-**Expected response:**
-```json
-{
-  "response": "I'm here to listen. Can you tell me more about what's causing you stress?",
-  "mood": "anxious",
-  "crisis_level": "none",
-  "should_escalate": false
-}
+  -d '{"message": "I have been overwhelmed at work and not sleeping"}'
 ```
 
 ---
 
-### 🛠️ Docker Commands Reference
+## 🗺️ Roadmap
 
-```bash
-# ===== STARTING =====
-docker-compose up              # Start all services (foreground)
-docker-compose up -d           # Start in background (detached)
-docker-compose up --build      # Rebuild images and start
-
-# ===== MONITORING =====
-docker ps                      # List running containers
-docker-compose logs -f         # View all logs (follow mode)
-docker-compose logs backend    # View specific service logs
-docker-compose logs agent      # View AI agent logs
-
-# ===== STOPPING =====
-docker-compose stop            # Stop containers (keep data)
-docker-compose down            # Stop and remove containers
-docker-compose down -v         # Stop and remove everything (including data!)
-
-# ===== MAINTENANCE =====
-docker-compose restart         # Restart all services
-docker-compose build --no-cache # Rebuild without cache
-docker system prune -a         # Clean up unused Docker resources
-```
+- ✅ **Phase 0** — stabilise/clean; merge brain into backend; fix RAG; slim compose.
+- ✅ **Phase 1** — Groq-only multi-key round-robin; multi-agent brain with
+  heterogeneous thinking models; deliberative triage; reply critic; orchestration trace.
+- ⏳ **Phase 2** — roles + RBAC; admin-verified professionals; Profile Card +
+  consent-gated sharing; live human handoff / escalation queue.
+- ⏳ **Phase 3** — clean clinical UI (multi-page, role-aware, crisis banner) +
+  a live "agents working together" trace visualiser.
+- ⏳ **Phase 4** — appointments, mood journal, evaluation harness, observability.
 
 ---
 
-### ❗ Troubleshooting
+## 🧾 Changelog — Groq-only multi-agent rebuild
 
-#### Port Already in Use
-```bash
-# If you see "port already in use" error:
-# Check what's using the port (e.g., 27017 for MongoDB)
-sudo lsof -i :27017
-
-# Stop the conflicting service
-sudo systemctl stop mongod  # For system MongoDB
-```
-
-#### Container Won't Start
-```bash
-# Check container logs for errors
-docker-compose logs <service-name>
-
-# Rebuild from scratch
-docker-compose down -v
-docker-compose up --build
-```
-
-#### API Keys Not Working
-- Ensure `.env` file exists in the root directory
-- Check that API keys don't have extra spaces or quotes
-- Restart containers after changing `.env`: `docker-compose restart`
-
----
-
-### 💻 Development Workflow
-
-For active development, the containers mount your local code as volumes, so changes reflect immediately:
-
-```bash
-# Start services
-docker-compose up -d
-
-# Make code changes locally
-# Changes in frontend/ backend/ agent/ auto-reload
-
-# If you add new dependencies:
-docker-compose up --build
-
-# View logs while developing
-docker-compose logs -f agent    # Watch AI agent logs
-docker-compose logs -f backend  # Watch backend logs
-```
-
----
-
-## 🤝 Contributing
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) for our git workflow and contribution guidelines.
-
-### For Team Members
-Check your assigned workflow file in `.agent/workflows/`:
-- **Thushara**: `.agent/workflows/thushara-frontend.md`
-- **Vignesh**: `.agent/workflows/vignesh-backend.md`
-- **Myth**: `.agent/workflows/myth-agent.md`
+- **Groq-only LLM core.** Removed the Gemini/Google fallback and Ollama entirely.
+  New `agent/core/llm.py` with a hardened round-robin **`GroqKeyPool`** (up to ~10
+  keys, per-key 429 cool-down + `retry-after`, bounded transient retries, clear
+  errors, `stats()`/`index_of()` for health & tracing).
+- **Heterogeneous thinking models + trace.** New `agent/core/trace.py` records the
+  full multi-agent collaboration per request (agent · model · key · latency · note).
+  Per-role models in config drive genuinely different reasoners across the brain.
+- **Deliberative triage.** `agent/core/triage.py` now pairs a deterministic safety
+  floor with a reasoning-model deliberation, clamped so it can only raise care.
+- **Reply critic.** New `agent/core/critic.py` — a second thinking model reviews and
+  optionally rewrites the composer's draft (gated by `ENABLE_CRITIC`).
+- **API surface.** The backend REST/WS responses and the standalone agent now expose
+  triage rationale/confidence and the orchestration trace; `/health` reports key-pool
+  stats. Persisted message metadata stays lean.
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License - see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
 
----
-
-## 💚 Support This Initiative
-
-If you believe in our mission to make mental health support accessible to everyone, consider:
-- ⭐ Starring this repo
-- 🤝 Contributing code or ideas
-- 📢 Spreading the word
-
----
-
-<p align="center">
-  <b>Remember: You are not alone. We're here to help. 💚</b>
-</p>
+<p align="center"><b>Remember: you are not alone. 💚</b></p>
