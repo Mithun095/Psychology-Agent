@@ -13,6 +13,7 @@ export interface User {
   id: string;
   username: string;
   display_name?: string | null;
+  email?: string | null;
   is_anonymous: boolean;
   is_professional: boolean;
   role: Role;
