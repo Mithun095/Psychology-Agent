@@ -30,6 +30,7 @@ from app.services.profile import update_profile_after_turn
 from app.services.escalation import create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
+from app.utils.ratelimit import chat_limiter
 
 
 router = APIRouter()
@@ -159,6 +160,13 @@ async def post_chat_message(
     Creates a session automatically if `session_id` is not provided. Persists both
     the user message and the agent reply (with analysis metadata).
     """
+    # Basic abuse guard on the expensive multi-agent path.
+    if not chat_limiter.allow(current_user["id"]):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="You’re sending messages very quickly — take a breath and try again in a moment.",
+        )
+
     # Resolve or create the session.
     if payload.session_id:
         session = await get_session(payload.session_id)
@@ -291,6 +299,14 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                     {"type": "user_message", "sender": "user", "content": user_message,
                      "session_id": session_id},
                     live_session.get("taken_over_by"),
+                )
+                continue
+
+            # Abuse guard on the expensive multi-agent path.
+            if not chat_limiter.allow(user_id):
+                await manager.send_personal_message(
+                    {"type": "error", "message": "You’re sending messages very quickly — give it a moment."},
+                    user_id,
                 )
                 continue
 
