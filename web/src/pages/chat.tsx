@@ -29,7 +29,6 @@ export default function ChatPage() {
   const [humanControlled, setHumanControlled] = useState(false);
 
   const socketRef = useRef<WebSocket | null>(null);
-  const started = useRef(false);
   const sessionRef = useRef<string | null>(null);
   const reconnectedRef = useRef(false);
   const cancelledRef = useRef(false);
@@ -93,22 +92,25 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    if (loading || started.current) return;
-    started.current = true;
+    if (loading) return;
+    // Per-run guard: tearing down THIS effect run cancels its own async init, but a
+    // fresh run can still connect. (`user` is intentionally NOT a dependency —
+    // startAnonymous() sets it, and we must not let that re-fire and tear us down.)
+    let cancelled = false;
     cancelledRef.current = false;
 
     (async () => {
-      if (!user) { try { await startAnonymous('Guest'); } catch { setFatal('Could not start a private session.'); return; } }
+      if (!user) { try { await startAnonymous('Guest'); } catch { if (!cancelled) setFatal('Could not start a private session.'); return; } }
       let sid: string;
-      try { sid = (await createSession()).session_id; } catch { setFatal('Could not open a conversation.'); return; }
-      if (cancelledRef.current) return;
+      try { sid = (await createSession()).session_id; } catch { if (!cancelled) setFatal('Could not open a conversation.'); return; }
+      if (cancelled) return;
       sessionRef.current = sid;
       openSocket(sid);
     })();
 
-    return () => { cancelledRef.current = true; socketRef.current?.close(); };
+    return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, user, startAnonymous]);
+  }, [loading, startAnonymous]);
 
   const send = () => {
     const text = input.trim();
