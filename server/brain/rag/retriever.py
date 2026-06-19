@@ -76,8 +76,8 @@ class MentalHealthRetriever:
         if self.index is None:
             return []
         
-        top_k = top_k or rag_settings.default_top_k
-        min_score = min_score or rag_settings.similarity_threshold
+        top_k = top_k if top_k is not None else rag_settings.default_top_k
+        min_score = min_score if min_score is not None else rag_settings.similarity_threshold
         
         # Generate query embedding
         query_embedding = embed_text(query)

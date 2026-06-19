@@ -21,6 +21,30 @@ async def lifespan(app: FastAPI):
     print("🚀 Starting Psychology Backend...")
     await connect_to_mongo()
     print("✅ Connected to MongoDB")
+    # Warn (don't crash) if the RAG vector store is unconfigured or empty — the
+    # brain still runs, but the composer will be UNGROUNDED until data is ingested.
+    try:
+        import os
+        import sys
+        _brain_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brain")
+        if _brain_dir not in sys.path:
+            sys.path.insert(0, _brain_dir)
+        from rag.config import check_pinecone_status
+
+        status = check_pinecone_status()
+        if not status.get("configured"):
+            print("⚠️  RAG: Pinecone not configured — responses will run UNGROUNDED. "
+                  "Set PINECONE_API_KEY in .env.")
+        elif not status.get("connected") or not status.get("index_exists"):
+            print("⚠️  RAG: Pinecone configured but index unreachable/missing — "
+                  "responses will run UNGROUNDED.")
+        elif status.get("vector_count", 0) == 0:
+            print("⚠️  RAG: vector store is EMPTY (0 vectors) — responses will run "
+                  "UNGROUNDED. Run: cd server/brain && python -m rag.ingest_all")
+        else:
+            print(f"✅ RAG: {status.get('vector_count')} vectors indexed")
+    except Exception as e:  # noqa: BLE001 - never block startup on RAG status
+        print(f"⚠️  RAG status check skipped: {e}")
     yield
     # Shutdown
     print("👋 Shutting down Psychology Backend...")

@@ -32,7 +32,7 @@ class RAGSettings(BaseSettings):
     
     # Retrieval
     default_top_k: int = 5
-    similarity_threshold: float = 0.7
+    similarity_threshold: float = 0.3
     
     class Config:
         env_file = _ROOT_ENV

@@ -129,8 +129,11 @@ def process_pdf(pdf_path: Path) -> List[PDFChunk]:
         
         for chunk_idx, text_chunk in enumerate(text_chunks):
             chunk = PDFChunk(
+                # Truncate at creation so the embedded text matches the text stored
+                # in metadata (to_metadata also stores text[:1000]); otherwise we'd
+                # embed the full chunk but retrieve only its first 1000 chars.
                 id=generate_chunk_id(source, page_num, chunk_idx),
-                text=text_chunk,
+                text=text_chunk[:1000],
                 source=source,
                 page=page_num,
                 chunk_index=chunk_idx,
