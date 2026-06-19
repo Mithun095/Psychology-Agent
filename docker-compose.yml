@@ -20,8 +20,12 @@ services:
     environment:
       - ENVIRONMENT=development
       - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS
-    volumes:
-      - ./server:/app/server      # hot reload (includes brain/)
+    # Hot-reload bind mount disabled: project lives on /media (not in Docker Desktop's
+    # File Sharing list), and code is already baked into the image. To re-enable live
+    # code sync, add this folder under Docker Desktop -> Settings -> Resources ->
+    # File Sharing, then uncomment:
+    #   volumes:
+    #     - ./server:/app/server
     depends_on:
       - mongo
     networks:
@@ -37,10 +41,13 @@ services:
     container_name: psychology-web
     ports:
       - "3000:3000"
-    volumes:
-      - ./web:/app
-      - /app/node_modules
-      - /app/.next
+    # Hot-reload bind mount disabled (see note on the server service). Code is baked
+    # into the image at build time. To re-enable live code sync, share this folder in
+    # Docker Desktop File Sharing, then uncomment:
+    #   volumes:
+    #     - ./web:/app
+    #     - /app/node_modules
+    #     - /app/.next
     environment:
       - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:8000
@@ -56,7 +63,7 @@ services:
     image: mongo:7
     container_name: psychology-mongo
     ports:
-      - "27017:27017"
+      - "27018:27017"   # host 27018 -> container 27017 (host 27017 is used by native mongod)
     volumes:
       - mongo-data:/data/db
     networks:
