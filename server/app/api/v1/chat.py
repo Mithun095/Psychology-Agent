@@ -26,8 +26,8 @@ from app.services.chat import (
     mark_escalated,
 )
 from app.services.auth import get_user_by_id
-from app.services.brain import process_message, to_metadata, to_orchestration
-from app.services.profile import update_profile_after_turn
+from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting
+from app.services.profile import update_profile_after_turn, get_profile
 from app.services.escalation import create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
@@ -148,6 +148,25 @@ async def get_chat_history(
             for msg in messages
         ]
     )
+
+
+@router.get("/greeting")
+async def get_greeting(current_user: dict = Depends(get_current_user)):
+    """Return a warm, context-aware opening message for the chat.
+
+    Personalised from the user's rolling Profile Card (continuity for returning
+    members), or a friendly welcome for someone new. Best-effort: always returns
+    a usable greeting even if the brain/profile is unavailable.
+    """
+    try:
+        profile = await get_profile(current_user["id"])
+        greeting = await generate_greeting(profile)
+        returning = bool(profile and int(profile.get("turn_count", 0) or 0) > 0)
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ greeting fallback: {e}")
+        greeting = "Hi, I'm Aria 🌿 I'm really glad you're here. How are you feeling today?"
+        returning = False
+    return {"greeting": greeting, "returning": returning}
 
 
 @router.post("/message")

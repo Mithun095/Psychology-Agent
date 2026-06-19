@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, KeyboardEvent } from 'react';
 import { Shell } from '../components/Shell';
 import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
 import { AgentOrchestra } from '../components/AgentOrchestra';
+import { ConsultModal } from '../components/ConsultModal';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, Trace } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 interface Msg { id: string; sender: Sender; content: string }
@@ -27,9 +28,14 @@ export default function ChatPage() {
   const [insight, setInsight] = useState<Insight>({});
   const [escalated, setEscalated] = useState(false);
   const [humanControlled, setHumanControlled] = useState(false);
+  const [showConsult, setShowConsult] = useState(false);
+
+  // Graduated, non-alarming nudge: the brain suggests a real consultant only when
+  // distress has persisted (not on a single hard turn). Acute crisis uses the
+  // separate `escalated` banner with hotlines.
+  const consultSuggested = insight.triage_action === 'suggest_professional' || escalated;
 
   const socketRef = useRef<WebSocket | null>(null);
-  const started = useRef(false);
   const sessionRef = useRef<string | null>(null);
   const reconnectedRef = useRef(false);
   const cancelledRef = useRef(false);
@@ -93,22 +99,33 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    if (loading || started.current) return;
-    started.current = true;
+    if (loading) return;
+    // Per-run guard: tearing down THIS effect run cancels its own async init, but a
+    // fresh run can still connect. (`user` is intentionally NOT a dependency —
+    // startAnonymous() sets it, and we must not let that re-fire and tear us down.)
+    let cancelled = false;
     cancelledRef.current = false;
 
     (async () => {
-      if (!user) { try { await startAnonymous('Guest'); } catch { setFatal('Could not start a private session.'); return; } }
+      if (!user) { try { await startAnonymous('Guest'); } catch { if (!cancelled) setFatal('Could not start a private session.'); return; } }
       let sid: string;
-      try { sid = (await createSession()).session_id; } catch { setFatal('Could not open a conversation.'); return; }
-      if (cancelledRef.current) return;
+      try { sid = (await createSession()).session_id; } catch { if (!cancelled) setFatal('Could not open a conversation.'); return; }
+      if (cancelled) return;
       sessionRef.current = sid;
       openSocket(sid);
+      // Personalised opening line from the Profile Card (continuity for returning
+      // members). Best-effort — the generic WELCOME stays if this fails.
+      try {
+        const { greeting } = await getGreeting();
+        if (!cancelled && greeting) {
+          setMessages(m => m.map(x => (x.id === 'welcome' ? { ...x, content: greeting } : x)));
+        }
+      } catch { /* keep the default welcome */ }
     })();
 
-    return () => { cancelledRef.current = true; socketRef.current?.close(); };
+    return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, user, startAnonymous]);
+  }, [loading, startAnonymous]);
 
   const send = () => {
     const text = input.trim();
@@ -122,12 +139,41 @@ export default function ChatPage() {
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
 
+  const onBooked = (name: string) => {
+    setShowConsult(false);
+    setMessages(m => [...m, {
+      id: uid(), sender: 'agent',
+      content: `Done — I've requested a session with ${name} and shared a short summary so they're already up to speed. They'll confirm a time with you soon. I'm still right here with you in the meantime. 💛`,
+    }]);
+  };
+
   return (
     <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-6xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
       {escalated && (
         <Banner tone="signal" className="mb-3">
-          <strong>You don’t have to handle this alone.</strong> It sounds serious — a real person can help right now.
-          In immediate danger, call your local emergency number. In India: <span className="font-mono">Tele-MANAS 14416</span>.
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <strong>You don’t have to handle this alone.</strong> A real person can help right now. In immediate
+              danger, call your local emergency number. In India: <span className="font-mono">Tele-MANAS 14416</span>,{' '}
+              <span className="font-mono">iCall 9152987821</span>.
+            </div>
+            <Button size="sm" variant="danger" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
+          </div>
+        </Banner>
+      )}
+      {consultSuggested && !escalated && (
+        <Banner tone="warm" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              This has felt heavy for a little while now. Talking with a real consultant could help more than I can on
+              my own — I can connect you with one whenever you’re ready.
+              <span className="mt-1 block text-[12px] opacity-80">
+                Need someone right now? <span className="font-mono">iCall 9152987821</span> ·{' '}
+                <span className="font-mono">Vandrevala 1860-2662-345</span> (24/7).
+              </span>
+            </div>
+            <Button size="sm" variant="warm" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
+          </div>
         </Banner>
       )}
       {humanControlled && (
@@ -212,6 +258,8 @@ export default function ChatPage() {
           </div>
         </aside>
       </div>
+
+      <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} />
     </Shell>
   );
 }

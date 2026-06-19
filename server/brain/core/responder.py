@@ -112,8 +112,12 @@ async def compose(
 
     if triage_action == TriageAction.SUGGEST_PROFESSIONAL:
         context_blocks.append(
-            "## Guidance\nGently mention that speaking with a professional could help, "
-            "while staying warm and supportive. Do not push."
+            "## Guidance\nThis has been weighing on them for a while now. Warmly and "
+            "caringly let them know that talking with a real consultant / psychologist "
+            "could help more than you can on your own — and that they can book one right "
+            "here whenever they feel ready. Frame it as a caring suggestion, an extra "
+            "layer of support alongside you — never as you stepping away, never alarming "
+            "or pushy. Keep leading with warmth."
         )
 
     # RAG grounding (off the event loop). Note: retrieval currently grounds only

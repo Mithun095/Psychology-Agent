@@ -154,9 +154,17 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
         else:
             action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
             reply = await compose(analysis, messages, turn_count, triage_action=action)
-            # Reply Critic: a second thinking model reviews/revises the draft.
-            # Crisis replies are deterministic templates — never critiqued.
-            if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+            # Reply Critic: a second thinking model reviews/revises the draft. It adds a
+            # full reasoning round-trip, so we reserve it for turns where the extra
+            # safety/quality check actually earns its latency — elevated distress, a
+            # flagged message, or a care recommendation. Ordinary supportive turns skip
+            # it. (Crisis replies are deterministic templates — never critiqued.)
+            needs_review = (
+                risk == CrisisLevel.MEDIUM
+                or not state.get("guard_allowed", True)
+                or action in (TriageAction.SUGGEST_PROFESSIONAL, TriageAction.IMMEDIATE_HUMAN)
+            )
+            if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL) and needs_review:
                 reply = await critic.finalize(reply, analysis, messages)
 
     return {
