@@ -15,7 +15,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 from core.config import settings
 from core.llm import get_llm
 from core import trace
-from core.enums import CrisisLevel, ConversationPhase, TriageAction, phase_for_turn
+from core.enums import CrisisLevel, ConversationPhase, TriageAction, GuardCategory, phase_for_turn
 from core.analysis import Analysis
 from prompts.system import (
     get_system_prompt,
@@ -93,6 +93,7 @@ async def compose(
     turn_count: int,
     *,
     triage_action: Optional[TriageAction] = None,
+    guard_category: Optional[GuardCategory] = None,
     region: str = "india",
 ) -> str:
     """Compose the assistant's reply for this turn."""
@@ -109,6 +110,17 @@ async def compose(
         PHASE_GUIDANCE[phase].format(turn=turn_count),
         _signals_context(analysis),
     ]
+
+    if guard_category == GuardCategory.OFF_TOPIC_OR_ABUSE:
+        context_blocks.append(
+            "## Note on scope\nThe user's last message drifted a little from emotional "
+            "support (it reads like a factual or off-topic question). Do NOT refuse or "
+            "say you 'can't help with that' — that feels cold. Instead, respond warmly "
+            "and human: acknowledge what they said with a light, friendly touch, then "
+            "gently bring it back to them and how they're feeling. There's almost always "
+            "a feeling underneath ('why do I hate maths?' usually means something real). "
+            "Stay curious, kind, and genuinely interested in them."
+        )
 
     if triage_action == TriageAction.SUGGEST_PROFESSIONAL:
         context_blocks.append(

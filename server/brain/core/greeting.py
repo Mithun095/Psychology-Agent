@@ -17,30 +17,31 @@ from core.config import settings
 from core.llm import get_llm
 from core import trace
 
-# Warm welcome for someone with no history yet (no LLM call needed).
+# Warm, upbeat welcome for someone with no history yet (no LLM call needed).
 NEW_USER_GREETING = (
-    "Hi, I'm Aria 🌿 I'm really glad you're here. This is a private, judgement-free "
-    "space — there's no wrong place to start. How are you feeling today?"
+    "Hey there! 🌿 I'm Aria — it's so nice to meet you. Think of me as someone in your "
+    "corner, here to listen anytime, about anything at all. No pressure, no judgement. "
+    "So tell me — how are you doing today? 💛"
 )
 
 # Used if the LLM is unavailable but we know the person has talked before.
 RETURNING_FALLBACK = (
-    "Hey, it's good to see you again 🌿 I'm right here whenever you're ready. "
+    "Hey, you're back — it's really good to see you again! 🌿 I've been thinking of you. "
     "How have you been since we last talked?"
 )
 
-_GREETING_SYS = """You are Aria, a warm, caring companion in a mental-health support chat.
+_GREETING_SYS = """You are Aria, a warm, upbeat, caring companion in a mental-health support chat.
 Write the FIRST message to someone who has talked with you before, reopening the chat.
 
 Rules:
-- 1-3 short sentences, warm and genuinely glad to see them. A little lightness or one
-  fitting emoji is welcome.
+- 1-3 short sentences, genuinely warm and HAPPY to see them again — real energy, like a
+  friend lighting up when you walk in. A little lightness and one fitting emoji are great.
 - Gently reference what was on their mind last time IF it helps them feel remembered —
   naturally, the way a caring friend would ("last time you mentioned exams were rough —
-  how's that been?"). Do not list facts mechanically.
-- Always invite them to share how they're doing right now.
+  how's that been since?"). Do not list facts mechanically.
+- Always warmly invite them to share how they're doing right now.
 - Never mention "profile", "data", "records", risk levels, or that you analysed anything.
-- Never be clinical, alarming, or pushy. Just warm and welcoming.
+- Never be clinical, flat, formal, alarming, or pushy. Be warm, human, and welcoming.
 Return ONLY the greeting text — no quotes, no preamble."""
 
 

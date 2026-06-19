@@ -138,22 +138,28 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
         risk = analysis.safety.risk_level
         guard_allowed = state.get("guard_allowed", True)
         guard_category = GuardCategory(state.get("guard_category", GuardCategory.OK.value))
-        redirect_cats = (
-            GuardCategory.OFF_TOPIC_OR_ABUSE,
+        # Only genuinely unsafe/abusive intent gets a canned redirect. Off-topic
+        # messages are NOT hard-refused — they go to the composer, which warmly
+        # acknowledges and steers back (a bad grade or "why do I hate maths" almost
+        # always has a feeling underneath that we should meet, not decline).
+        hard_redirect_cats = (
             GuardCategory.JAILBREAK,
             GuardCategory.HARM_TO_OTHERS,
         )
 
         if (
             not guard_allowed
-            and guard_category in redirect_cats
+            and guard_category in hard_redirect_cats
             and risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
         ):
-            # Out-of-scope / harmful (non-crisis): safe, supportive redirect.
+            # Unsafe / jailbreak (non-crisis): safe, supportive redirect.
             reply = guardrails.redirect_message(guard_category)
         else:
             action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
-            reply = await compose(analysis, messages, turn_count, triage_action=action)
+            reply = await compose(
+                analysis, messages, turn_count,
+                triage_action=action, guard_category=guard_category,
+            )
             # Reply Critic: a second thinking model reviews/revises the draft. It adds a
             # full reasoning round-trip, so we reserve it for turns where the extra
             # safety/quality check actually earns its latency — elevated distress, a

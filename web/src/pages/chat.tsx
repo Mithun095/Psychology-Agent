@@ -13,7 +13,7 @@ interface Insight {
   triage_action?: string; triage_rationale?: string; clinical_categories?: string[];
 }
 
-const WELCOME = "Hi, I'm Aria. I'm here to listen — there's no wrong place to start. What's on your mind right now?";
+const WELCOME = "Hey there! 🌿 I'm Aria — it's so nice to meet you. Think of me as someone in your corner, here to listen anytime, about anything at all. So tell me — how are you doing today? 💛";
 const uid = () => Math.random().toString(36).slice(2);
 
 export default function ChatPage() {
