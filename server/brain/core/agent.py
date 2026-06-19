@@ -69,6 +69,9 @@ class AgentState(TypedDict):
     # Conversation tracking
     turn_count: int
     conversation_phase: ConversationPhase
+    # Cross-session continuity: a compact summary of what we remember about the user
+    # (from their rolling Profile Card), woven into replies to feel "noticed".
+    profile_context: str
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -159,6 +162,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             reply = await compose(
                 analysis, messages, turn_count,
                 triage_action=action, guard_category=guard_category,
+                profile_context=state.get("profile_context", ""),
             )
             # Reply Critic: a second thinking model reviews/revises the draft. It adds a
             # full reasoning round-trip, so we reserve it for turns where the extra
@@ -223,6 +227,7 @@ def create_initial_state(session_id: str) -> AgentState:
         guard_category=GuardCategory.OK.value,
         turn_count=0,
         conversation_phase=ConversationPhase.UNDERSTANDING,
+        profile_context="",
     )
 
 

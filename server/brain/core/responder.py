@@ -94,6 +94,7 @@ async def compose(
     *,
     triage_action: Optional[TriageAction] = None,
     guard_category: Optional[GuardCategory] = None,
+    profile_context: str = "",
     region: str = "india",
 ) -> str:
     """Compose the assistant's reply for this turn."""
@@ -110,6 +111,18 @@ async def compose(
         PHASE_GUIDANCE[phase].format(turn=turn_count),
         _signals_context(analysis),
     ]
+
+    # Continuity: what we remember about this person from past conversations. Referencing
+    # one relevant detail naturally is the single strongest driver of feeling "noticed".
+    if profile_context.strip():
+        context_blocks.append(
+            "## What you remember about them (from earlier conversations)\n"
+            f"{profile_context.strip()}\n"
+            "When it genuinely fits, gently weave in ONE relevant detail to show you "
+            "remember them (\"last time you mentioned…\", \"how did that go?\"). Never "
+            "force it, never recite this back as a list, and don't bring it up if it "
+            "doesn't fit what they're saying right now."
+        )
 
     if guard_category == GuardCategory.OFF_TOPIC_OR_ABUSE:
         context_blocks.append(
