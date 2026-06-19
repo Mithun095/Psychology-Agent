@@ -73,23 +73,30 @@ class TriageDecision(BaseModel):
 
 
 def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
-    """Deterministic safety floor — rules that can only raise the level of care."""
+    """Deterministic safety floor — rules that can only raise the level of care.
+
+    Tuned to be GRADUATED, not trigger-happy: a single hard moment is met with plain
+    support, not an escalation. Suggesting a real consultant is reserved for distress
+    that has *persisted* across the conversation. Only acute risk brings in a human now.
+    """
     risk = analysis.safety.risk_level
 
-    # Acute risk -> bring in a human now.
+    # Acute risk -> bring in a human now (this is the hotline / crisis safety floor).
     if analysis.safety.requires_human or risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
         return TriageAction.IMMEDIATE_HUMAN
 
-    # Significant distress -> recommend a professional.
-    if risk == CrisisLevel.MEDIUM:
+    # Significant distress that has PERSISTED -> warmly suggest a real consultant.
+    # A one-off medium turn is intentionally NOT escalated here — it just gets support.
+    if risk == CrisisLevel.MEDIUM and turn_count >= 4:
         return TriageAction.SUGGEST_PROFESSIONAL
 
-    # Prolonged negative conversation without acute risk -> gently suggest.
-    if turn_count >= 12 and analysis.signals.mood in _NEGATIVE_MOODS:
+    # A prolonged low mood across the conversation -> gently suggest a consultant.
+    if turn_count >= 8 and analysis.signals.mood in _NEGATIVE_MOODS:
         return TriageAction.SUGGEST_PROFESSIONAL
 
-    # Mild distress, or a longer chat -> it's fine to surface coping resources.
-    if risk == CrisisLevel.LOW or turn_count >= 6:
+    # Some distress, or a longer chat -> quietly keep coping resources available
+    # (this does NOT push a professional or raise any alarm in the UI).
+    if risk in (CrisisLevel.LOW, CrisisLevel.MEDIUM) or turn_count >= 8:
         return TriageAction.OFFER_RESOURCES
 
     return TriageAction.CONTINUE
@@ -147,7 +154,16 @@ async def decide(
             confidence=1.0,
         )
 
-    if not settings.enable_llm_triage:
+    # Latency: a clearly-benign turn (no risk, settled mood, floor stays low) doesn't
+    # need the extra reasoning round-trip — the deterministic floor already covers it.
+    benign = (
+        analysis.safety.risk_level == CrisisLevel.NONE
+        and analysis.signals.mood not in _NEGATIVE_MOODS
+        and floor in (TriageAction.CONTINUE, TriageAction.OFFER_RESOURCES)
+    )
+    if not settings.enable_llm_triage or benign:
+        if benign:
+            trace.event("triage", "benign turn → deterministic triage (skipped LLM for speed)")
         return TriageDecision(action=floor, rationale="Deterministic triage.", confidence=0.6)
 
     try:
