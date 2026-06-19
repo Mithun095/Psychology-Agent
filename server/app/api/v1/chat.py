@@ -201,10 +201,26 @@ async def post_chat_message(
 
     result = await process_message(payload.content, history)
     metadata = to_metadata(result)
+
+    # A professional may have claimed the session while the brain was composing —
+    # re-check before replying so the bot doesn't talk over a clinician.
+    live_session = await get_session(session_id)
+    if live_session and live_session.get("human_controlled"):
+        await manager.send_personal_message(
+            {"type": "user_message", "sender": "user", "content": payload.content, "session_id": session_id},
+            live_session.get("taken_over_by"),
+        )
+        return {
+            "session_id": session_id,
+            "response": None,
+            "human_controlled": True,
+            "notice": "A professional is currently with you in this conversation.",
+        }
+
     await save_message(session_id, "agent", result["response"], metadata=metadata)
 
     # Update session safety flags + queue an escalation if needed.
-    if result.get("crisis_level") not in (None, "none"):
+    if result.get("crisis_level") not in (None, "none", "low"):
         await mark_crisis_detected(session_id)
     if result.get("should_escalate"):
         await mark_escalated(session_id)
@@ -344,7 +360,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             await save_message(session_id, "agent", agent_message, metadata=metadata)
 
             # Update session safety flags + queue an escalation if needed
-            if result.get("crisis_level") not in (None, "none"):
+            if result.get("crisis_level") not in (None, "none", "low"):
                 await mark_crisis_detected(session_id)
             if result.get("should_escalate"):
                 await mark_escalated(session_id)

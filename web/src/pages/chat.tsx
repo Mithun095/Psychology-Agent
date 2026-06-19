@@ -40,7 +40,13 @@ export default function ChatPage() {
   const openSocket = (sid: string) => {
     const socket = new WebSocket(chatWsUrl(sid));
     socketRef.current = socket;
-    socket.onopen = () => { setConnected(true); setReconnecting(false); };
+    socket.onopen = () => {
+      setConnected(true);
+      setReconnecting(false);
+      // Healthy (re)connection: allow a future drop to attempt its own reconnect
+      // instead of immediately going fatal.
+      reconnectedRef.current = false;
+    };
     socket.onerror = () => setConnected(false);
     socket.onclose = () => {
       setConnected(false);
@@ -76,6 +82,11 @@ export default function ChatPage() {
         const hc = Boolean(data.human_controlled);
         setHumanControlled(hc);
         if (hc) setThinking(false);
+      } else if (type === 'error') {
+        // Server-side notice (e.g. rate limit): clear the spinner so the UI
+        // doesn't hang, and surface the message as a system line.
+        setThinking(false);
+        setMessages(m => [...m, { id: uid(), sender: 'agent', content: String(data.message || 'Something went wrong — please try again.') }]);
       }
       // user_message echoes are our own — already shown optimistically.
     };

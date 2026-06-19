@@ -32,8 +32,17 @@ def _public(user: dict) -> dict:
 
 
 async def bootstrap_admin(username: str) -> dict:
-    """Promote an existing user to admin (used once to seed the first admin)."""
+    """Promote an existing user to admin (one-shot: only to seed the first admin)."""
     users = get_collection("users")
+
+    # One-shot guard: once any admin exists, this route is permanently closed so a
+    # leaked bootstrap secret can't be used to self-promote later.
+    if await users.count_documents({"role": UserRole.ADMIN.value}) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An admin already exists; bootstrap is disabled.",
+        )
+
     user = await users.find_one({"username": username})
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
