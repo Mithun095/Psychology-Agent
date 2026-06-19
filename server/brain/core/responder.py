@@ -112,16 +112,19 @@ async def compose(
         _signals_context(analysis),
     ]
 
-    # Continuity: what we remember about this person from past conversations. Referencing
-    # one relevant detail naturally is the single strongest driver of feeling "noticed".
-    if profile_context.strip():
+    # Continuity: what we remember about this person from past conversations.
+    # Only offered at the very START of a session (later turns have the live history
+    # for continuity) and used SPARINGLY — forcing a remembered detail onto every
+    # message reads as mis-remembering them.
+    if profile_context.strip() and turn_count <= 1:
         context_blocks.append(
             "## What you remember about them (from earlier conversations)\n"
             f"{profile_context.strip()}\n"
-            "When it genuinely fits, gently weave in ONE relevant detail to show you "
-            "remember them (\"last time you mentioned…\", \"how did that go?\"). Never "
-            "force it, never recite this back as a list, and don't bring it up if it "
-            "doesn't fit what they're saying right now."
+            "This is background ONLY. You may reference ONE detail — at most once — IF "
+            "their current message clearly relates to it, to show you remember them "
+            "(\"last time you mentioned…\"). Otherwise DON'T bring it up: never on a "
+            "greeting, a vague or contentless message, or a new topic. Never recite this "
+            "as a list, and never force a connection that isn't there. When unsure, leave it out."
         )
 
     if guard_category == GuardCategory.OFF_TOPIC_OR_ABUSE:
@@ -165,7 +168,9 @@ async def compose(
     )
 
     llm_messages: List[BaseMessage] = [SystemMessage(content=system_prompt)]
-    recent = messages[-12:] if len(messages) > 12 else list(messages)
+    # Keep a generous slice so the composer can recall facts the user stated several
+    # turns ago (a smaller window caused it to falsely deny ever hearing them).
+    recent = messages[-20:] if len(messages) > 20 else list(messages)
     llm_messages.extend(recent)
 
     try:
