@@ -37,32 +37,38 @@ export default function ChatPage() {
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
-  const reconnectedRef = useRef(false);
+  const reconnectAttempts = useRef(0);
   const cancelledRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const MAX_RECONNECT = 6;
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, thinking]);
 
   const openSocket = (sid: string) => {
+    // Don't stack sockets: if one is already live or connecting, leave it.
+    const existing = socketRef.current;
+    if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return;
+
     const socket = new WebSocket(chatWsUrl(sid));
     socketRef.current = socket;
     socket.onopen = () => {
       setConnected(true);
       setReconnecting(false);
-      // Healthy (re)connection: allow a future drop to attempt its own reconnect
-      // instead of immediately going fatal.
-      reconnectedRef.current = false;
+      setFatal('');
+      reconnectAttempts.current = 0;
     };
     socket.onerror = () => setConnected(false);
     socket.onclose = () => {
       setConnected(false);
-      // Unexpected drop (not a fatal/initial error, not unmount): show a banner
-      // and try a single reconnect.
-      if (cancelledRef.current || fatal) return;
-      if (!reconnectedRef.current) {
-        reconnectedRef.current = true;
+      if (cancelledRef.current) return; // intentional teardown (unmount / nav away)
+      // Unexpected drop: retry with backoff before ever going fatal.
+      if (reconnectAttempts.current < MAX_RECONNECT) {
+        reconnectAttempts.current += 1;
         setReconnecting(true);
-        setTimeout(() => { if (!cancelledRef.current) openSocket(sid); }, 1500);
+        const delay = Math.min(800 * reconnectAttempts.current, 5000);
+        setTimeout(() => {
+          if (!cancelledRef.current && sessionRef.current) openSocket(sessionRef.current);
+        }, delay);
       } else {
         setReconnecting(false);
         setFatal('Connection lost. Please refresh to continue.');
@@ -127,10 +133,40 @@ export default function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, startAnonymous]);
 
+  // Reopen the socket if it's dead and we have a session (used by the focus/visibility
+  // heal and by send()). Browsers may drop a backgrounded socket; coming back should
+  // just reconnect, not strand the user on "Connecting…".
+  const reconnect = () => {
+    if (cancelledRef.current || !sessionRef.current) return;
+    const s = socketRef.current;
+    if (!s || s.readyState === WebSocket.CLOSED || s.readyState === WebSocket.CLOSING) {
+      reconnectAttempts.current = 0;
+      setFatal('');
+      openSocket(sessionRef.current);
+    }
+  };
+
+  useEffect(() => {
+    const heal = () => { if (!document.hidden) reconnect(); };
+    window.addEventListener('focus', heal);
+    document.addEventListener('visibilitychange', heal);
+    return () => {
+      window.removeEventListener('focus', heal);
+      document.removeEventListener('visibilitychange', heal);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const send = () => {
     const text = input.trim();
+    if (!text || thinking) return;
     const socket = socketRef.current;
-    if (!text || thinking || !socket || socket.readyState !== WebSocket.OPEN) return;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      // Dropped while we were away — heal and let them resend (keep their text).
+      reconnect();
+      setReconnecting(true);
+      return;
+    }
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
     setInput('');
     if (!humanControlled) setThinking(true);
@@ -212,11 +248,12 @@ export default function ChatPage() {
             <div className="card flex items-end gap-2 p-2">
               <textarea
                 value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
-                rows={1} placeholder={connected ? 'Share what’s on your mind…' : 'Connecting…'}
-                disabled={!connected || !!fatal}
+                onFocus={reconnect}
+                rows={1} placeholder={connected ? 'Share what’s on your mind…' : (reconnecting ? 'Reconnecting…' : 'Connecting…')}
+                disabled={!!fatal}
                 className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-muted/60 focus:outline-none"
               />
-              <Button onClick={send} disabled={!input.trim() || thinking || !connected} aria-label="Send">Send</Button>
+              <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
             </div>
             <p className="mt-2 text-center text-[11px] text-muted">
               Private &amp; confidential · Aria offers support, not medical advice or diagnosis.
