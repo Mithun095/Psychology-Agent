@@ -123,6 +123,9 @@ class LLMRouter:
         self._pool = GroqKeyPool(settings.groq_keys, settings.groq_cooldown_seconds)
         # Set by the active request via use_trace(); see core.trace.
         self._trace = None
+        # Reuse ChatGroq clients (and their HTTP clients) across calls.
+        self._clients: Dict[Tuple[str, str, float, int], object] = {}
+        self._clients_lock = threading.Lock()
 
     @property
     def pool(self) -> GroqKeyPool:
@@ -130,14 +133,21 @@ class LLMRouter:
 
     # --- provider builder --------------------------------------------------
     def _groq(self, api_key: str, model: str, temperature: float, max_tokens: int):
-        from langchain_groq import ChatGroq
+        cache_key = (api_key, model, temperature, max_tokens)
+        client = self._clients.get(cache_key)
+        if client is None:
+            from langchain_groq import ChatGroq
 
-        return ChatGroq(
-            api_key=api_key,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
+            client = ChatGroq(
+                api_key=api_key,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            with self._clients_lock:
+                self._clients.setdefault(cache_key, client)
+            client = self._clients[cache_key]
+        return client
 
     # --- core round-robin runner ------------------------------------------
     async def _run(self, model: str, temperature: float, max_tokens: int, messages):
@@ -226,8 +236,20 @@ class LLMRouter:
         try:
             return schema(**_parse_json_object(text))
         except Exception as e:  # noqa: BLE001
-            print(f"⚠ structured parse fallback ({getattr(schema, '__name__', 'schema')}): {e}")
-            return schema()
+            # One stricter retry before defaulting — a silent all-defaults result
+            # can mean "allowed/continue" for guardrail/triage, which is unsafe.
+            print(f"⚠ structured parse retry ({getattr(schema, '__name__', 'schema')}): {e}")
+            strict = HumanMessage(content=(
+                "Your previous reply could not be parsed. Respond with ONLY a single "
+                "valid JSON object — no prose, no code fences, no explanation."
+            ))
+            try:
+                resp = await self._run(model, temperature, max_tokens, msgs + [strict])
+                text = resp.content if hasattr(resp, "content") else str(resp)
+                return schema(**_parse_json_object(text))
+            except Exception as e2:  # noqa: BLE001
+                print(f"⚠ structured parse fallback ({getattr(schema, '__name__', 'schema')}): {e2}")
+                return schema()
 
 
 _router: Optional[LLMRouter] = None

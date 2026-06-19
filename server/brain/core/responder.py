@@ -116,7 +116,8 @@ async def compose(
             "while staying warm and supportive. Do not push."
         )
 
-    # RAG grounding (off the event loop).
+    # RAG grounding (off the event loop). Note: retrieval currently grounds only
+    # this composer; the analyzer/triage agents run ungrounded by design.
     latest = _latest_user(messages)
     if RAG_AVAILABLE and latest:
         try:

@@ -48,7 +48,7 @@ class SafetyAssessment(BaseModel):
         if isinstance(v, CrisisLevel):
             return v
         v = str(v or "").strip().lower()
-        return v if v in {c.value for c in CrisisLevel} else "none"
+        return CrisisLevel(v) if v in {c.value for c in CrisisLevel} else CrisisLevel.NONE
 
 
 class MessageSignals(BaseModel):
