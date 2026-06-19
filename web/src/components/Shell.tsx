@@ -3,14 +3,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Brand } from './Brand';
 import { Avatar, Chip, cx } from './ui';
-import { useAuth } from '../lib/auth';
+import { useAuth, homeForRole } from '../lib/auth';
 import type { Role } from '../lib/api';
 
 interface NavItem { href: string; label: string; roles: Role[] }
+// Admins get ONLY the Admin dashboard — no chat / card / sessions.
 const NAV: NavItem[] = [
-  { href: '/chat', label: 'Talk', roles: ['user', 'professional', 'admin'] },
-  { href: '/profile', label: 'My card', roles: ['user', 'professional', 'admin'] },
-  { href: '/appointments', label: 'Sessions', roles: ['user', 'admin'] },
+  { href: '/chat', label: 'Talk', roles: ['user', 'professional'] },
+  { href: '/profile', label: 'My card', roles: ['user', 'professional'] },
+  { href: '/appointments', label: 'Sessions', roles: ['user'] },
   { href: '/pro', label: 'Dashboard', roles: ['professional'] },
   { href: '/admin', label: 'Admin', roles: ['admin'] },
 ];
@@ -27,7 +28,7 @@ export function Shell({ children, mainClassName, fullHeight }: { children: React
     <div className={cx('flex flex-col', fullHeight ? 'h-screen overflow-hidden' : 'min-h-screen')}>
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Brand href={user ? '/chat' : '/'} />
+          <Brand href={user ? homeForRole(user.role) : '/'} />
 
           <nav className="hidden items-center gap-1 sm:flex">
             {items.map(n => {
