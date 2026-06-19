@@ -18,7 +18,8 @@ const uid = () => Math.random().toString(36).slice(2);
 
 export default function ChatPage() {
   const { user, loading, startAnonymous } = useAuth();
-  const [messages, setMessages] = useState<Msg[]>([{ id: 'welcome', sender: 'agent', content: WELCOME }]);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [greetingLoading, setGreetingLoading] = useState(true);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -120,13 +121,16 @@ export default function ChatPage() {
       sessionRef.current = sid;
       openSocket(sid);
       // Personalised opening line from the Profile Card (continuity for returning
-      // members). Best-effort — the generic WELCOME stays if this fails.
+      // members). We show a typing indicator until it arrives, then reveal it ONCE —
+      // no generic-then-swap flicker. Falls back to the generic WELCOME on error.
       try {
         const { greeting } = await getGreeting();
-        if (!cancelled && greeting) {
-          setMessages(m => m.map(x => (x.id === 'welcome' ? { ...x, content: greeting } : x)));
-        }
-      } catch { /* keep the default welcome */ }
+        if (!cancelled) setMessages([{ id: 'welcome', sender: 'agent', content: greeting || WELCOME }]);
+      } catch {
+        if (!cancelled) setMessages([{ id: 'welcome', sender: 'agent', content: WELCOME }]);
+      } finally {
+        if (!cancelled) setGreetingLoading(false);
+      }
     })();
 
     return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
@@ -235,7 +239,7 @@ export default function ChatPage() {
                 </div>
               </div>
             ))}
-            {thinking && (
+            {(thinking || (greetingLoading && !fatal)) && (
               <div className="flex justify-start animate-rise">
                 <div className="card rounded-2xl rounded-bl-md px-4 py-3"><TypingDots /></div>
               </div>
