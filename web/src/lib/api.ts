@@ -182,6 +182,9 @@ export async function ensureAuth(): Promise<User> {
 export async function createSession(): Promise<{ session_id: string }> {
   return request('/api/v1/chat/sessions', { method: 'POST', body: {} });
 }
+export async function getGreeting(): Promise<{ greeting: string; returning: boolean }> {
+  return request('/api/v1/chat/greeting');
+}
 export async function sendChatMessage(content: string, sessionId: string | null): Promise<ChatReply> {
   return request('/api/v1/chat/message', { method: 'POST', body: { content, session_id: sessionId } });
 }

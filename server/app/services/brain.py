@@ -20,6 +20,7 @@ if _BRAIN_DIR not in sys.path:
 
 from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.profile import refresh as _refresh_profile  # noqa: E402
+from core.greeting import greet as _greet  # noqa: E402
 from langchain_core.messages import HumanMessage, AIMessage  # noqa: E402
 
 
@@ -84,6 +85,11 @@ async def refresh_profile_narrative(
         old_summary, old_key_facts, user_message, assistant_message, turn_summary
     )
     return {"rolling_summary": delta.rolling_summary, "key_facts": delta.key_facts}
+
+
+async def generate_greeting(profile: Optional[Dict[str, Any]]) -> str:
+    """Craft the session-opening greeting, personalised from the user's Profile Card."""
+    return await _greet(profile)
 
 
 def key_pool_stats() -> Dict[str, Any]:

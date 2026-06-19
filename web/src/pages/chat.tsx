@@ -3,7 +3,7 @@ import { Shell } from '../components/Shell';
 import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
 import { AgentOrchestra } from '../components/AgentOrchestra';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, Trace } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 interface Msg { id: string; sender: Sender; content: string }
@@ -106,6 +106,14 @@ export default function ChatPage() {
       if (cancelled) return;
       sessionRef.current = sid;
       openSocket(sid);
+      // Personalised opening line from the Profile Card (continuity for returning
+      // members). Best-effort — the generic WELCOME stays if this fails.
+      try {
+        const { greeting } = await getGreeting();
+        if (!cancelled && greeting) {
+          setMessages(m => m.map(x => (x.id === 'welcome' ? { ...x, content: greeting } : x)));
+        }
+      } catch { /* keep the default welcome */ }
     })();
 
     return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
