@@ -180,8 +180,10 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
 
     # Combine: never under-call relative to the keyword screen.
     assessment.risk_level = max_crisis(assessment.risk_level, kw_level)
-    if assessment.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
-        assessment.requires_human = True
+    # requires_human is reserved for ACUTE risk. The LLM screener sometimes sets it
+    # true at 'medium' (an inconsistent verdict), which would wrongly trigger an
+    # immediate human handoff for non-acute distress. Bind it to the risk level.
+    assessment.requires_human = assessment.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
     for s in kw.keywords_found:
         if s not in assessment.signals:
             assessment.signals.append(s)

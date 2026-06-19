@@ -39,11 +39,32 @@ def _to_messages(history: Optional[List[dict]]):
     return msgs
 
 
+def _profile_context(profile: Optional[Dict[str, Any]]) -> str:
+    """Compact 'what we remember' summary from the Profile Card for the composer."""
+    if not profile:
+        return ""
+    parts: List[str] = []
+    summary = (profile.get("rolling_summary") or "").strip()
+    if summary:
+        parts.append(summary)
+    facts = [f for f in (profile.get("key_facts") or []) if f][:5]
+    if facts:
+        parts.append("Key things they've shared: " + "; ".join(facts))
+    issues = [c for c in (profile.get("issue_categories") or []) if c][:5]
+    if issues:
+        parts.append("Recurring themes: " + ", ".join(issues))
+    return "\n".join(parts)
+
+
 async def process_message(
     message: str,
     history: Optional[List[dict]] = None,
+    profile: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
+
+    `profile` is the user's rolling Profile Card (optional); when present, a compact
+    summary is woven into the composer for cross-session continuity.
 
     Returns the brain result: response + structured analysis (mood, crisis_level,
     should_escalate, requires_human, triage_action, intent, analysis).
@@ -52,6 +73,7 @@ async def process_message(
     state = create_initial_state(str(uuid.uuid4()))
     state["messages"] = prior
     state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
+    state["profile_context"] = _profile_context(profile)
     return await run_agent(message, existing_state=state)
 
 

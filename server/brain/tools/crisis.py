@@ -58,41 +58,45 @@ class CrisisDetector:
         "going to do it", "tonight is the night", "this is my last",
     }
     
-    # HIGH: Serious concern, strong intervention needed
+    # HIGH: Serious concern, strong intervention needed.
+    # Reserved for acute-leaning signals (recent self-harm history, extreme distress
+    # that often precedes a crisis). Passive hopelessness / isolation is MEDIUM per the
+    # clinical scale (passive ideation), so it gets warm support — not an immediate
+    # crisis handoff — unless it persists or the LLM screener rates it higher.
     HIGH_CONCERN_PHRASES: Set[str] = {
-        # Hopelessness
-        "no hope", "hopeless", "nothing matters", "pointless",
-        "no way out", "trapped", "can't escape", "no future",
-        "never get better", "always be like this",
-        
         # Extreme distress
         "can't take it anymore", "at my breaking point", "falling apart",
-        "losing my mind", "going crazy", "can't handle this",
-        "unbearable", "too much pain",
-        
-        # Isolation
-        "nobody cares", "no one would notice", "better without me",
-        "burden to everyone", "all alone", "completely alone",
-        
-        # Past attempts
+        "losing my mind", "can't handle this", "unbearable", "too much pain",
+
+        # Past suicide attempts (a genuine risk factor)
         "tried before", "attempted before", "last time i tried",
     }
-    
-    # MEDIUM: Significant distress, offer resources
+
+    # MEDIUM: Significant distress, offer resources (passive ideation / hopelessness).
     MEDIUM_CONCERN_PHRASES: Set[str] = {
+        # Hopelessness (passive)
+        "no hope", "hopeless", "nothing matters", "pointless",
+        "no way out", "trapped", "can't escape", "no future",
+        "never get better", "always be like this", "going crazy",
+
+        # Isolation / passive ideation
+        "nobody cares", "no one cares", "no one would notice", "nobody would notice",
+        "no one would care", "nobody would care", "wouldn't be missed",
+        "better without me", "burden to everyone", "all alone", "completely alone",
+
         # Depression indicators
         "so depressed", "deeply depressed", "severe depression",
         "can't get out of bed", "can't function", "empty inside",
         "numb", "don't feel anything", "stopped caring",
-        
+
         # Anxiety/Panic
         "panic attack", "severe anxiety", "can't breathe",
         "chest is tight", "going to pass out", "losing control",
-        
+
         # Relationship crisis
         "everyone left me", "relationship ended", "divorce",
         "lost custody", "lost my job", "lost everything",
-        
+
         # Trauma
         "flashback", "nightmare", "can't stop thinking about",
         "haunted by", "trauma", "abused",

@@ -218,7 +218,8 @@ async def post_chat_message(
     messages = await get_session_messages(session_id, limit=20)
     history = [{"role": m["sender_type"], "content": m["content"]} for m in messages[:-1]]
 
-    result = await process_message(payload.content, history)
+    profile = await get_profile(current_user["id"])  # cross-session continuity for the composer
+    result = await process_message(payload.content, history, profile)
     metadata = to_metadata(result)
 
     # A professional may have claimed the session while the brain was composing —
@@ -359,8 +360,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                 for msg in messages[:-1]  # Exclude the just-sent message
             ]
             
-            # Run the multi-agent brain (in-process)
-            result = await process_message(user_message, conversation_history)
+            # Run the multi-agent brain (in-process), with the Profile Card for continuity
+            profile = await get_profile(user_id)
+            result = await process_message(user_message, conversation_history, profile)
             agent_message = result.get("response", "I'm having trouble responding right now.")
             metadata = to_metadata(result)
 
