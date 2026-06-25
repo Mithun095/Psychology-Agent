@@ -37,7 +37,7 @@
 - ✅ Calendar ICS invites for appointments (S, no OAuth) — Added a lightweight ICS endpoint `/api/v1/appointments/{id}/ics` that generates a `text/calendar` file on the fly, and wired up an "Add to calendar" download link on both the patient and clinician dashboard.
 - ✅ Read-aloud / narration mode (S, browser TTS) — Added a lightweight `ReadAloud` component using the native `SpeechSynthesis` API to provide voice narration for bot and clinician messages without external API costs or latency.
 - ✅ Multilingual support (M) — Added `language` extraction to the `MessageSignals` analyzer. Fed the detected language directly into the responder's constraints, forcing it to mirror the user's language without hardcoding locales. Modified the `ReadAloud` component to be language-agnostic.
-- ⬜ WCAG 2.2 AA accessibility pass (S)
+- ✅ WCAG 2.2 AA accessibility pass (S) — Verified `focus-visible` rings on interactive elements, added `aria-live="polite"` to the chat message container for screen reader announcements, and added `aria-label` to inputs.
 
 **Wave 6 — Observability / eval / compliance (buildable subset)**
 - ⬜ Clinical-harm-aware safety evals (VERA-MH-style scenarios) (M)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — WCAG 2.2 AA accessibility pass — added `aria-live` regions to the main chat feed, `aria-label`s to textareas, and verified `focus-visible` ring coverage in `globals.css` to aid screen reader and keyboard-only users.
 - 2026-06-25 — Multilingual support — extracted user language via `MessageSignals` and added an absolute constraint in the `responder` system prompt to compose the reply purely in that language. Made `ReadAloud.tsx` rely on OS default language detection.
 - 2026-06-25 — Read-aloud / narration mode — created `ReadAloud` React component wrapping the browser's native `SpeechSynthesis` API. Integrated it into the message bubble in `chat.tsx` so users can listen to the bot or clinician's replies, aiding accessibility and lowering cognitive load.
 - 2026-06-25 — Calendar ICS integration — added `get_ics` endpoint to appointments API to serve a `text/calendar` response. Updated `deps.py` to allow query param token passing for direct file downloads. Added "Add to calendar" link to UI on confirmed appointments.

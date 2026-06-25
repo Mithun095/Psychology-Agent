@@ -229,7 +229,7 @@ export default function ChatPage() {
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_330px]">
         {/* Conversation */}
         <div className="flex min-h-0 flex-col">
-          <div className="scroll-soft flex-1 space-y-4 overflow-y-auto pr-1">
+          <div className="scroll-soft flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite" aria-atomic="false">
             {messages.map(m => (
               <div key={m.id} className={cx('flex animate-rise', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
                 <div className={cx('max-w-[82%] rounded-2xl px-4 py-3 text-[14px] leading-relaxed',
@@ -262,6 +262,7 @@ export default function ChatPage() {
           <div className="mt-3">
             <div className="card flex items-end gap-2 p-2">
               <textarea
+                aria-label="Message text"
                 value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
                 onFocus={reconnect}
                 rows={1} placeholder={connected ? 'Share what’s on your mind…' : (reconnecting ? 'Reconnecting…' : 'Connecting…')}
