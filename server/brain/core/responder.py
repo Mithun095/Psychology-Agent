@@ -85,6 +85,10 @@ def _signals_context(analysis: Analysis) -> str:
         parts.append(f"- Health cues: {', '.join(s.health_signals)}")
     if s.fitness_signals:
         parts.append(f"- Lifestyle cues: {', '.join(s.fitness_signals)}")
+    
+    parts.append(f"- Detected Language: {s.language.upper()}")
+    parts.append(f"\nCRITICAL: You MUST write your reply entirely in {s.language.upper()}. Do NOT reply in English unless the user is speaking English.")
+
     return (
         "## Signals from analysis (use these to tailor your reply; do not list them back mechanically)\n"
         + "\n".join(parts)

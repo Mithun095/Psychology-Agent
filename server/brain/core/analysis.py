@@ -57,6 +57,7 @@ class MessageSignals(BaseModel):
 
     mood: str = Field(default="neutral", description="Dominant emotional state: one of happy, content, neutral, sad, anxious, angry, confused, hopeful, overwhelmed, lonely")
     mood_valence: float = Field(default=0.0, description="-1 very negative to 1 very positive")
+    language: str = Field(default="english", description="The language the user is speaking in, e.g. english, spanish, hindi, french, etc.")
     is_sarcastic: bool = Field(default=False, description="Is the message sarcastic or ironic?")
     tone: str = Field(default="neutral", description="Short tone label: calm, distressed, flat, hopeful, angry, ...")
     intended_meaning: str = Field(
@@ -132,6 +133,7 @@ Return a JSON object with these fields:
 - "health_signals": array of strings (sleep, appetite, pain, substances)
 - "fitness_signals": array of strings (exercise, activity, lifestyle)
 - "intent": one of vent, advice, information, crisis, checkin, smalltalk, other
+- "language": string (e.g. english, spanish, hindi, etc.)
 - "summary": one-sentence string"""
 
 

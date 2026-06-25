@@ -28,10 +28,7 @@ export function ReadAloud({ text }: { text: string }) {
       u.onend = () => setPlaying(false);
       u.onerror = () => setPlaying(false);
       
-      // Try to pick a good English voice if available
-      const voices = window.speechSynthesis.getVoices();
-      const enVoice = voices.find(v => v.lang.startsWith('en-') && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Siri')));
-      if (enVoice) u.voice = enVoice;
+      // Let the browser automatically pick the best voice for the text/locale
       
       setPlaying(true);
       window.speechSynthesis.speak(u);
