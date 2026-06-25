@@ -20,18 +20,13 @@ from pydantic import BaseModel, Field, field_validator, ConfigDict
 from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
 from core.config import settings
-from core.enums import CrisisLevel, MoodType, TriageAction
+from core.enums import CrisisLevel, MoodType, TriageAction, NEGATIVE_MOODS
 from core.analysis import Analysis
 from core.llm import get_llm
 from core import trace
 
-_NEGATIVE_MOODS = {
-    MoodType.SAD.value,
-    MoodType.ANXIOUS.value,
-    MoodType.OVERWHELMED.value,
-    MoodType.LONELY.value,
-    MoodType.ANGRY.value,
-}
+# Kept as a module alias for readability; sourced from enums (single source of truth).
+_NEGATIVE_MOODS = NEGATIVE_MOODS
 
 # Care-severity order, low -> high. Used to clamp the LLM to the safety floor.
 _ACTION_ORDER = [

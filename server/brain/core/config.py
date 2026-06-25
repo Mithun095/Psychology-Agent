@@ -55,7 +55,8 @@ class Settings(BaseSettings):
     # General responder (non-reasoning default / safe fallback).
     groq_model: str = "llama-3.3-70b-versatile"
     # THINKING models — distinct reasoners so the agents deliberate with diversity:
-    groq_reasoning_model: str = "openai/gpt-oss-120b"   # response composer
+    groq_reasoning_model: str = "openai/gpt-oss-120b"   # response composer (heavy / nuanced turns)
+    groq_simple_model: str = "llama-3.3-70b-versatile"  # composer for clearly-benign turns (faster)
     groq_triage_model: str = "openai/gpt-oss-20b"       # triage / escalation reasoning
     groq_critic_model: str = "qwen/qwen3-32b"           # reply critic
     # Safety / scope guardrail.
@@ -64,6 +65,7 @@ class Settings(BaseSettings):
     # --- Orchestration toggles --------------------------------------------
     enable_critic: bool = True               # run the Reply Critic + one revise pass
     enable_llm_triage: bool = True           # use the reasoning-model triage (safety floor still applies)
+    enable_fast_path: bool = True            # route clearly-benign turns to the faster composer model
     enable_trace: bool = True                # collect a per-request multi-agent trace
 
     # --- Agent generation defaults ----------------------------------------

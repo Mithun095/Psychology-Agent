@@ -52,6 +52,21 @@ class Intent(str, Enum):
     OTHER = "other"
 
 
+# Moods that signal the user is struggling — used to gate the deterministic triage
+# fast-path and the cost-aware composer routing (single source of truth).
+NEGATIVE_MOODS = frozenset({
+    MoodType.SAD.value, MoodType.ANXIOUS.value, MoodType.OVERWHELMED.value,
+    MoodType.LONELY.value, MoodType.ANGRY.value,
+})
+
+# Intents light enough to answer with the faster composer model when nothing else
+# (risk, mood, guard, triage) flags the turn as needing the heavy reasoning model.
+SIMPLE_INTENTS = frozenset({
+    Intent.SMALLTALK.value, Intent.INFORMATION.value,
+    Intent.CHECKIN.value, Intent.OTHER.value,
+})
+
+
 class TriageAction(str, Enum):
     CONTINUE = "continue"                       # normal supportive conversation
     OFFER_RESOURCES = "offer_resources"         # gently surface coping resources

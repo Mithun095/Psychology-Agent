@@ -35,6 +35,8 @@ from core.enums import (  # noqa: E402
     TriageAction,
     ConversationPhase,
     GuardCategory,
+    NEGATIVE_MOODS,
+    SIMPLE_INTENTS,
     phase_for_turn,
     max_crisis,
 )
@@ -163,11 +165,30 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             reply = guardrails.redirect_message(guard_category)
         else:
             action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
+
+            # Cost-aware routing: a clearly-benign turn (no risk, settled mood, in
+            # scope, plain smalltalk/info intent, triage says just continue) is
+            # answered with the faster composer model. The safety screen + analyzers
+            # have ALREADY run for this turn — this only swaps the writer model, it
+            # never skips analysis. Anything emotional/flagged keeps the heavy model.
+            simple_turn = (
+                settings.enable_fast_path
+                and risk == CrisisLevel.NONE
+                and guard_allowed
+                and action == TriageAction.CONTINUE
+                and analysis.signals.mood not in NEGATIVE_MOODS
+                and analysis.signals.intent in SIMPLE_INTENTS
+            )
+            compose_model = settings.groq_simple_model if simple_turn else None
+            if simple_turn:
+                trace.event("composer", "benign turn → fast composer model")
+
             reply = await compose(
                 analysis, messages, turn_count,
                 triage_action=action, guard_category=guard_category,
                 profile_context=state.get("profile_context", ""),
                 region=state.get("region") or settings.default_region,
+                model=compose_model,
             )
             # Reply Critic: a second thinking model reviews/revises the draft. It adds a
             # full reasoning round-trip, so we reserve it for turns where the extra

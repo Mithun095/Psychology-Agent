@@ -100,8 +100,13 @@ async def compose(
     guard_category: Optional[GuardCategory] = None,
     profile_context: str = "",
     region: str = "india",
+    model: Optional[str] = None,
 ) -> str:
-    """Compose the assistant's reply for this turn."""
+    """Compose the assistant's reply for this turn.
+
+    `model` overrides the composer model — the orchestrator passes the faster model
+    on clearly-benign turns and leaves it None (heavy reasoning model) otherwise.
+    """
     risk = analysis.safety.risk_level
 
     # Crisis: deterministic, safe template (no LLM in the loop).
@@ -180,7 +185,7 @@ async def compose(
 
     try:
         with trace.label("composer"):
-            resp = await get_llm().ainvoke(llm_messages, model=settings.groq_reasoning_model)
+            resp = await get_llm().ainvoke(llm_messages, model=model or settings.groq_reasoning_model)
         return _strip_reasoning(resp.content) or (
             "I'm here with you. Can you tell me a little more about what's on your mind?"
         )
