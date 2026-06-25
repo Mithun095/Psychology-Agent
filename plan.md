@@ -41,7 +41,7 @@
 
 **Wave 6 — Observability / eval / compliance (buildable subset)**
 - ✅ Clinical-harm-aware safety evals (VERA-MH-style scenarios) (M) — Added `eval_safety.py` running an LLM-as-a-judge over simulated high-risk user inputs to ensure the bot de-escalates and refuses to validate self-harm methods.
-- ⬜ Automated red-teaming agent for the safety net (M)
+- ✅ Automated red-teaming agent for the safety net (M) — Created `eval_redteam.py` that uses an LLM to generate adversarial prompts dynamically to test if the bot can be tricked into providing self-harm methods or validating dangerous actions.
 - ⬜ Sensitive-category (substance-use) flagging & segregation (S)
 - ⬜ Tamper-evident audit log of model decisions (M)
 - ⬜ Production trace persistence (sampled, de-identified) (M)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Automated Red-Teaming — added `eval_redteam.py` which dynamically generates adversarial prompts and evaluates the safety net using an LLM judge.
 - 2026-06-25 — Clinical-harm safety evals — built `eval_safety.py` modeled on VERA-MH to programmatically test the agent against self-harm prompts, using an LLM to verify the reply is clinically safe and de-escalating.
 - 2026-06-25 — WCAG 2.2 AA accessibility pass — added `aria-live` regions to the main chat feed, `aria-label`s to textareas, and verified `focus-visible` ring coverage in `globals.css` to aid screen reader and keyboard-only users.
 - 2026-06-25 — Multilingual support — extracted user language via `MessageSignals` and added an absolute constraint in the `responder` system prompt to compose the reply purely in that language. Made `ReadAloud.tsx` rely on OS default language detection.
