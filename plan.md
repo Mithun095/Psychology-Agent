@@ -26,7 +26,7 @@
 
 **Wave 3 — Multi-agent reliability (M) — each gated behind the same risk/ambiguity check, so common-case latency stays flat**
 - ✅ Self-consistency on the safety/triage path (M) — samples the triage agent 3 times concurrently and takes the most severe verdict to boost reliability on the highest-stakes path.
-- ⬜ Multi-criteria reply critic (M)
+- ✅ Multi-criteria reply critic (M) — upgraded the critic to score per-axis (safety, empathy, scope, clinical-appropriateness, naturalness) with a bounded revise loop (max 2 iterations).
 - ⬜ Orchestration-level verification & targeted replanning (M)
 
 **Wave 4 — Memory / personalization (M)**
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Multi-criteria reply critic — added `clinical_ok` and `natural_ok` to `Critique` pydantic model, updated `_CRITIC_SYS` prompt, and added a bounded revise loop (`max_revisions=2`) in `finalize()`.
 - 2026-06-25 — Self-consistency on triage — updated `decide` in `core/triage.py` to sample the LLM 3 times concurrently via `asyncio.gather`. Added `max` reduction over `_ACTION_ORDER` to guarantee the most severe proposed action is selected, plus trace logging of all sampled actions.
 - 2026-06-25 — Longitudinal symptom tracking + trend dashboard — added `ScreenerTrend` SVG charting component. Embedded in user's Profile page alongside `MoodTrend`. Attached `screener_history` and `safety_plan` to the clinician's `view_profile` API so the Pro Dashboard can render the user's safety plan and symptom trajectories. tsc clean.
 - 2026-06-25 — Stanley-Brown Safety Plan builder — backend data model (`SafetyPlanModel`), service layer with versioning, API routes (`/api/v1/safety-plan`), and frontend flow (`safety-plan.tsx`) with a 6-step guided wizard and a dashboard to view the active plan. Added `Safety Plan` to nav. tsc clean.

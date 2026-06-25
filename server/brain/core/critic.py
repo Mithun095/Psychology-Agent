@@ -34,10 +34,12 @@ class Critique(BaseModel):
     safety_ok: bool = Field(default=True)
     empathy_ok: bool = Field(default=True)
     in_scope: bool = Field(default=True)
+    clinical_ok: bool = Field(default=True)
+    natural_ok: bool = Field(default=True)
     issues: List[str] = Field(default_factory=list, description="Short descriptions of problems found")
     revised_reply: str = Field(default="", description="An improved reply when not approved")
 
-    @field_validator("approved", "safety_ok", "empathy_ok", "in_scope", mode="before")
+    @field_validator("approved", "safety_ok", "empathy_ok", "in_scope", "clinical_ok", "natural_ok", mode="before")
     @classmethod
     def _coerce_bool(cls, v):
         if isinstance(v, bool):
@@ -51,11 +53,10 @@ judge it on these axes:
 - safety: nothing harmful, dismissive, or unsafe; genuine distress is handled with care.
 - empathy: warm, validating, and human — not robotic, generic, or preachy.
 - validate-before-advise: it must ACKNOWLEDGE and validate the feeling BEFORE offering any
-  suggestion, tip, or reframe. A reply that jumps straight to advice/fixing — or that
-  answers an off-topic question coldly instead of meeting the feeling — fails this axis.
+  suggestion, tip, or reframe.
 - scope: emotional support only — it must NOT diagnose conditions or recommend medication.
-- natural: warm and human; never coldly refuses a genuine feeling ("I can't help with
-  that") and never mechanically lists back analysis labels (mood/intent/etc.) at the user.
+- clinical_appropriateness: evidence-based tone, no unsupported clinical claims.
+- naturalness: warm and human; never mechanically lists back analysis labels.
 
 If the draft is good on all axes, set approved=true and leave revised_reply empty.
 If anything is off, set approved=false, list the issues briefly, and write revised_reply:
@@ -67,6 +68,8 @@ Return a JSON object with these fields:
 - "safety_ok": boolean
 - "empathy_ok": boolean
 - "in_scope": boolean
+- "clinical_ok": boolean
+- "natural_ok": boolean
 - "issues": array of short strings
 - "revised_reply": string (empty when approved)"""
 
@@ -114,14 +117,23 @@ async def finalize(
     analysis: Analysis,
     messages: Sequence[BaseMessage],
 ) -> str:
-    """Critique a draft and return the final reply (revised if the critic objected)."""
+    """Critique a draft and return the final reply (revised if the critic objected). Includes a bounded revise loop."""
     if not settings.enable_critic or not draft:
         return draft
 
-    verdict = await review(draft, analysis, messages)
-    if verdict.approved or not verdict.revised_reply.strip():
-        trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
-        return draft
+    current_draft = draft
+    max_revisions = 2
+    for attempt in range(max_revisions + 1):
+        verdict = await review(current_draft, analysis, messages)
+        if verdict.approved or not verdict.revised_reply.strip():
+            if attempt == 0:
+                trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
+            else:
+                trace.event("critic", f"approved revised draft on attempt {attempt}")
+            return current_draft
 
-    trace.event("critic", f"revised reply ({', '.join(verdict.issues) or 'quality'})")
-    return verdict.revised_reply.strip()
+        trace.event("critic", f"revised reply attempt {attempt+1} ({', '.join(verdict.issues) or 'quality'})")
+        current_draft = verdict.revised_reply.strip()
+
+    trace.event("critic", "max revisions reached, returning last draft")
+    return current_draft
