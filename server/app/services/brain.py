@@ -22,7 +22,10 @@ from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.config import settings as _brain_settings  # noqa: E402
 from core.profile import refresh as _refresh_profile  # noqa: E402
 from core.greeting import greet as _greet  # noqa: E402
-from prompts.templates import normalize_region as _normalize_region  # noqa: E402
+from prompts.templates import (  # noqa: E402
+    normalize_region as _normalize_region,
+    format_crisis_resources as _format_crisis_resources,
+)
 from langchain_core.messages import HumanMessage, AIMessage  # noqa: E402
 
 
@@ -75,6 +78,11 @@ def normalize_region(region: Optional[str]) -> str:
 def default_region() -> str:
     """The server's fallback crisis-resource region (when a user hasn't set one)."""
     return _brain_settings.default_region
+
+
+def crisis_resources_for(region: Optional[str]) -> str:
+    """Region-aware crisis-resource block (markdown with tappable tel:/sms: links)."""
+    return _format_crisis_resources(_normalize_region(region) if region else _brain_settings.default_region)
 
 
 # Regions a user can explicitly choose on their Profile Card (canonical keys).

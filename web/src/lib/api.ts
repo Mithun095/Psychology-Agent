@@ -286,6 +286,35 @@ export function getScreenerResults(screenerId?: string): Promise<{ results: Scre
   return request(`/api/v1/screeners/results${q}`);
 }
 
+// ---------------------------------------------------------------- safety plan
+export interface SafetyPlanStepTemplate {
+  step_number: number; title: string; description: string;
+  prompt: string; examples: string[];
+}
+export interface SafetyPlanStep {
+  step_number: number; title: string; items: string[];
+}
+export interface SafetyPlan {
+  id?: string; user_id?: string; steps: SafetyPlanStep[];
+  is_active: boolean; version: number;
+  created_at?: string; updated_at?: string;
+}
+export function getSafetyPlanTemplate(): Promise<{ steps: SafetyPlanStepTemplate[] }> {
+  return request('/api/v1/safety-plan/template');
+}
+export function getActiveSafetyPlan(): Promise<{ plan: SafetyPlan | null }> {
+  return request('/api/v1/safety-plan');
+}
+export function saveSafetyPlan(steps: SafetyPlanStep[]): Promise<{ plan: SafetyPlan }> {
+  return request('/api/v1/safety-plan', { method: 'POST', body: { steps } });
+}
+export function getSafetyPlanHistory(): Promise<{ plans: SafetyPlan[] }> {
+  return request('/api/v1/safety-plan/history');
+}
+export function deleteSafetyPlan(): Promise<{ deleted: boolean }> {
+  return request('/api/v1/safety-plan', { method: 'DELETE' });
+}
+
 // ---------------------------------------------------------------- admin
 export interface SystemMetrics {
   users: Record<string, number>;

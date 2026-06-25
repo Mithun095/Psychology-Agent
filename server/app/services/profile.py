@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from app.models.profile import ProfileModel
-from app.services.brain import refresh_profile_narrative, normalize_region
+from app.services.brain import refresh_profile_narrative, normalize_region, default_region
 from app.utils.database import get_collection
 
 _MOOD_TREND_CAP = 50
@@ -42,6 +42,13 @@ async def get_or_create_profile(user_id: str) -> dict:
     await profiles.insert_one(new.model_dump(by_alias=True))
     doc = await profiles.find_one({"user_id": user_id})
     return _clean(doc)
+
+
+async def _resolve_region_for_user(user_id: str) -> str:
+    """The user's saved crisis-resource region, else the server default."""
+    doc = await get_collection("profiles").find_one({"user_id": user_id})
+    raw = (doc or {}).get("region")
+    return normalize_region(raw) if raw else default_region()
 
 
 async def set_region(user_id: str, region: str) -> dict:
