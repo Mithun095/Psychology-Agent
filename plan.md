@@ -6,6 +6,57 @@
 
 ---
 
+## Build status (live)
+
+> Building directly on `main`, **one feature per commit**, each smoke-tested via the brain venv before commit. This section is the resume point — if work stops mid-way, pick up the next `⬜`.
+>
+> Legend: ✅ done · 🚧 in progress · ⬜ queued · ⛔ blocked (needs a key / engine choice / infra decision from the owner)
+
+**Wave 1 — Safety correctness + latency (no external deps)**
+- ⬜ Region-aware crisis resources (S)
+- ⬜ Warm-handoff deep links / clickable crisis contacts (S)
+- ⬜ Means-restriction & coping prompts in crisis flow (S)
+- ⬜ Cost-aware routing / single-fast-model path for trivial turns (S) — the latency budget that pays for the heavier features below
+- ⬜ Out-of-knowledge-base abstain (S)
+
+**Wave 2 — Clinical safety, structured (M)**
+- ⬜ Evidence-based screeners PHQ-9 / GAD-7 / C-SSRS (M)
+- ⬜ Stanley-Brown Safety Plan builder (M)
+- ⬜ Longitudinal symptom tracking + trend dashboard (M)
+
+**Wave 3 — Multi-agent reliability (M) — each gated behind the same risk/ambiguity check, so common-case latency stays flat**
+- ⬜ Self-consistency on the safety/triage path (M)
+- ⬜ Multi-criteria reply critic (M)
+- ⬜ Orchestration-level verification & targeted replanning (M)
+
+**Wave 4 — Memory / personalization (M)**
+- ⬜ Semantic long-term memory retrieval over the user's own history (M)
+- ⬜ EMA / JITAI between-session check-ins (M)
+
+**Wave 5 — Integrations / UX (self-contained)**
+- ⬜ Calendar ICS invites for appointments (S, no OAuth)
+- ⬜ Read-aloud / narration mode (S, browser TTS)
+- ⬜ Multilingual support (M)
+- ⬜ WCAG 2.2 AA accessibility pass (S)
+
+**Wave 6 — Observability / eval / compliance (buildable subset)**
+- ⬜ Clinical-harm-aware safety evals (VERA-MH-style scenarios) (M)
+- ⬜ Automated red-teaming agent for the safety net (M)
+- ⬜ Sensitive-category (substance-use) flagging & segregation (S)
+- ⬜ Tamper-evident audit log of model decisions (M)
+- ⬜ Production trace persistence (sampled, de-identified) (M)
+
+**⛔ Blocked — need a decision or setup from the owner (built when unblocked):**
+- **RAG-quality bloc** — hybrid+RRF, cross-encoder rerank, query-expansion/HyDE, citation-enforced grounding, RAGAS eval, and composer hallucination alerting. The retriever is **Pinecone-only and not configured**, so it returns nothing today. Unblock by either (a) adding `PINECONE_API_KEY` + running ingestion, or (b) approving a **local index** (Chroma/FAISS) I can stand up with the existing embedding stack.
+- **Voice input/output (L)** — needs an engine decision (e.g. Kokoro TTS + Whisper STT) and a sizeable frontend; owner flagged Kokoro as a candidate.
+- **PII de-identification (L)** — engine choice, and it adds an LLM/round-trip cost that fights the speed goal; want a deliberate call on it.
+- **Encryption-at-rest + retention policy (M)** — needs MongoDB/Atlas configuration that lives outside the codebase.
+
+### Build log
+<!-- newest first; one line per shipped feature: date — feature — commit -->
+
+---
+
 ## Top 10 recommended next
 
 Prioritised by clinical value × fit with the existing architecture × effort.
@@ -19,7 +70,7 @@ Prioritised by clinical value × fit with the existing architecture × effort.
 7. **Region-aware crisis resources (replace hardcoded Tele-MANAS)** — Integrations. Geo/locale-based hotline routing (988 in US, 116 123 UK, etc.); correctness of the most safety-critical content. (S)
 8. **Longitudinal symptom tracking + trend dashboard (screener scores over time)** — Memory/Personalization. Turns the Profile Card into a measurable trajectory clinicians and users can act on. (M)
 9. **Reply-critic upgrade: multi-criteria + self-consistency on safety verdicts** — Multi-Agent. Sample the safety/triage path N times and take the most severe; debate-style cross-check raises reliability. (M)
-10. **Voice input/output with speech emotion cues** — UX/Accessibility. Voice amplifies affective signal and lowers barriers; major accessibility and engagement win. (L)
+10. **Voice input/output with speech emotion cues** — UX/Accessibility. Voice amplifies affective signal and lowers barriers; major accessibility and engagement win. (L) (can use kokoro or such if it is fast)
 
 ---
 
