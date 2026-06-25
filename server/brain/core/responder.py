@@ -100,6 +100,7 @@ async def compose(
     guard_category: Optional[GuardCategory] = None,
     profile_context: str = "",
     region: str = "india",
+    supervisor_feedback: str = "",
     model: Optional[str] = None,
 ) -> str:
     """Compose the assistant's reply for this turn.
@@ -121,6 +122,13 @@ async def compose(
         PHASE_GUIDANCE[phase].format(turn=turn_count),
         _signals_context(analysis),
     ]
+
+    if supervisor_feedback and "[respond]" in supervisor_feedback:
+        context_blocks.append(
+            f"## SUPERVISOR FEEDBACK (Must Fix)\n"
+            f"Your previous draft was rejected by the orchestration supervisor. Reason: {supervisor_feedback}\n"
+            f"You MUST adjust your reply to address this feedback."
+        )
 
     # Continuity: what we remember about this person from past conversations.
     # Only offered at the very START of a session (later turns have the live history

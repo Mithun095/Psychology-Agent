@@ -27,7 +27,7 @@
 **Wave 3 — Multi-agent reliability (M) — each gated behind the same risk/ambiguity check, so common-case latency stays flat**
 - ✅ Self-consistency on the safety/triage path (M) — samples the triage agent 3 times concurrently and takes the most severe verdict to boost reliability on the highest-stakes path.
 - ✅ Multi-criteria reply critic (M) — upgraded the critic to score per-axis (safety, empathy, scope, clinical-appropriateness, naturalness) with a bounded revise loop (max 2 iterations).
-- ⬜ Orchestration-level verification & targeted replanning (M)
+- ✅ Orchestration-level verification & targeted replanning (M) — Added `supervisor.py` and a `verify` node in the main LangGraph that cross-checks the selected triage action and drafted reply against the detected clinical signals. If it finds a gap (e.g. ignored a crisis), it triggers a bounded re-plan targeting either the `triage` or `respond` node.
 
 **Wave 4 — Memory / personalization (M)**
 - ⬜ Semantic long-term memory retrieval over the user's own history (M)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Orchestration-level verification — added `supervisor.py` containing a `Verification` agent. Inserted `verify_node` at the end of the graph execution in `agent.py`. Used conditional edges to loop back to `triage` or `respond` if the supervisor finds the output didn't address the user properly, bounded to `max_revisions=2`. Passed `supervisor_feedback` into both agent prompts to enforce correction.
 - 2026-06-25 — Multi-criteria reply critic — added `clinical_ok` and `natural_ok` to `Critique` pydantic model, updated `_CRITIC_SYS` prompt, and added a bounded revise loop (`max_revisions=2`) in `finalize()`.
 - 2026-06-25 — Self-consistency on triage — updated `decide` in `core/triage.py` to sample the LLM 3 times concurrently via `asyncio.gather`. Added `max` reduction over `_ACTION_ORDER` to guarantee the most severe proposed action is selected, plus trace logging of all sampled actions.
 - 2026-06-25 — Longitudinal symptom tracking + trend dashboard — added `ScreenerTrend` SVG charting component. Embedded in user's Profile page alongside `MoodTrend`. Attached `screener_history` and `safety_plan` to the clinician's `view_profile` API so the Pro Dashboard can render the user's safety plan and symptom trajectories. tsc clean.

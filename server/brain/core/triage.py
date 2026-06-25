@@ -136,12 +136,14 @@ async def decide(
     turn_count: int = 0,
     *,
     history: Optional[Sequence[BaseMessage]] = None,
+    supervisor_feedback: str = "",
 ) -> TriageDecision:
     """Decide the level of care: deterministic floor + (optional) reasoning agent."""
     floor = decide_floor(analysis, turn_count)
 
     # Acute risk: deterministic, fast, no LLM — escalation must be guaranteed.
-    if floor == TriageAction.IMMEDIATE_HUMAN:
+    # Exception: If the supervisor specifically rejected our triage, we MUST let the LLM see it
+    if floor == TriageAction.IMMEDIATE_HUMAN and not supervisor_feedback:
         trace.event("triage", "acute risk → immediate_human (safety floor, no LLM)")
         return TriageDecision(
             action=TriageAction.IMMEDIATE_HUMAN,
@@ -149,14 +151,12 @@ async def decide(
             confidence=1.0,
         )
 
-    # Latency: a clearly-benign turn (no risk, settled mood, floor stays low) doesn't
-    # need the extra reasoning round-trip — the deterministic floor already covers it.
     benign = (
         analysis.safety.risk_level == CrisisLevel.NONE
         and analysis.signals.mood not in _NEGATIVE_MOODS
         and floor in (TriageAction.CONTINUE, TriageAction.OFFER_RESOURCES)
     )
-    if not settings.enable_llm_triage or benign:
+    if (not settings.enable_llm_triage or benign) and not supervisor_feedback:
         if benign:
             trace.event("triage", "benign turn → deterministic triage (skipped LLM for speed)")
         return TriageDecision(action=floor, rationale="Deterministic triage.", confidence=0.6)
@@ -164,11 +164,16 @@ async def decide(
     try:
         with trace.label("triage"):
             import asyncio
+            
+            prompt_text = _analysis_brief(analysis, turn_count)
+            if supervisor_feedback and "[triage]" in supervisor_feedback:
+                prompt_text += f"\n\nSUPERVISOR FEEDBACK (Must Fix):\n{supervisor_feedback}\nYour previous action failed validation. Adjust your decision."
+
             # Self-consistency: sample N=3 times and take the most severe verdict
             tasks = [
                 get_llm().astructured(
                     [SystemMessage(content=_TRIAGE_SYS),
-                     HumanMessage(content=_analysis_brief(analysis, turn_count))],
+                     HumanMessage(content=prompt_text)],
                     TriageDecision,
                     model=settings.groq_triage_model,
                 )

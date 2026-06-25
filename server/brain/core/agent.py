@@ -78,6 +78,9 @@ class AgentState(TypedDict):
     # Region for crisis-resource routing (hotline numbers). Resolved from the user's
     # Profile Card with a configurable default; drives the deterministic crisis template.
     region: str
+    # Orchestration verification
+    verification_replans: int
+    supervisor_feedback: str
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -210,6 +213,47 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
     }
 
 
+async def verify_node(state: AgentState) -> dict:
+    from core.supervisor import verify_execution
+    replans = state.get("verification_replans", 0)
+    
+    if replans >= 2:
+        return {"verification_replans": replans + 1}
+        
+    analysis_dict = state.get("analysis", {})
+    triage_action = state.get("triage_action", "")
+    reply = _latest_user_message(state["messages"]) # wait, the last message in state["messages"] is AIMessage from respond_node.
+    
+    # Actually, we need the last AI message
+    ai_reply = ""
+    for msg in reversed(state["messages"]):
+        if getattr(msg, "type", "") == "ai":
+            ai_reply = msg.content
+            break
+            
+    verdict = await verify_execution(analysis_dict, triage_action, ai_reply)
+    if verdict.passed:
+        trace.event("supervisor", "graph execution verified")
+        return {"verification_replans": replans + 1, "supervisor_feedback": ""}
+        
+    feedback_str = f"[{verdict.target_node}] {verdict.feedback}"
+    trace.event("supervisor", f"replan triggered for {verdict.target_node}: {verdict.feedback}")
+    return {"verification_replans": replans + 1, "supervisor_feedback": feedback_str}
+
+def router_after_verify(state: AgentState) -> str:
+    from core.supervisor import Verification
+    feedback = state.get("supervisor_feedback", "")
+    if not feedback or state.get("verification_replans", 0) > 2:
+        return END
+    
+    # We infer the target from the trace event or we can just pass target_node in state.
+    # Let's add target_node to supervisor_feedback as a prefix, e.g. "[triage] missing escalation"
+    # Actually, the simplest is to route to "respond" unless it specifically says "triage".
+    if "[triage]" in feedback:
+        return "triage"
+    return "respond"
+
+
 # ============================================================================
 # GRAPH
 # ============================================================================
@@ -218,11 +262,13 @@ def create_agent() -> StateGraph:
     graph.add_node("analyze", analyze_node)
     graph.add_node("triage", triage_node)
     graph.add_node("respond", respond_node)
+    graph.add_node("verify", verify_node)
 
     graph.set_entry_point("analyze")
     graph.add_edge("analyze", "triage")
     graph.add_edge("triage", "respond")
-    graph.add_edge("respond", END)
+    graph.add_edge("respond", "verify")
+    graph.add_conditional_edges("verify", router_after_verify, {"triage": "triage", "respond": "respond", END: END})
     return graph.compile()
 
 
@@ -255,6 +301,8 @@ def create_initial_state(session_id: str) -> AgentState:
         conversation_phase=ConversationPhase.UNDERSTANDING,
         profile_context="",
         region=settings.default_region,
+        verification_replans=0,
+        supervisor_feedback="",
     )
 
 
