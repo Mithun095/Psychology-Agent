@@ -17,7 +17,7 @@
 - ✅ Warm-handoff deep links / clickable crisis contacts (S) — crisis hotlines are now one-tap `tel:`/`sms:`/web links; added a safe dependency-free markdown renderer for agent replies (bold/lists/links, scheme allowlist)
 - ✅ Means-restriction & coping prompts in crisis flow (S) — crisis template now adds SPI-aligned means-safety + box-breathing/connect-to-a-person coping language (no methods named, no fabrication)
 - ✅ Cost-aware routing / single-fast-model path for trivial turns (S) — benign turns (no risk, settled mood, in-scope, smalltalk/info intent, triage=continue) use the fast 70b composer; emotional/flagged turns keep the 120b reasoner. **Safety screen + analyzers always run** (verified). This is the latency budget for the heavier features below.
-- ⬜ Out-of-knowledge-base abstain (S)
+- ✅ Out-of-knowledge-base abstain (S) — on information-seeking turns with no retrieved grounding, composer is steered to be honest about limits instead of confabulating facts/stats/citations (complements the existing truthfulness guard)
 
 **Wave 2 — Clinical safety, structured (M)**
 - ⬜ Evidence-based screeners PHQ-9 / GAD-7 / C-SSRS (M)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Out-of-KB abstain — when intent=information and retrieval returns nothing (RAG off or empty), the composer gets an explicit "don't state unverified specifics, be honest about limits" block. Gating verified (present on info turns, absent on vent turns).
 - 2026-06-25 — Cost-aware composer routing — `enable_fast_path` + `groq_simple_model`; `respond_node` routes clearly-benign turns to the fast 70b composer, keeps the 120b reasoner for emotional/flagged turns. Shared `NEGATIVE_MOODS`/`SIMPLE_INTENTS` in enums (triage now reuses them). Offline-tested with a fake LLM router: **safety screen ran on every turn**, routing correct for benign/emotional/info.
 - 2026-06-25 — Means-restriction & coping in crisis flow — deterministic crisis reply now includes a `CRISIS_COPING_AND_SAFETY` block (box breathing, reach a trusted person, put time+distance from means) drawn from the Safety Planning Intervention; no methods, no promises. Smoke-tested (no unfilled keys, content present).
 - 2026-06-25 — Warm-handoff deep links — crisis contacts now render as tappable `tel:`/`sms:`/URL links via `_linkify_contact`; new `RichText` component renders the agent's light markdown (bold, bullets, links) safely with a `tel:/sms:/http(s)/mailto` scheme allowlist (no new deps). Linkifier smoke-tested across all hotline formats; tsc clean.

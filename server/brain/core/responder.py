@@ -15,7 +15,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 from core.config import settings
 from core.llm import get_llm
 from core import trace
-from core.enums import CrisisLevel, ConversationPhase, TriageAction, GuardCategory, phase_for_turn
+from core.enums import CrisisLevel, ConversationPhase, TriageAction, GuardCategory, Intent, phase_for_turn
 from core.analysis import Analysis
 from prompts.system import (
     get_system_prompt,
@@ -161,13 +161,31 @@ async def compose(
     # RAG grounding (off the event loop). Note: retrieval currently grounds only
     # this composer; the analyzer/triage agents run ungrounded by design.
     latest = _latest_user(messages)
+    grounded = False
     if RAG_AVAILABLE and latest:
         try:
             rag = await asyncio.to_thread(get_rag_context, latest)
             if rag:
                 context_blocks.append(rag)
+                grounded = True
         except Exception as e:  # noqa: BLE001
             print(f"⚠ RAG retrieval error: {e}")
+
+    # Out-of-knowledge-base abstain: if they're asking for information and we have
+    # NO retrieved/verified grounding, steer the composer to be honest about the
+    # limits of what it can confirm rather than confabulating authoritative-sounding
+    # facts. (RAG is optional here — with no index, every info turn is ungrounded.)
+    if not grounded and analysis.signals.intent == Intent.INFORMATION.value:
+        context_blocks.append(
+            "## When you don't have a verified source\n"
+            "They're asking for information, and you have NO retrieved source to ground a "
+            "factual or clinical claim. Don't state specifics — statistics, study findings, "
+            "diagnoses, medication/dosage details, definitive 'facts' — as if certain, and "
+            "never invent a source or number to sound authoritative. It's warmer and more "
+            "honest to share what you genuinely know in general terms, be upfront about the "
+            "limits of what you can confirm, and gently suggest a trusted professional or "
+            "reputable source for specifics — then come back to how they're feeling."
+        )
 
     include_context = "\n\n".join(b for b in context_blocks if b)
 
