@@ -257,6 +257,12 @@ export default function ProDashboard() {
                     <Chip tone={clientProfile.current_risk === 'none' ? 'neutral' : 'warm'}>risk · {clientProfile.current_risk}</Chip>
                     {clientProfile.issue_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)}
                   </div>
+                  {clientProfile.sensitive_categories && clientProfile.sensitive_categories.length > 0 && (
+                    <div className="mt-2 rounded-lg border border-signal/20 bg-signal-soft/30 p-2 text-[12px] text-signal flex gap-2">
+                      <span className="font-bold">⚠ 42 CFR Part 2 (Sensitive):</span>
+                      {clientProfile.sensitive_categories.join(', ')}
+                    </div>
+                  )}
                   {clientProfile.key_facts.length > 0 && (
                     <div>
                       <span className="eyebrow">Key facts</span>

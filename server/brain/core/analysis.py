@@ -73,6 +73,9 @@ class MessageSignals(BaseModel):
     fitness_signals: List[str] = Field(
         default_factory=list, description="Activity / exercise / lifestyle cues"
     )
+    sensitive_categories: List[str] = Field(
+        default_factory=list, description="Extremely sensitive disclosures carrying strict consent rules, e.g. substance-use, 42 CFR Part 2."
+    )
     intent: str = Field(default="other", description="What the user wants: one of vent, advice, information, crisis, checkin, smalltalk, other")
     summary: str = Field(default="", description="One-sentence summary of what the user conveyed this turn")
 
@@ -132,6 +135,7 @@ Return a JSON object with these fields:
 - "clinical_categories": array of strings (e.g. anxiety, depression, stress, trauma, grief, relationship)
 - "health_signals": array of strings (sleep, appetite, pain, substances)
 - "fitness_signals": array of strings (exercise, activity, lifestyle)
+- "sensitive_categories": array of strings (must include "substance-use" if the user discloses using drugs/alcohol problematically)
 - "intent": one of vent, advice, information, crisis, checkin, smalltalk, other
 - "language": string (e.g. english, spanish, hindi, etc.)
 - "summary": one-sentence string"""

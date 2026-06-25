@@ -65,6 +65,7 @@ export interface Profile {
   current_risk: string;
   mood_trend: MoodPoint[];
   issue_categories: string[];
+  sensitive_categories?: string[];
   key_facts: string[];
   turn_count: number;
   region?: string | null;

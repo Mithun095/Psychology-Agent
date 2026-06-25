@@ -99,6 +99,9 @@ async def update_profile_after_turn(
     issue_categories = _merge_categories(
         current.get("issue_categories", []), signals.get("clinical_categories", [])
     )
+    sensitive_categories = _merge_categories(
+        current.get("sensitive_categories", []), signals.get("sensitive_categories", [])
+    )
 
     # Narrative refresh via the Profile Updater agent (fails safe to old values).
     try:
@@ -122,6 +125,7 @@ async def update_profile_after_turn(
         "current_risk": crisis,
         "mood_trend": mood_trend,
         "issue_categories": issue_categories,
+        "sensitive_categories": sensitive_categories,
         "updated_at": datetime.utcnow(),
     }
     await profiles.update_one(
