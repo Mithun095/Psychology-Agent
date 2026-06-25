@@ -19,8 +19,10 @@ if _BRAIN_DIR not in sys.path:
     sys.path.insert(0, _BRAIN_DIR)
 
 from core.agent import run_agent, create_initial_state  # noqa: E402
+from core.config import settings as _brain_settings  # noqa: E402
 from core.profile import refresh as _refresh_profile  # noqa: E402
 from core.greeting import greet as _greet  # noqa: E402
+from prompts.templates import normalize_region as _normalize_region  # noqa: E402
 from langchain_core.messages import HumanMessage, AIMessage  # noqa: E402
 
 
@@ -56,6 +58,29 @@ def _profile_context(profile: Optional[Dict[str, Any]]) -> str:
     return "\n".join(parts)
 
 
+def _resolve_region(profile: Optional[Dict[str, Any]]) -> str:
+    """Pick the crisis-resource region: the user's saved override, else the server
+    default. Normalised to a canonical key (unknown values -> 'international')."""
+    raw = (profile or {}).get("region")
+    if raw:
+        return _normalize_region(raw)
+    return _brain_settings.default_region
+
+
+def normalize_region(region: Optional[str]) -> str:
+    """Public wrapper: map a free-form region string to a canonical key."""
+    return _normalize_region(region)
+
+
+def default_region() -> str:
+    """The server's fallback crisis-resource region (when a user hasn't set one)."""
+    return _brain_settings.default_region
+
+
+# Regions a user can explicitly choose on their Profile Card (canonical keys).
+SELECTABLE_REGIONS: List[str] = ["india", "us", "uk", "canada", "australia", "international"]
+
+
 async def process_message(
     message: str,
     history: Optional[List[dict]] = None,
@@ -74,6 +99,7 @@ async def process_message(
     state["messages"] = prior
     state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
     state["profile_context"] = _profile_context(profile)
+    state["region"] = _resolve_region(profile)
     return await run_agent(message, existing_state=state)
 
 

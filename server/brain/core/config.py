@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     temperature: float = 0.7
     max_tokens: int = 1024
 
+    # Default crisis-resource region when a user hasn't set one (override per-user
+    # on their Profile Card). Must be a key/alias known to prompts.templates.
+    default_region: str = "india"
+
     @property
     def groq_keys(self) -> List[str]:
         """Parsed, de-duplicated Groq keys (the list var, else the legacy single key)."""

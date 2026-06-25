@@ -13,7 +13,7 @@
 > Legend: ✅ done · 🚧 in progress · ⬜ queued · ⛔ blocked (needs a key / engine choice / infra decision from the owner)
 
 **Wave 1 — Safety correctness + latency (no external deps)**
-- ⬜ Region-aware crisis resources (S)
+- ✅ Region-aware crisis resources (S) — profile-resolved region (default + user override), expanded hotline table (IN/US/UK/CA/AU/intl), plumbed into the crisis template
 - ⬜ Warm-handoff deep links / clickable crisis contacts (S)
 - ⬜ Means-restriction & coping prompts in crisis flow (S)
 - ⬜ Cost-aware routing / single-fast-model path for trivial turns (S) — the latency budget that pays for the heavier features below
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Region-aware crisis resources — crisis hotlines now route to the user's region (Profile Card `region` + `PUT /profile/me/region` override + `default_region` setting); expanded resource table & `normalize_region`; brain `AgentState.region` → composer → `format_crisis_resources`; profile-page region picker. Smoke-tested (brain + app resolution), tsc clean.
 
 ---
 

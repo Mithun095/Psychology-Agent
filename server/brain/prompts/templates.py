@@ -5,7 +5,7 @@ Pre-crafted empathetic responses, grounding exercises, and crisis resources
 that can be inserted or adapted in agent responses.
 """
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 # ============================================================================
@@ -127,7 +127,7 @@ CRISIS_RESOURCES: Dict[str, Dict[str, str]] = {
         "AASRA": "91-22-27546669 (24/7)",
     },
     "us": {
-        "988 Suicide & Crisis Lifeline": "988 (24/7)",
+        "988 Suicide & Crisis Lifeline": "988 (call/text, 24/7)",
         "Crisis Text Line": "Text HOME to 741741",
         "SAMHSA Helpline": "1-800-662-4357",
     },
@@ -136,6 +136,16 @@ CRISIS_RESOURCES: Dict[str, Dict[str, str]] = {
         "CALM": "0800 58 58 58 (5pm-midnight)",
         "Shout": "Text SHOUT to 85258",
     },
+    "canada": {
+        "988 Suicide Crisis Helpline": "988 (call/text, 24/7)",
+        "Talk Suicide Canada": "1-833-456-4566 (24/7)",
+        "Kids Help Phone": "Text CONNECT to 686868",
+    },
+    "australia": {
+        "Lifeline": "13 11 14 (24/7)",
+        "Beyond Blue": "1300 22 4636 (24/7)",
+        "Suicide Call Back Service": "1300 659 467 (24/7)",
+    },
     "international": {
         "International Association for Suicide Prevention": "https://www.iasp.info/resources/Crisis_Centres/",
         "Befrienders Worldwide": "https://www.befrienders.org/",
@@ -143,21 +153,61 @@ CRISIS_RESOURCES: Dict[str, Dict[str, str]] = {
     },
 }
 
+# Region display names (for the banner heading) — keeps "us"/"uk" looking right.
+_REGION_LABELS: Dict[str, str] = {
+    "india": "India",
+    "us": "United States",
+    "uk": "United Kingdom",
+    "canada": "Canada",
+    "australia": "Australia",
+    "international": "International",
+}
+
+# Map of common spellings / ISO-ish codes -> a canonical key above. Anything not
+# recognised falls back to "international" (correct everywhere, never wrong).
+_REGION_ALIASES: Dict[str, str] = {
+    "in": "india", "ind": "india", "india": "india", "bharat": "india",
+    "us": "us", "usa": "us", "u.s.": "us", "united states": "us",
+    "united states of america": "us", "america": "us",
+    "uk": "uk", "gb": "uk", "gbr": "uk", "britain": "uk",
+    "great britain": "uk", "united kingdom": "uk", "england": "uk",
+    "scotland": "uk", "wales": "uk",
+    "ca": "canada", "can": "canada", "canada": "canada",
+    "au": "australia", "aus": "australia", "australia": "australia",
+    "intl": "international", "international": "international", "other": "international",
+}
+
+
+def normalize_region(region: Optional[str]) -> str:
+    """Map a free-form region string to a canonical CRISIS_RESOURCES key.
+
+    Unknown / empty -> 'international' (resources valid worldwide). Callers that
+    want a product default for an *unset* region should resolve that before here.
+    """
+    key = (region or "").strip().lower()
+    if not key:
+        return "international"
+    if key in CRISIS_RESOURCES:
+        return key
+    return _REGION_ALIASES.get(key, "international")
+
 
 def format_crisis_resources(region: str = "india") -> str:
-    """Format crisis resources for a specific region."""
+    """Format crisis resources for a specific region (region is normalized here)."""
+    region = normalize_region(region)
     resources = CRISIS_RESOURCES.get(region, CRISIS_RESOURCES["international"])
-    
-    lines = [f"🆘 **Crisis Resources ({region.title()}):**"]
+    label = _REGION_LABELS.get(region, region.title())
+
+    lines = [f"🆘 **Crisis Resources ({label}):**"]
     for name, contact in resources.items():
         lines.append(f"- {name}: {contact}")
-    
-    # Always add international
+
+    # Always add international as a safety net.
     if region != "international":
         lines.append("\n🌍 **International Resources:**")
         for name, contact in CRISIS_RESOURCES["international"].items():
             lines.append(f"- {name}: {contact}")
-    
+
     return "\n".join(lines)
 
 

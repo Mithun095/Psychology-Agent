@@ -32,6 +32,8 @@ class ProfileModel(BaseModel):
     mood_trend: List[MoodPoint] = Field(default_factory=list)   # most recent last (capped)
     issue_categories: List[str] = Field(default_factory=list)   # deduped triage themes
     key_facts: List[str] = Field(default_factory=list)
+    # Crisis-resource region (hotline routing). None -> server default; user-overridable.
+    region: Optional[str] = None
 
     turn_count: int = 0
     created_at: datetime = Field(default_factory=datetime.utcnow)

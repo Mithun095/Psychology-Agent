@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from app.models.profile import ProfileModel
-from app.services.brain import refresh_profile_narrative
+from app.services.brain import refresh_profile_narrative, normalize_region
 from app.utils.database import get_collection
 
 _MOOD_TREND_CAP = 50
@@ -42,6 +42,21 @@ async def get_or_create_profile(user_id: str) -> dict:
     await profiles.insert_one(new.model_dump(by_alias=True))
     doc = await profiles.find_one({"user_id": user_id})
     return _clean(doc)
+
+
+async def set_region(user_id: str, region: str) -> dict:
+    """Set the user's crisis-resource region (normalised to a canonical key).
+
+    Drives which hotline numbers the crisis flow surfaces. Creates the card if
+    needed so the override sticks even before the first chat turn.
+    """
+    await get_or_create_profile(user_id)
+    profiles = get_collection("profiles")
+    await profiles.update_one(
+        {"user_id": user_id},
+        {"$set": {"region": normalize_region(region), "updated_at": datetime.utcnow()}},
+    )
+    return _clean(await profiles.find_one({"user_id": user_id}))
 
 
 def _merge_categories(existing: List[str], new: List[str]) -> List[str]:

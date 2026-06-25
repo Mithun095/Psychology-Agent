@@ -38,6 +38,7 @@ from core.enums import (  # noqa: E402
     phase_for_turn,
     max_crisis,
 )
+from core.config import settings  # noqa: E402
 from core.analysis import analyze, Analysis  # noqa: E402
 from core import triage as triage_agent  # noqa: E402
 from core import guardrails  # noqa: E402
@@ -72,6 +73,9 @@ class AgentState(TypedDict):
     # Cross-session continuity: a compact summary of what we remember about the user
     # (from their rolling Profile Card), woven into replies to feel "noticed".
     profile_context: str
+    # Region for crisis-resource routing (hotline numbers). Resolved from the user's
+    # Profile Card with a configurable default; drives the deterministic crisis template.
+    region: str
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -163,6 +167,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 analysis, messages, turn_count,
                 triage_action=action, guard_category=guard_category,
                 profile_context=state.get("profile_context", ""),
+                region=state.get("region") or settings.default_region,
             )
             # Reply Critic: a second thinking model reviews/revises the draft. It adds a
             # full reasoning round-trip, so we reserve it for turns where the extra
@@ -228,6 +233,7 @@ def create_initial_state(session_id: str) -> AgentState:
         turn_count=0,
         conversation_phase=ConversationPhase.UNDERSTANDING,
         profile_context="",
+        region=settings.default_region,
     )
 
 

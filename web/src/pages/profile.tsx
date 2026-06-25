@@ -8,6 +8,11 @@ import { Profile, Consent, MoodLog } from '../lib/api';
 
 const MOODS = ['happy', 'content', 'hopeful', 'neutral', 'anxious', 'overwhelmed', 'sad', 'lonely', 'angry'];
 
+const REGION_LABELS: Record<string, string> = {
+  india: 'India', us: 'United States', uk: 'United Kingdom',
+  canada: 'Canada', australia: 'Australia', international: 'International',
+};
+
 function riskTone(level?: string): 'neutral' | 'primary' | 'warm' | 'signal' {
   if (level === 'high' || level === 'critical') return 'signal';
   if (level === 'medium') return 'warm';
@@ -44,13 +49,23 @@ export default function ProfilePage() {
   const [scope, setScope] = useState<{ profile: boolean; transcript: boolean }>({ profile: true, transcript: false });
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [regions, setRegions] = useState<string[]>([]);
+  const [regionDefault, setRegionDefault] = useState('india');
+  const [savingRegion, setSavingRegion] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [p, c, l, j] = await Promise.all([api.getMyProfile(), api.listMyConsents(), api.getAccessLogs(), api.getMoodJournal()]);
+      const [p, c, l, j, r] = await Promise.all([api.getMyProfile(), api.listMyConsents(), api.getAccessLogs(), api.getMoodJournal(), api.getRegions()]);
       setProfile(p); setConsents(c); setLogs(l); setJournal(j);
+      setRegions(r.regions); setRegionDefault(r.default);
     } finally { setLoading(false); }
   }, []);
+
+  const saveRegion = async (region: string) => {
+    setSavingRegion(true);
+    try { const p = await api.setRegion(region); setProfile(p); }
+    finally { setSavingRegion(false); }
+  };
 
   const logCheckin = async () => {
     if (!pickMood) return;
@@ -203,6 +218,23 @@ export default function ProfilePage() {
                   </div>
                 ))}
               </div>
+            </Card>
+
+            <Card className="p-6">
+              <span className="eyebrow">Crisis resources region</span>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                If things ever get really hard, Aria shares local helplines. Pick the region whose
+                hotlines should show — defaults to {REGION_LABELS[regionDefault] || regionDefault}.
+              </p>
+              <select
+                className="mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] text-ink focus:border-primary focus:outline-none disabled:opacity-60"
+                value={profile?.region || regionDefault}
+                disabled={savingRegion}
+                onChange={e => saveRegion(e.target.value)}
+              >
+                {regions.map(r => <option key={r} value={r}>{REGION_LABELS[r] || r}</option>)}
+              </select>
+              {savingRegion && <div className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Spinner /> Saving…</div>}
             </Card>
           </div>
         </div>
