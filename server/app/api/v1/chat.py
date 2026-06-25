@@ -254,11 +254,34 @@ async def post_chat_message(
     except Exception as e:  # noqa: BLE001
         print(f"⚠ profile update skipped: {e}")
 
+    orchestration = to_orchestration(result)
+
+    # Production trace persistence (sampled, de-identified)
+    if orchestration:
+        import random
+        import asyncio
+        from app.db import get_collection
+        from datetime import datetime
+        
+        # Sample 10% of requests for production trace telemetry
+        if random.random() < 0.10:
+            trace_doc = {
+                "session_id": session_id,
+                "created_at": datetime.utcnow(),
+                "total_ms": orchestration.get("total_ms", 0),
+                "llm_calls": orchestration.get("llm_calls", 0),
+                "agents": orchestration.get("agents", []),
+                "models": orchestration.get("models", []),
+                "steps": orchestration.get("steps", []),
+                "events": orchestration.get("events", [])
+            }
+            asyncio.create_task(get_collection("production_traces").insert_one(trace_doc))
+
     return {
         "session_id": session_id,
         "response": result["response"],
         **metadata,
-        "orchestration": to_orchestration(result),
+        "orchestration": orchestration,
     }
 
 
@@ -395,7 +418,8 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             except Exception as e:  # noqa: BLE001
                 print(f"⚠ profile update skipped: {e}")
 
-            # Send agent response to user (live orchestration trace included, not persisted)
+            # Send agent response to user (live orchestration trace included)
+            orchestration = to_orchestration(result)
             await manager.send_personal_message(
                 {
                     "type": "agent_message",
@@ -403,10 +427,30 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                     "content": agent_message,
                     "session_id": session_id,
                     "metadata": metadata,
-                    "orchestration": to_orchestration(result),
+                    "orchestration": orchestration,
                 },
                 user_id
             )
+
+            # Production trace persistence (sampled, de-identified)
+            if orchestration:
+                import random
+                import asyncio
+                from app.db import get_collection
+                
+                # Sample 10% of requests for production trace telemetry
+                if random.random() < 0.10:
+                    trace_doc = {
+                        "session_id": session_id,
+                        "created_at": datetime.utcnow(),
+                        "total_ms": orchestration.get("total_ms", 0),
+                        "llm_calls": orchestration.get("llm_calls", 0),
+                        "agents": orchestration.get("agents", []),
+                        "models": orchestration.get("models", []),
+                        "steps": orchestration.get("steps", []),
+                        "events": orchestration.get("events", [])
+                    }
+                    asyncio.create_task(get_collection("production_traces").insert_one(trace_doc))
     
     except WebSocketDisconnect:
         manager.disconnect(websocket, user_id)

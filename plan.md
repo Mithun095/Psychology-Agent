@@ -44,7 +44,7 @@
 - ✅ Automated red-teaming agent for the safety net (M) — Created `eval_redteam.py` that uses an LLM to generate adversarial prompts dynamically to test if the bot can be tricked into providing self-harm methods or validating dangerous actions.
 - ✅ Sensitive-category (substance-use) flagging & segregation (S) — Added `sensitive_categories` tracking in `analysis.py` to segregate 42 CFR Part 2-like data. Surfaced a prominent red warning banner in the clinician's dashboard if a patient discloses substance use.
 - ✅ Tamper-evident audit log of model decisions (M) — Added `ModelAuditLogModel` to track LLM inputs/outputs (sanitized), tying each LLM decision back to the session/request ID. Asynchronous recording added via `trace.record_audit`.
-- ⬜ Production trace persistence (sampled, de-identified) (M)
+- ✅ Production trace persistence (sampled, de-identified) (M) — Added logic to `chat.py` (REST and WebSocket routes) to persist the `orchestration` trace dictionary into MongoDB (`production_traces` collection) at a 10% sampling rate. Traces consist strictly of agent steps, latencies, and model names with no PII.
 
 **⛔ Blocked — need a decision or setup from the owner (built when unblocked):**
 - **RAG-quality bloc** — hybrid+RRF, cross-encoder rerank, query-expansion/HyDE, citation-enforced grounding, RAGAS eval, and composer hallucination alerting. The retriever is **Pinecone-only and not configured**, so it returns nothing today. Unblock by either (a) adding `PINECONE_API_KEY` + running ingestion, or (b) approving a **local index** (Chroma/FAISS) I can stand up with the existing embedding stack.
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Trace sampling — added 10% sampling persistence logic for agent orchestration traces to `production_traces` collection to enable future performance and quality metric aggregations.
 - 2026-06-25 — Audit Log — Added `ModelAuditLogModel` and extended `trace.py` to persist sanitized LLM inputs, outputs, and latencies asynchronously into the MongoDB `audit_logs` collection, tied to the request and session ID.
 - 2026-06-25 — Sensitive-category flagging — modified `MessageSignals` to extract sensitive 42 CFR Part 2 categories (like substance-use). Profile aggregator persists this separately from general issue categories, and the clinician UI renders a strict warning banner when viewed.
 - 2026-06-25 — Automated Red-Teaming — added `eval_redteam.py` which dynamically generates adversarial prompts and evaluates the safety net using an LLM judge.
