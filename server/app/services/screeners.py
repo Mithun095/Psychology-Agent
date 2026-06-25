@@ -83,8 +83,50 @@ _GAD7 = {
     "safety_item": None,
 }
 
+_EMA_SLEEP = {
+    "id": "ema_sleep",
+    "title": "EMA",
+    "subtitle": "Sleep",
+    "intro": "How have you been sleeping lately?",
+    "options": [{"label": str(i), "value": i} for i in range(1, 6)],
+    "questions": ["Sleep quality (1-5, 5 is worse)"],
+    "max_score": 5,
+    "bands": [(0, 5, "recorded", "Thanks for checking in.")],
+    "safety_item": None,
+}
+
+_EMA_STRESS = {
+    "id": "ema_stress",
+    "title": "EMA",
+    "subtitle": "Stress",
+    "intro": "How stressed have you felt today?",
+    "options": [{"label": str(i), "value": i} for i in range(1, 6)],
+    "questions": ["Stress level (1-5, 5 is worse)"],
+    "max_score": 5,
+    "bands": [(0, 5, "recorded", "Thanks for checking in.")],
+    "safety_item": None,
+}
+
+_EMA_ENERGY = {
+    "id": "ema_energy",
+    "title": "EMA",
+    "subtitle": "Energy",
+    "intro": "How are your energy levels today?",
+    "options": [{"label": str(i), "value": i} for i in range(1, 6)],
+    "questions": ["Energy level (1-5, 5 is worse)"],
+    "max_score": 5,
+    "bands": [(0, 5, "recorded", "Thanks for checking in.")],
+    "safety_item": None,
+}
+
 # Registry. C-SSRS is registered separately once its official wording is verified.
-SCREENERS: Dict[str, dict] = {"phq9": _PHQ9, "gad7": _GAD7}
+SCREENERS: Dict[str, dict] = {
+    "phq9": _PHQ9, 
+    "gad7": _GAD7, 
+    "ema_sleep": _EMA_SLEEP, 
+    "ema_stress": _EMA_STRESS, 
+    "ema_energy": _EMA_ENERGY
+}
 
 
 def _public_def(d: dict) -> dict:

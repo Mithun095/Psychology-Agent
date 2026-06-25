@@ -31,7 +31,7 @@
 
 **Wave 4 — Memory / personalization (M)**
 - ✅ Semantic long-term memory retrieval over the user's own history (M) — Embeds each turn's summary into Pinecone using `user_id` as metadata filter, then semantic-searches during the `respond` node to weave past context into the response without bloating the prompt.
-- ⬜ EMA / JITAI between-session check-ins (M)
+- ✅ EMA / JITAI between-session check-ins (M) — added `EmaWidget` to the user's Profile/Dashboard that presents lightweight single-question check-ins (e.g. sleep, stress) that feed the trend dashboard and offer just-in-time nudges to open the chat if they score poorly.
 
 **Wave 5 — Integrations / UX (self-contained)**
 - ⬜ Calendar ICS invites for appointments (S, no OAuth)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — EMA check-ins — created `EmaWidget` component in React to serve random 1-question check-ins on the Profile page. Added `ema_sleep`, `ema_stress`, and `ema_energy` to the backend screener registry. Hooked the widget into the existing `/api/v1/screeners/{id}/submit` API so scores automatically populate the `ScreenerTrend` visualization.
 - 2026-06-25 — Semantic long-term memory — added `memory.py` to embed and query `Analysis.signals.summary` per turn in Pinecone. Injected `user_id` into `AgentState`. Updated `respond_node` to surface long-term memories relevant to the user's immediate query.
 - 2026-06-25 — Orchestration-level verification — added `supervisor.py` containing a `Verification` agent. Inserted `verify_node` at the end of the graph execution in `agent.py`. Used conditional edges to loop back to `triage` or `respond` if the supervisor finds the output didn't address the user properly, bounded to `max_revisions=2`. Passed `supervisor_feedback` into both agent prompts to enforce correction.
 - 2026-06-25 — Multi-criteria reply critic — added `clinical_ok` and `natural_ok` to `Critique` pydantic model, updated `_CRITIC_SYS` prompt, and added a bounded revise loop (`max_revisions=2`) in `finalize()`.

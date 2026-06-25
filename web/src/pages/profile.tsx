@@ -6,6 +6,7 @@ import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
 import { Profile, Consent, MoodLog } from '../lib/api';
 import { MoodTrend, ScreenerTrend } from '../components/Trends';
+import { EmaWidget } from '../components/EmaWidget';
 
 const MOODS = ['happy', 'content', 'hopeful', 'neutral', 'anxious', 'overwhelmed', 'sad', 'lonely', 'angry'];
 
@@ -42,6 +43,7 @@ export default function ProfilePage() {
   const [regions, setRegions] = useState<string[]>([]);
   const [regionDefault, setRegionDefault] = useState('india');
   const [savingRegion, setSavingRegion] = useState(false);
+  const [showEma, setShowEma] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -101,6 +103,10 @@ export default function ProfilePage() {
         <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
           {/* The card */}
           <div className="space-y-5">
+            {showEma && (
+              <EmaWidget onComplete={() => setShowEma(false)} />
+            )}
+
             <Card className="p-6">
               <div className="flex items-center justify-between">
                 <span className="eyebrow">Rolling summary</span>
