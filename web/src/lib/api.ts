@@ -262,6 +262,30 @@ export function cancelAppointment(id: string): Promise<Appointment> {
   return request(`/api/v1/appointments/${id}/cancel`, { method: 'POST', body: {} });
 }
 
+// ---------------------------------------------------------------- screeners
+export interface ScreenerDef {
+  id: string; title: string; subtitle: string; intro: string;
+  options: { label: string; value: number }[];
+  questions: string[];
+  max_score: number;
+}
+export interface ScreenerResult {
+  screener: string; title: string; answers: number[]; score: number;
+  max_score: number; severity: string; interpretation: string;
+  flagged: boolean;
+  crisis_resources?: string;
+  // History fields
+  id?: string; user_id?: string; created_at?: string;
+}
+export function getScreeners(): Promise<{ screeners: ScreenerDef[] }> { return request('/api/v1/screeners'); }
+export function submitScreener(screenerId: string, answers: number[]): Promise<ScreenerResult> {
+  return request(`/api/v1/screeners/${screenerId}/submit`, { method: 'POST', body: { answers } });
+}
+export function getScreenerResults(screenerId?: string): Promise<{ results: ScreenerResult[] }> {
+  const q = screenerId ? `?screener=${screenerId}` : '';
+  return request(`/api/v1/screeners/results${q}`);
+}
+
 // ---------------------------------------------------------------- admin
 export interface SystemMetrics {
   users: Record<string, number>;
