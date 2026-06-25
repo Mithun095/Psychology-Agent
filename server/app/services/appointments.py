@@ -86,6 +86,14 @@ async def _get(appt_id: str) -> dict:
     return doc
 
 
+async def get_appointment(appt_id: str, user_id: str) -> dict:
+    """Fetch an appointment if the user is authorized to view it."""
+    doc = await _get(appt_id)
+    if doc["user_id"] != user_id and doc["professional_id"] != user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
+    return (await _enrich([_clean(doc)]))[0]
+
+
 async def decide(appt_id: str, professional_id: str, new_status: str) -> dict:
     """Clinician confirms or declines a request for themselves."""
     if new_status not in (STATUS_CONFIRMED, STATUS_DECLINED):

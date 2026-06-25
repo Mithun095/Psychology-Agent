@@ -260,8 +260,13 @@ export function incomingAppointments(): Promise<Appointment[]> { return request(
 export function decideAppointment(id: string, decision: 'confirm' | 'decline'): Promise<Appointment> {
   return request(`/api/v1/appointments/${id}/${decision}`, { method: 'POST', body: {} });
 }
-export function cancelAppointment(id: string): Promise<Appointment> {
-  return request(`/api/v1/appointments/${id}/cancel`, { method: 'POST', body: {} });
+export function cancelAppointment(id: string): Promise<Appointment> { return request(`/api/v1/appointments/${id}/cancel`, { method: 'POST' }); }
+export function appointmentIcsUrl(id: string): string {
+  const t = localStorage.getItem('token');
+  // Need to append token if the endpoint requires auth and we are just using an href.
+  // Actually, standard hrefs in the browser won't attach Authorization header.
+  // Wait, our backend requires get_current_user which expects Authorization header.
+  return `${API_BASE}/api/v1/appointments/${id}/ics?token=${t || ''}`;
 }
 
 // ---------------------------------------------------------------- screeners

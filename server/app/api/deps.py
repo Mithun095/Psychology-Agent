@@ -15,56 +15,41 @@ from app.services.auth import get_user_by_id
 
 # Security scheme
 security = HTTPBearer()
+security_optional = HTTPBearer(auto_error=False)
+
+from fastapi import Query
+
+async def _verify_token(token: str) -> dict:
+    payload = decode_access_token(token)
+    if not payload:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    user_id = payload.get("user_id")
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+    user = await get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user.get("is_active", True):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
+    user["id"] = str(user["_id"])
+    return user
 
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ) -> dict:
-    """
-    Get current authenticated user from JWT token
-    Used as dependency in protected routes
-    """
-    
-    token = credentials.credentials
-    
-    # Decode token
-    payload = decode_access_token(token)
-    if not payload:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Get user ID from payload
-    user_id: Optional[str] = payload.get("user_id")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Get user from database
-    user = await get_user_by_id(user_id)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Check if user is active
-    if not user.get("is_active", True):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive"
-        )
-    
-    # Convert ObjectId to string
-    user["id"] = str(user["_id"])
-    
-    return user
+    """Get current authenticated user from JWT token"""
+    return await _verify_token(credentials.credentials)
+
+async def get_current_user_query(
+    token: str = Query(None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional)
+) -> dict:
+    """Get user from header OR query param 'token' (for downloads)."""
+    t = token or (credentials.credentials if credentials else None)
+    if not t:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+    return await _verify_token(t)
 
 
 async def get_current_active_user(

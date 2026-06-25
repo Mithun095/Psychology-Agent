@@ -95,7 +95,10 @@ export default function AppointmentsPage() {
                   <div className="flex items-center gap-3">
                     <Chip tone={statusTone(a.status)}>{a.status}</Chip>
                     {(a.status === 'requested' || a.status === 'confirmed') && (
-                      <button onClick={() => cancel(a.id)} className="text-[12px] font-medium text-signal hover:underline">Cancel</button>
+                      <div className="flex items-center gap-3">
+                        <a href={api.appointmentIcsUrl(a.id)} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</a>
+                        <button onClick={() => cancel(a.id)} className="text-[12px] font-medium text-signal hover:underline">Cancel</button>
+                      </div>
                     )}
                   </div>
                 </div>

@@ -34,7 +34,7 @@
 - ✅ EMA / JITAI between-session check-ins (M) — added `EmaWidget` to the user's Profile/Dashboard that presents lightweight single-question check-ins (e.g. sleep, stress) that feed the trend dashboard and offer just-in-time nudges to open the chat if they score poorly.
 
 **Wave 5 — Integrations / UX (self-contained)**
-- ⬜ Calendar ICS invites for appointments (S, no OAuth)
+- ✅ Calendar ICS invites for appointments (S, no OAuth) — Added a lightweight ICS endpoint `/api/v1/appointments/{id}/ics` that generates a `text/calendar` file on the fly, and wired up an "Add to calendar" download link on both the patient and clinician dashboard.
 - ⬜ Read-aloud / narration mode (S, browser TTS)
 - ⬜ Multilingual support (M)
 - ⬜ WCAG 2.2 AA accessibility pass (S)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Calendar ICS integration — added `get_ics` endpoint to appointments API to serve a `text/calendar` response. Updated `deps.py` to allow query param token passing for direct file downloads. Added "Add to calendar" link to UI on confirmed appointments.
 - 2026-06-25 — EMA check-ins — created `EmaWidget` component in React to serve random 1-question check-ins on the Profile page. Added `ema_sleep`, `ema_stress`, and `ema_energy` to the backend screener registry. Hooked the widget into the existing `/api/v1/screeners/{id}/submit` API so scores automatically populate the `ScreenerTrend` visualization.
 - 2026-06-25 — Semantic long-term memory — added `memory.py` to embed and query `Analysis.signals.summary` per turn in Pinecone. Injected `user_id` into `AgentState`. Updated `respond_node` to surface long-term memories relevant to the user's immediate query.
 - 2026-06-25 — Orchestration-level verification — added `supervisor.py` containing a `Verification` agent. Inserted `verify_node` at the end of the graph execution in `agent.py`. Used conditional edges to loop back to `triage` or `respond` if the supervisor finds the output didn't address the user properly, bounded to `max_revisions=2`. Passed `supervisor_feedback` into both agent prompts to enforce correction.

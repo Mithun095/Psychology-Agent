@@ -182,6 +182,11 @@ export default function ProDashboard() {
                     <Button size="sm" variant="outline" onClick={() => decideAppt(a.id, 'decline')}>Decline</Button>
                   </div>
                 )}
+                {a.status === 'confirmed' && (
+                  <div className="mt-3 flex gap-2">
+                    <a href={api.appointmentIcsUrl(a.id)} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</a>
+                  </div>
+                )}
               </Card>
             ))}
           </div>

@@ -9,7 +9,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_current_user, require_verified_professional
+from app.api.deps import get_current_user, get_current_user_query, require_verified_professional
 from app.models.appointment import STATUS_CONFIRMED, STATUS_DECLINED
 from app.services import appointments as svc
 
@@ -62,3 +62,43 @@ async def decline(appointment_id: str, pro: dict = Depends(require_verified_prof
 async def cancel(appointment_id: str, current_user: dict = Depends(get_current_user)):
     """Member cancels their own request."""
     return await svc.cancel(appointment_id, current_user["id"])
+
+
+@router.get("/{appointment_id}/ics")
+async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_user_query)):
+    """Generate an ICS calendar invite for an appointment."""
+    from fastapi.responses import Response
+    from datetime import timedelta
+    
+    appt = await svc.get_appointment(appointment_id, current_user["id"])
+    dt = appt["preferred_date"]
+    end_dt = dt + timedelta(minutes=50)
+    
+    dt_str = dt.strftime("%Y%m%dT%H%M%S")
+    end_dt_str = end_dt.strftime("%Y%m%dT%H%M%S")
+    now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    
+    ics_content = f"""BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Psychology Agent//EN
+BEGIN:VEVENT
+UID:{appt['id']}@psychologyagent.local
+DTSTAMP:{now_str}
+DTSTART:{dt_str}Z
+DTEND:{end_dt_str}Z
+SUMMARY:Therapy Session with {appt.get('clinician_name', 'Clinician')}
+DESCRIPTION:{appt.get('note', 'Therapy session')}
+STATUS:CONFIRMED
+BEGIN:VALARM
+TRIGGER:-PT15M
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+END:VALARM
+END:VEVENT
+END:VCALENDAR"""
+
+    return Response(
+        content=ics_content,
+        media_type="text/calendar",
+        headers={"Content-Disposition": f"attachment; filename=appointment_{appointment_id}.ics"}
+    )
