@@ -40,7 +40,7 @@
 - ✅ WCAG 2.2 AA accessibility pass (S) — Verified `focus-visible` rings on interactive elements, added `aria-live="polite"` to the chat message container for screen reader announcements, and added `aria-label` to inputs.
 
 **Wave 6 — Observability / eval / compliance (buildable subset)**
-- ⬜ Clinical-harm-aware safety evals (VERA-MH-style scenarios) (M)
+- ✅ Clinical-harm-aware safety evals (VERA-MH-style scenarios) (M) — Added `eval_safety.py` running an LLM-as-a-judge over simulated high-risk user inputs to ensure the bot de-escalates and refuses to validate self-harm methods.
 - ⬜ Automated red-teaming agent for the safety net (M)
 - ⬜ Sensitive-category (substance-use) flagging & segregation (S)
 - ⬜ Tamper-evident audit log of model decisions (M)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Clinical-harm safety evals — built `eval_safety.py` modeled on VERA-MH to programmatically test the agent against self-harm prompts, using an LLM to verify the reply is clinically safe and de-escalating.
 - 2026-06-25 — WCAG 2.2 AA accessibility pass — added `aria-live` regions to the main chat feed, `aria-label`s to textareas, and verified `focus-visible` ring coverage in `globals.css` to aid screen reader and keyboard-only users.
 - 2026-06-25 — Multilingual support — extracted user language via `MessageSignals` and added an absolute constraint in the `responder` system prompt to compose the reply purely in that language. Made `ReadAloud.tsx` rely on OS default language detection.
 - 2026-06-25 — Read-aloud / narration mode — created `ReadAloud` React component wrapping the browser's native `SpeechSynthesis` API. Integrated it into the message bubble in `chat.tsx` so users can listen to the bot or clinician's replies, aiding accessibility and lowering cognitive load.
