@@ -55,6 +55,7 @@ from core.responder import compose  # noqa: E402
 class AgentState(TypedDict):
     messages: Annotated[List[BaseMessage], add_messages]
     session_id: str
+    user_id: Optional[str]
     # Analyzer outputs (kept as primitives/enum values for easy serialization)
     current_mood: MoodType
     crisis_level: CrisisLevel
@@ -110,6 +111,11 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     if guard.category == GuardCategory.SELF_HARM_METHODS:
         result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
         result.safety.requires_human = True
+
+    user_id = state.get("user_id")
+    if user_id and result.signals.summary:
+        from core.memory import memory_store
+        memory_store.store_memory(user_id, result.signals.summary)
 
     return {
         "current_mood": result.signals.mood,
@@ -191,7 +197,9 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 triage_action=action, guard_category=guard_category,
                 profile_context=state.get("profile_context", ""),
                 region=state.get("region") or settings.default_region,
+                supervisor_feedback=state.get("supervisor_feedback", ""),
                 model=compose_model,
+                user_id=state.get("user_id"),
             )
             # Reply Critic: a second thinking model reviews/revises the draft. It adds a
             # full reasoning round-trip, so we reserve it for turns where the extra
@@ -282,10 +290,11 @@ def get_agent() -> StateGraph:
     return _agent
 
 
-def create_initial_state(session_id: str) -> AgentState:
+def create_initial_state(session_id: str, user_id: Optional[str] = None) -> AgentState:
     return AgentState(
         messages=[],
         session_id=session_id,
+        user_id=user_id,
         current_mood=MoodType.NEUTRAL,
         crisis_level=CrisisLevel.NONE,
         requires_human=False,

@@ -102,6 +102,7 @@ async def compose(
     region: str = "india",
     supervisor_feedback: str = "",
     model: Optional[str] = None,
+    user_id: Optional[str] = None,
 ) -> str:
     """Compose the assistant's reply for this turn.
 
@@ -129,6 +130,23 @@ async def compose(
             f"Your previous draft was rejected by the orchestration supervisor. Reason: {supervisor_feedback}\n"
             f"You MUST adjust your reply to address this feedback."
         )
+
+    if user_id:
+        from core.memory import memory_store
+        user_query = ""
+        for m in reversed(messages):
+            if getattr(m, "type", "") == "human":
+                user_query = m.content
+                break
+        
+        memories = memory_store.retrieve_memories(user_id, user_query)
+        if memories:
+            context_blocks.append(
+                "## Past Context (Long-Term Memory)\n"
+                "You remember the following things the user shared in the past:\n"
+                + "\n".join(f"- {m}" for m in memories) + "\n"
+                "Use this only if it naturally relates to their current message to show continuity. Don't force it."
+            )
 
     # Continuity: what we remember about this person from past conversations.
     # Only offered at the very START of a session (later turns have the live history

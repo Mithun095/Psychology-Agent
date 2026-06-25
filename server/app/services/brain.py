@@ -103,7 +103,8 @@ async def process_message(
     should_escalate, requires_human, triage_action, intent, analysis).
     """
     prior = _to_messages(history)
-    state = create_initial_state(str(uuid.uuid4()))
+    user_id = profile.get("user_id") if profile else None
+    state = create_initial_state(str(uuid.uuid4()), user_id=user_id)
     state["messages"] = prior
     state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
     state["profile_context"] = _profile_context(profile)

@@ -30,7 +30,7 @@
 - ✅ Orchestration-level verification & targeted replanning (M) — Added `supervisor.py` and a `verify` node in the main LangGraph that cross-checks the selected triage action and drafted reply against the detected clinical signals. If it finds a gap (e.g. ignored a crisis), it triggers a bounded re-plan targeting either the `triage` or `respond` node.
 
 **Wave 4 — Memory / personalization (M)**
-- ⬜ Semantic long-term memory retrieval over the user's own history (M)
+- ✅ Semantic long-term memory retrieval over the user's own history (M) — Embeds each turn's summary into Pinecone using `user_id` as metadata filter, then semantic-searches during the `respond` node to weave past context into the response without bloating the prompt.
 - ⬜ EMA / JITAI between-session check-ins (M)
 
 **Wave 5 — Integrations / UX (self-contained)**
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Semantic long-term memory — added `memory.py` to embed and query `Analysis.signals.summary` per turn in Pinecone. Injected `user_id` into `AgentState`. Updated `respond_node` to surface long-term memories relevant to the user's immediate query.
 - 2026-06-25 — Orchestration-level verification — added `supervisor.py` containing a `Verification` agent. Inserted `verify_node` at the end of the graph execution in `agent.py`. Used conditional edges to loop back to `triage` or `respond` if the supervisor finds the output didn't address the user properly, bounded to `max_revisions=2`. Passed `supervisor_feedback` into both agent prompts to enforce correction.
 - 2026-06-25 — Multi-criteria reply critic — added `clinical_ok` and `natural_ok` to `Critique` pydantic model, updated `_CRITIC_SYS` prompt, and added a bounded revise loop (`max_revisions=2`) in `finalize()`.
 - 2026-06-25 — Self-consistency on triage — updated `decide` in `core/triage.py` to sample the LLM 3 times concurrently via `asyncio.gather`. Added `max` reduction over `_ACTION_ORDER` to guarantee the most severe proposed action is selected, plus trace logging of all sampled actions.
