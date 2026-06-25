@@ -22,7 +22,7 @@
 **Wave 2 — Clinical safety, structured (M)**
 - 🚧 Evidence-based screeners PHQ-9 / GAD-7 / C-SSRS (M) — ✅ engine + PHQ-9 + GAD-7 scoring/bands + storage + API + safety bridge (item-9 flag → crisis resources + risk). ✅ frontend flow (picker → question wizard → scored result + crisis banner). ⬜ C-SSRS (verifying official wording).
 - ✅ Stanley-Brown Safety Plan builder (M) — backend CRUD + versioning, 6-step template, and a guided frontend wizard with a dashboard to view the active plan.
-- ⬜ Longitudinal symptom tracking + trend dashboard (M)
+- ✅ Longitudinal symptom tracking + trend dashboard (M) — visualizes screener score trajectories as SVG line charts for the user (Profile page) and the clinician (Dashboard).
 
 **Wave 3 — Multi-agent reliability (M) — each gated behind the same risk/ambiguity check, so common-case latency stays flat**
 - ⬜ Self-consistency on the safety/triage path (M)
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Longitudinal symptom tracking + trend dashboard — added `ScreenerTrend` SVG charting component. Embedded in user's Profile page alongside `MoodTrend`. Attached `screener_history` and `safety_plan` to the clinician's `view_profile` API so the Pro Dashboard can render the user's safety plan and symptom trajectories. tsc clean.
 - 2026-06-25 — Stanley-Brown Safety Plan builder — backend data model (`SafetyPlanModel`), service layer with versioning, API routes (`/api/v1/safety-plan`), and frontend flow (`safety-plan.tsx`) with a 6-step guided wizard and a dashboard to view the active plan. Added `Safety Plan` to nav. tsc clean.
 - 2026-06-25 — Screener frontend flow — full screener UI: picker dashboard (shows available screeners + last result), step-by-step question wizard with animated progress bar, scored result screen with SVG ring chart + severity interpretation, crisis resources banner when flagged; `Check-in` nav item in Shell; API client functions for screeners. tsc clean.
 - 2026-06-25 — Out-of-KB abstain — when intent=information and retrieval returns nothing (RAG off or empty), the composer gets an explicit "don't state unverified specifics, be honest about limits" block. Gating verified (present on info turns, absent on vent turns).

@@ -5,6 +5,7 @@ import { Button, Card, Chip, Banner, Spinner, Input, Label, cx } from '../compon
 import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
 import { Profile, Consent, MoodLog } from '../lib/api';
+import { MoodTrend, ScreenerTrend } from '../components/Trends';
 
 const MOODS = ['happy', 'content', 'hopeful', 'neutral', 'anxious', 'overwhelmed', 'sad', 'lonely', 'angry'];
 
@@ -20,19 +21,7 @@ function riskTone(level?: string): 'neutral' | 'primary' | 'warm' | 'signal' {
   return 'neutral';
 }
 
-function MoodTrend({ points }: { points: Profile['mood_trend'] }) {
-  const recent = points.slice(-24);
-  if (recent.length === 0) return <p className="text-[13px] text-muted">No readings yet — they’ll build as you talk.</p>;
-  return (
-    <div className="flex h-16 items-end gap-1">
-      {recent.map((p, i) => {
-        const h = Math.round(12 + ((p.valence + 1) / 2) * 40); // valence -1..1 → 12..52px
-        const tone = p.valence > 0.2 ? 'bg-primary' : p.valence < -0.2 ? 'bg-warm' : 'bg-mind';
-        return <div key={i} title={`${p.mood} (${p.valence.toFixed(1)})`} className={cx('w-2 rounded-full', tone)} style={{ height: h }} />;
-      })}
-    </div>
-  );
-}
+// Deleted inline components since they are now in Trends.tsx
 
 export default function ProfilePage() {
   const { user, logout } = useRequireAuth();
@@ -41,6 +30,7 @@ export default function ProfilePage() {
   const [consents, setConsents] = useState<Consent[]>([]);
   const [logs, setLogs] = useState<Array<{ accessor_role: string; resource: string; at: string }>>([]);
   const [journal, setJournal] = useState<MoodLog[]>([]);
+  const [screenerHistory, setScreenerHistory] = useState<api.ScreenerResult[]>([]);
   const [pickMood, setPickMood] = useState('');
   const [moodNote, setMoodNote] = useState('');
   const [logging, setLogging] = useState(false);
@@ -55,9 +45,12 @@ export default function ProfilePage() {
 
   const load = useCallback(async () => {
     try {
-      const [p, c, l, j, r] = await Promise.all([api.getMyProfile(), api.listMyConsents(), api.getAccessLogs(), api.getMoodJournal(), api.getRegions()]);
+      const [p, c, l, j, r, s] = await Promise.all([
+        api.getMyProfile(), api.listMyConsents(), api.getAccessLogs(), 
+        api.getMoodJournal(), api.getRegions(), api.getScreenerResults()
+      ]);
       setProfile(p); setConsents(c); setLogs(l); setJournal(j);
-      setRegions(r.regions); setRegionDefault(r.default);
+      setRegions(r.regions); setRegionDefault(r.default); setScreenerHistory(s.results);
     } finally { setLoading(false); }
   }, []);
 
@@ -117,6 +110,11 @@ export default function ProfilePage() {
                 {profile?.rolling_summary || 'Nothing yet. After a few messages, a quiet summary of what you’re going through will appear here.'}
               </p>
               <div className="mt-4 text-[12px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? ` · updated ${new Date(profile.updated_at).toLocaleString()}` : ''}</div>
+            </Card>
+
+            <Card className="p-6">
+              <span className="eyebrow">Screener scores</span>
+              <div className="mt-3"><ScreenerTrend results={screenerHistory} /></div>
             </Card>
 
             <Card className="p-6">

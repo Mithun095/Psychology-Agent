@@ -69,6 +69,8 @@ export interface Profile {
   turn_count: number;
   region?: string | null;
   updated_at?: string;
+  screener_history?: ScreenerResult[];
+  safety_plan?: SafetyPlan | null;
 }
 
 export interface Consent {

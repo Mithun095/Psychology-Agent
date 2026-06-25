@@ -82,7 +82,14 @@ async def view_profile(professional: dict, user_id: str) -> dict:
         )
     await consent_svc.log_access(professional["id"], professional.get("role", "professional"),
                                  user_id, SCOPE_PROFILE)
-    return await get_or_create_profile(user_id)
+    
+    from app.services.screeners import list_results as list_screener_results
+    from app.services.safety_plan import get_active_plan
+
+    profile = await get_or_create_profile(user_id)
+    profile["screener_history"] = await list_screener_results(user_id)
+    profile["safety_plan"] = await get_active_plan(user_id)
+    return profile
 
 
 async def view_transcript(professional: dict, session_id: str) -> dict:

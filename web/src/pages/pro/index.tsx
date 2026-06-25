@@ -4,6 +4,7 @@ import { Button, Card, Chip, Banner, Spinner, Input, cx } from '../../components
 import { useRequireAuth } from '../../lib/auth';
 import * as api from '../../lib/api';
 import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
+import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
@@ -257,6 +258,35 @@ export default function ProDashboard() {
                       <ul className="mt-1.5 space-y-1">{clientProfile.key_facts.map((f, i) => <li key={i} className="flex gap-2 text-[13px]"><span className="text-primary">•</span>{f}</li>)}</ul>
                     </div>
                   )}
+                  {clientProfile.safety_plan && (
+                    <div className="mt-6 border-t border-line pt-4">
+                      <span className="eyebrow">Safety Plan</span>
+                      <div className="mt-3 space-y-3">
+                        {clientProfile.safety_plan.steps.map(step => (
+                          <div key={step.step_number} className="text-[13px]">
+                            <span className="font-semibold text-ink">{step.step_number}. {step.title}</span>
+                            {step.items.length > 0 ? (
+                              <ul className="mt-1 space-y-1 pl-4">
+                                {step.items.map((item, i) => <li key={i} className="text-muted list-disc">{item}</li>)}
+                              </ul>
+                            ) : (
+                              <p className="mt-1 pl-4 text-muted italic">No items</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="mt-6 grid gap-5 sm:grid-cols-2 border-t border-line pt-4">
+                    <div>
+                      <span className="eyebrow">Mood trend</span>
+                      <div className="mt-3"><MoodTrend points={clientProfile.mood_trend || []} /></div>
+                    </div>
+                    <div>
+                      <span className="eyebrow">Screener scores</span>
+                      <div className="mt-3"><ScreenerTrend results={clientProfile.screener_history || []} /></div>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <p className="mt-4 text-[13px] text-muted">You don’t have consent to view this client’s card.</p>
