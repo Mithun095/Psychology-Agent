@@ -22,7 +22,11 @@ from prompts.system import (
     MoodType as PromptMoodType,
     CrisisLevel as PromptCrisisLevel,
 )
-from prompts.templates import format_crisis_resources, RESPONSE_TEMPLATES
+from prompts.templates import (
+    format_crisis_resources,
+    CRISIS_COPING_AND_SAFETY,
+    RESPONSE_TEMPLATES,
+)
 
 try:
     from rag.retriever import get_rag_context
@@ -103,7 +107,8 @@ async def compose(
     # Crisis: deterministic, safe template (no LLM in the loop).
     if risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
         return RESPONSE_TEMPLATES["crisis_immediate"].format(
-            crisis_resources=format_crisis_resources(region)
+            crisis_resources=format_crisis_resources(region),
+            coping_and_safety=CRISIS_COPING_AND_SAFETY,
         )
 
     phase = phase_for_turn(turn_count)

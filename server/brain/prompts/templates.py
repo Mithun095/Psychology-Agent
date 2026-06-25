@@ -223,6 +223,24 @@ def normalize_region(region: Optional[str]) -> str:
     return _REGION_ALIASES.get(key, "international")
 
 
+# Brief means-restriction + immediate-coping language for the crisis template.
+# Drawn from the Safety Planning Intervention (Stanley-Brown / SPRC): get through
+# the moment, lean on a person, and put time + distance between the person and any
+# means of harm. Deliberately names NO methods, makes no promises, invents nothing.
+CRISIS_COPING_AND_SAFETY = (
+    "**Right now, let's get through this moment together:**\n"
+    "- Breathe with me: in slowly for 4 seconds, hold for 4, out for 4. A few rounds "
+    "of that tells your body it's safe.\n"
+    "- If you can, reach out to one person you trust and let them be with you — even "
+    "just on the phone. You don't have to carry this by yourself.\n"
+    "- If anything is within reach that you could use to hurt yourself, would you move "
+    "away from it, or ask someone to hold onto it for now? Putting a little distance "
+    "and time between you and this moment really does help the urge ease.\n\n"
+    "You don't have to feel okay right now — you just have to stay safe through the next "
+    "few minutes. I'm right here with you."
+)
+
+
 def format_crisis_resources(region: str = "india") -> str:
     """Format crisis resources for a specific region (region is normalized here)."""
     region = normalize_region(region)
@@ -256,6 +274,8 @@ How are you feeling today?""",
     "crisis_immediate": """I'm really concerned about what you've shared, and I need you to know that you matter. What you're feeling right now is real and overwhelming, but please don't face this alone.
 
 {crisis_resources}
+
+{coping_and_safety}
 
 Would you be willing to reach out to one of these helplines right now? They have trained counselors who can help in ways I can't. I'll still be here, but your safety comes first.""",
 
