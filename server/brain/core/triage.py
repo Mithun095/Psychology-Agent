@@ -163,12 +163,27 @@ async def decide(
 
     try:
         with trace.label("triage"):
-            decision = await get_llm().astructured(
-                [SystemMessage(content=_TRIAGE_SYS),
-                 HumanMessage(content=_analysis_brief(analysis, turn_count))],
-                TriageDecision,
-                model=settings.groq_triage_model,
-            )
+            import asyncio
+            # Self-consistency: sample N=3 times and take the most severe verdict
+            tasks = [
+                get_llm().astructured(
+                    [SystemMessage(content=_TRIAGE_SYS),
+                     HumanMessage(content=_analysis_brief(analysis, turn_count))],
+                    TriageDecision,
+                    model=settings.groq_triage_model,
+                )
+                for _ in range(3)
+            ]
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+            
+            valid_decisions = [r for r in results if isinstance(r, TriageDecision)]
+            if not valid_decisions:
+                raise Exception("All triage samples failed")
+                
+            decision = max(valid_decisions, key=lambda d: _ACTION_ORDER.index(d.action))
+            if len(valid_decisions) > 1:
+                actions = [d.action.value for d in valid_decisions]
+                trace.event("triage", f"self-consistency samples ({len(valid_decisions)}): {actions} → selected {decision.action.value}")
     except Exception as e:  # noqa: BLE001
         print(f"⚠ triage agent error: {e}")
         return TriageDecision(action=floor, rationale="Deterministic triage (LLM unavailable).", confidence=0.6)
