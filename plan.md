@@ -35,7 +35,7 @@
 
 **Wave 5 — Integrations / UX (self-contained)**
 - ✅ Calendar ICS invites for appointments (S, no OAuth) — Added a lightweight ICS endpoint `/api/v1/appointments/{id}/ics` that generates a `text/calendar` file on the fly, and wired up an "Add to calendar" download link on both the patient and clinician dashboard.
-- ⬜ Read-aloud / narration mode (S, browser TTS)
+- ✅ Read-aloud / narration mode (S, browser TTS) — Added a lightweight `ReadAloud` component using the native `SpeechSynthesis` API to provide voice narration for bot and clinician messages without external API costs or latency.
 - ⬜ Multilingual support (M)
 - ⬜ WCAG 2.2 AA accessibility pass (S)
 
@@ -54,6 +54,7 @@
 
 ### Build log
 <!-- newest first; one line per shipped feature: date — feature — commit -->
+- 2026-06-25 — Read-aloud / narration mode — created `ReadAloud` React component wrapping the browser's native `SpeechSynthesis` API. Integrated it into the message bubble in `chat.tsx` so users can listen to the bot or clinician's replies, aiding accessibility and lowering cognitive load.
 - 2026-06-25 — Calendar ICS integration — added `get_ics` endpoint to appointments API to serve a `text/calendar` response. Updated `deps.py` to allow query param token passing for direct file downloads. Added "Add to calendar" link to UI on confirmed appointments.
 - 2026-06-25 — EMA check-ins — created `EmaWidget` component in React to serve random 1-question check-ins on the Profile page. Added `ema_sleep`, `ema_stress`, and `ema_energy` to the backend screener registry. Hooked the widget into the existing `/api/v1/screeners/{id}/submit` API so scores automatically populate the `ScreenerTrend` visualization.
 - 2026-06-25 — Semantic long-term memory — added `memory.py` to embed and query `Analysis.signals.summary` per turn in Pinecone. Injected `user_id` into `AgentState`. Updated `respond_node` to surface long-term memories relevant to the user's immediate query.

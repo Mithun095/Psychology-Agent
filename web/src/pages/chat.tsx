@@ -4,6 +4,7 @@ import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
 import { AgentOrchestra } from '../components/AgentOrchestra';
 import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
+import { ReadAloud } from '../components/ReadAloud';
 import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
 
@@ -238,7 +239,14 @@ export default function ChatPage() {
                   {m.sender === 'professional' && <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm">Clinician</div>}
                   {m.sender === 'user'
                     ? <p className="whitespace-pre-wrap">{m.content}</p>
-                    : <RichText text={m.content} />}
+                    : (
+                      <div>
+                        <RichText text={m.content} />
+                        <div className="mt-2 flex justify-end">
+                          <ReadAloud text={m.content} />
+                        </div>
+                      </div>
+                    )}
                 </div>
               </div>
             ))}
