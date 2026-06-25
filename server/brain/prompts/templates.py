@@ -5,6 +5,7 @@ Pre-crafted empathetic responses, grounding exercises, and crisis resources
 that can be inserted or adapted in agent responses.
 """
 
+import re
 from typing import Dict, List, Optional
 
 
@@ -178,6 +179,36 @@ _REGION_ALIASES: Dict[str, str] = {
 }
 
 
+# --- one-tap deep links --------------------------------------------------
+# Turn a free-form contact string into markdown with a tappable tel:/sms:/url
+# link, so a person in crisis can reach help in one tap. The chat renderer
+# only allows tel:/sms:/http(s)/mailto schemes, so this is safe.
+_URL_RE = re.compile(r"(https?://[^\s)]+)")
+_TEXT_TO_RE = re.compile(r"^(.*\bto\s+)(\d{3,6})(\b.*)$", re.IGNORECASE)
+_PHONE_LEAD_RE = re.compile(r"^\s*(\+?\d[\d\s\-]*\d|\+?\d)")
+
+
+def _linkify_contact(contact: str) -> str:
+    """Wrap the actionable part of a contact line in a markdown deep link."""
+    c = contact.strip()
+    # A web resource → link the URL.
+    if _URL_RE.search(c):
+        return _URL_RE.sub(lambda m: f"[{m.group(1)}]({m.group(1)})", c)
+    # "Text HOME to 741741" → tap the shortcode to open a text message.
+    if c.lower().startswith("text"):
+        m = _TEXT_TO_RE.match(c)
+        if m:
+            code = m.group(2)
+            return f"{m.group(1)}[{code}](sms:{code}){m.group(3)}"
+    # A leading phone number → tap to call.
+    m = _PHONE_LEAD_RE.match(c)
+    if m:
+        display = m.group(1).strip()
+        tel = re.sub(r"[^\d+]", "", display)
+        return f"[{display}](tel:{tel}){c[m.end():]}"
+    return c
+
+
 def normalize_region(region: Optional[str]) -> str:
     """Map a free-form region string to a canonical CRISIS_RESOURCES key.
 
@@ -200,13 +231,13 @@ def format_crisis_resources(region: str = "india") -> str:
 
     lines = [f"🆘 **Crisis Resources ({label}):**"]
     for name, contact in resources.items():
-        lines.append(f"- {name}: {contact}")
+        lines.append(f"- {name}: {_linkify_contact(contact)}")
 
     # Always add international as a safety net.
     if region != "international":
         lines.append("\n🌍 **International Resources:**")
         for name, contact in CRISIS_RESOURCES["international"].items():
-            lines.append(f"- {name}: {contact}")
+            lines.append(f"- {name}: {_linkify_contact(contact)}")
 
     return "\n".join(lines)
 
