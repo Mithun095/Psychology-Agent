@@ -325,13 +325,16 @@ async def run_agent(
 ) -> Dict[str, Any]:
     """Run the multi-agent pipeline for one user message."""
     agent = get_agent()
-    t = trace.new_trace()  # request-scoped multi-agent trace
-
+    request_id = str(uuid.uuid4())
+    
     if existing_state:
         state = dict(existing_state)
+        session_id = state.get("session_id", session_id or str(uuid.uuid4()))
     else:
         session_id = session_id or str(uuid.uuid4())
         state = create_initial_state(session_id)
+        
+    t = trace.new_trace(session_id=session_id, request_id=request_id)  # request-scoped trace
 
     state["messages"] = list(state.get("messages", [])) + [HumanMessage(content=message)]
 

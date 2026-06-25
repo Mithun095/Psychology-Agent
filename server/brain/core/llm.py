@@ -171,7 +171,14 @@ class LLMRouter:
             try:
                 model_obj = self._groq(api_key, model, temperature, max_tokens)
                 resp = await model_obj.ainvoke(messages)
-                trace.record_call(model, idx, (time.perf_counter() - started) * 1000, True)
+                latency = (time.perf_counter() - started) * 1000
+                trace.record_call(model, idx, latency, True)
+                trace.record_audit(
+                    model=model,
+                    messages=messages,
+                    response=resp,
+                    latency_ms=latency
+                )
                 return resp
             except Exception as e:  # noqa: BLE001 - classified below
                 last_err = e

@@ -19,7 +19,7 @@ Usage:
 import contextvars
 import time
 from dataclasses import dataclass, field, asdict
-from typing import List, Optional
+from typing import List, Optional, Any
 
 from core.config import settings
 
@@ -44,6 +44,8 @@ class AgentEvent:
 
 @dataclass
 class AgentTrace:
+    session_id: str = ""
+    request_id: str = ""
     started_at: float = field(default_factory=time.time)
     steps: List[AgentStep] = field(default_factory=list)
     events: List[AgentEvent] = field(default_factory=list)
@@ -70,9 +72,9 @@ _trace: contextvars.ContextVar[Optional[AgentTrace]] = contextvars.ContextVar("t
 _label: contextvars.ContextVar[str] = contextvars.ContextVar("agent_label", default="llm")
 
 
-def new_trace() -> AgentTrace:
+def new_trace(session_id: str = "", request_id: str = "") -> AgentTrace:
     """Start (and install) a fresh trace for the current request."""
-    t = AgentTrace()
+    t = AgentTrace(session_id=session_id, request_id=request_id)
     _trace.set(t)
     return t
 
@@ -122,3 +124,43 @@ def event(agent: str, detail: str) -> None:
     t = _trace.get()
     if t is not None:
         t.event(agent, detail)
+
+def record_audit(model: str, messages: list, response: Any, latency_ms: int) -> None:
+    """Asynchronously persist an LLM audit record."""
+    if not settings.enable_trace:
+        return
+    t = _trace.get()
+    if t is None or not t.request_id:
+        return
+        
+    try:
+        from app.db import get_collection
+        from app.models.consent import ModelAuditLogModel
+        import asyncio
+        import json
+        
+        # very basic sanitization/serialization for the audit
+        try:
+            sanitized_in = str([{ "type": getattr(m, "type", "unknown"), "content": getattr(m, "content", "") } for m in messages])
+        except Exception:
+            sanitized_in = str(messages)
+            
+        try:
+            sanitized_out = response.content if hasattr(response, "content") else str(response)
+        except Exception:
+            sanitized_out = str(response)
+            
+        audit = ModelAuditLogModel(
+            request_id=t.request_id,
+            session_id=t.session_id,
+            agent=_label.get(),
+            model=model,
+            sanitized_input=sanitized_in,
+            sanitized_output=sanitized_out,
+            decision_metadata={"latency_ms": latency_ms}
+        )
+        
+        # Fire-and-forget DB insertion
+        asyncio.create_task(get_collection("audit_logs").insert_one(audit.model_dump(by_alias=True)))
+    except Exception as e:
+        print(f"Failed to record audit: {e}")

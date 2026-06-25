@@ -70,3 +70,22 @@ class AccessLogModel(BaseModel):
         populate_by_name = True
         arbitrary_types_allowed = True
         json_encoders = {ObjectId: str}
+
+class ModelAuditLogModel(BaseModel):
+    """An audit record of an LLM decision or data generation (collection: `audit_logs`)."""
+
+    id: Optional[PyObjectId] = Field(default_factory=PyObjectId, alias="_id")
+    request_id: str
+    user_id: Optional[str] = None
+    session_id: Optional[str] = None
+    agent: str
+    model: str
+    sanitized_input: str
+    sanitized_output: str
+    decision_metadata: dict = Field(default_factory=dict)
+    at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Config:
+        populate_by_name = True
+        arbitrary_types_allowed = True
+        json_encoders = {ObjectId: str}
