@@ -114,13 +114,13 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
 
     const clean = text.replace(/[#*`_~\[\]>]/g, '').replace(/\n+/g, ' ').slice(0, 2500);
     const u = new SpeechSynthesisUtterance(clean);
-    u.rate  = 1.1;  // slightly faster speech
+    u.rate  = 1.1;
     u.pitch = 1.0;
 
-    // Guard: only transition to 'ready' if we're still in 'aria' state.
-    // The VAD interrupt handler may have already called setC('ready') before onend fires.
+    // Guard: only transition to 'ready' if still in 'aria'.
+    // The interrupt handler may have already called setC('ready') before onend fires.
     const done = () => {
-      if (cvsRef.current === 'aria') setC('ready'); // triggers VAD restart via useEffect
+      if (cvsRef.current === 'aria') setC('ready');
     };
     u.onend   = done;
     u.onerror = (e) => {
@@ -128,8 +128,23 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       done();
     };
 
-    window.speechSynthesis.speak(u);
-    // Note: bars are animated by the VAD loop which now also runs during 'aria' state.
+    // In Brave (and some Chrome profiles), getVoices() returns [] on the first call.
+    // Calling speak() immediately causes a silent failure. Wait for voices to load.
+    let spoken = false;
+    const doSpeak = () => {
+      if (spoken) return;
+      spoken = true;
+      window.speechSynthesis.speak(u);
+    };
+
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length > 0) {
+      doSpeak();
+    } else {
+      window.speechSynthesis.addEventListener('voiceschanged', doSpeak, { once: true });
+      // Fallback: try anyway after 600ms even if voiceschanged never fires.
+      setTimeout(doSpeak, 600);
+    }
   }, []);
 
   /* ── transcription → send ───────────────────────────────────────────────── */
@@ -461,8 +476,8 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
         {/* TTS not supported notice */}
         {ttsError && (
           <p className="rounded-lg bg-amber-500/15 px-4 py-2 text-[12px] text-amber-300">
-            Voice reply unavailable — Brave shields may be blocking audio.{' '}
-            <span className="opacity-70">Lower shields for this site to enable it.</span>
+            Voice reply unavailable — your browser is blocking audio output.{' '}
+            <span className="opacity-70">Aria will still reply in text. Try Chrome or Edge for full voice mode.</span>
           </p>
         )}
       </div>
