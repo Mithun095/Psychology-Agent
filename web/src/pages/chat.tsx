@@ -10,7 +10,7 @@ import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
-interface Msg { id: string; sender: Sender; content: string }
+interface Msg { id: string; sender: Sender; content: string; isVoice?: boolean }
 interface Insight {
   mood?: string; crisis_level?: string; intent?: string;
   triage_action?: string; triage_rationale?: string; clinical_categories?: string[];
@@ -39,10 +39,8 @@ export default function ChatPage() {
   // separate `escalated` banner with hotlines.
   const consultSuggested = insight.triage_action === 'suggest_professional' || escalated;
 
-  const [voiceMode, setVoiceMode] = useState(false);
-  // When voice mode is on, each new agent reply is auto-read aloud.
-  const autoReadRef = useRef(false);
-  useEffect(() => { autoReadRef.current = voiceMode; }, [voiceMode]);
+  // After a voice message is sent, auto-read the next agent reply once.
+  const expectVoiceReplyRef = useRef(false);
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
@@ -95,11 +93,11 @@ export default function ChatPage() {
         setInsight(meta);
         setTrace(data.orchestration as Trace | undefined);
         if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
-        // Voice mode: auto-speak the reply.
-        if (autoReadRef.current && 'speechSynthesis' in window) {
+        // After a voice input, auto-read the reply once.
+        if (expectVoiceReplyRef.current && 'speechSynthesis' in window) {
+          expectVoiceReplyRef.current = false;
           window.speechSynthesis.cancel();
-          const clean = agentContent.replace(/[#*`_~]/g, '');
-          const u = new SpeechSynthesisUtterance(clean);
+          const u = new SpeechSynthesisUtterance(agentContent.replace(/[#*`_~]/g, ''));
           window.speechSynthesis.speak(u);
         }
       } else if (type === 'professional_message') {
@@ -195,21 +193,21 @@ export default function ChatPage() {
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
 
-  // Voice transcript handler: fill the input and auto-send in voice mode.
+  // Voice transcript: always auto-send, mark as voice, queue auto-read of reply.
   const onTranscript = useCallback((text: string) => {
-    setInput(text);
-    if (voiceMode) {
-      // Small delay so React can update the input state before we send.
-      setTimeout(() => {
-        const socket = socketRef.current;
-        if (!socket || socket.readyState !== WebSocket.OPEN) return;
-        setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
-        setInput('');
-        setThinking(true);
-        socket.send(JSON.stringify({ content: text }));
-      }, 50);
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      reconnect();
+      setInput(text); // fallback — keep text in box if socket not ready
+      return;
     }
-  }, [voiceMode]);
+    setMessages(m => [...m, { id: uid(), sender: 'user', content: text, isVoice: true }]);
+    setInput('');
+    if (!humanControlled) setThinking(true);
+    expectVoiceReplyRef.current = true;
+    socket.send(JSON.stringify({ content: text }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [humanControlled]);
 
   const onBooked = (name: string) => {
     setShowConsult(false);
@@ -268,7 +266,17 @@ export default function ChatPage() {
                   m.sender === 'professional' && 'rounded-bl-md border border-warm/30 bg-warm-soft text-[#5e3a10]')}>
                   {m.sender === 'professional' && <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm">Clinician</div>}
                   {m.sender === 'user'
-                    ? <p className="whitespace-pre-wrap">{m.content}</p>
+                    ? (
+                      <p className="whitespace-pre-wrap">
+                        {m.isVoice && (
+                          <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-white/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider align-middle">
+                            <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/></svg>
+                            voice
+                          </span>
+                        )}
+                        {m.content}
+                      </p>
+                    )
                     : (
                       <div>
                         <RichText text={m.content} />
@@ -291,36 +299,22 @@ export default function ChatPage() {
           {/* Composer */}
           <div className="mt-3">
             <div className="card flex items-end gap-2 p-2">
-              <VoiceInput
-                onTranscript={onTranscript}
-                voiceMode={voiceMode}
-                disabled={!!fatal || thinking}
-              />
               <textarea
                 aria-label="Message text"
                 value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
                 onFocus={reconnect}
                 rows={1} placeholder={
                   connected
-                    ? (voiceMode ? 'Voice mode - hold mic to speak' : 'Share what is on your mind...')
-                    : (reconnecting ? 'Reconnecting...' : 'Connecting...')
+                    ? 'Share what is on your mind…'
+                    : (reconnecting ? 'Reconnecting…' : 'Connecting…')
                 }
                 disabled={!!fatal}
                 className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-muted/60 focus:outline-none"
               />
-              {/* Voice mode toggle */}
-              <button
-                type="button"
-                onClick={() => setVoiceMode(v => !v)}
-                title={voiceMode ? 'Voice mode on - click to turn off' : 'Enable voice mode'}
-                aria-label={voiceMode ? 'Voice mode on - click to turn off' : 'Enable voice mode'}
-                className={cx(
-                  'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[13px] transition-colors',
-                  voiceMode ? 'bg-primary/10 text-primary' : 'text-muted hover:text-ink',
-                )}
-              >
-                {voiceMode ? String.fromCodePoint(0x1F50A) : String.fromCodePoint(0x1F508)}
-              </button>
+              <VoiceInput
+                onTranscript={onTranscript}
+                disabled={!!fatal || thinking}
+              />
               <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
             </div>
             <p className="mt-2 text-center text-[11px] text-muted">
