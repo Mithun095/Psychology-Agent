@@ -41,13 +41,13 @@ services:
     container_name: psychology-web
     ports:
       - "3000:3000"
-    # Hot-reload bind mount disabled (see note on the server service). Code is baked
-    # into the image at build time. To re-enable live code sync, share this folder in
-    # Docker Desktop File Sharing, then uncomment:
-    #   volumes:
-    #     - ./web:/app
-    #     - /app/node_modules
-    #     - /app/.next
+    # Live code sync enabled — works on native Linux Docker (no File Sharing restriction).
+    # node_modules and .next are anonymous volumes so the container's built copies are
+    # preserved and not overwritten by the host bind mount.
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+      - /app/.next
     environment:
       - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:8000
