@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 
 export function ReadAloud({ text }: { text: string }) {
-  const [playing, setPlaying]     = useState(false);
+  const [state, setState]       = useState<'idle' | 'loading' | 'playing' | 'blocked'>('idle');
   const [supported, setSupported] = useState(false);
-  const playingRef                = useRef(false);
-  const utterRef                  = useRef<SpeechSynthesisUtterance | null>(null);
+  const playingRef              = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -17,23 +16,31 @@ export function ReadAloud({ text }: { text: string }) {
   }, []);
 
   if (!supported) return null;
+  if (state === 'blocked') return (
+    <span className="rounded px-2 py-1 text-[11px] text-amber-500/80">
+      TTS blocked — lower Brave shields for localhost
+    </span>
+  );
+
+  const stop = () => {
+    window.speechSynthesis.cancel();
+    playingRef.current = false;
+    setState('idle');
+  };
 
   const toggle = () => {
-    if (playing) {
-      window.speechSynthesis.cancel();
-      playingRef.current = false;
-      setPlaying(false);
-      utterRef.current = null;
-      return;
-    }
+    if (state === 'playing') { stop(); return; }
+    if (state === 'loading') return;
 
     window.speechSynthesis.cancel();
+    setState('loading'); // immediate feedback
 
-    const cleanText = text.replace(/[#*`_~]/g, '');
+    const cleanText = text.replace(/[#*`_~\[\]>]/g, '').replace(/\n+/g, ' ');
     const u = new SpeechSynthesisUtterance(cleanText);
+    u.rate = 1.0;
 
-    // Guard: only call speak() once even if voiceschanged fires many times (Brave loads
-    // voices one-by-one and fires the event for each).
+    // spoken guard: even if voiceschanged fires many times (Brave loads one voice at a time),
+    // we only call speak() once per click.
     let spoken = false;
     const speak = () => {
       if (spoken) return;
@@ -41,23 +48,21 @@ export function ReadAloud({ text }: { text: string }) {
 
       u.onend = () => {
         playingRef.current = false;
-        utterRef.current   = null;
-        setPlaying(false);
+        setState('idle');
       };
       u.onerror = (e) => {
-        if (e.error === 'interrupted') {
-          // Expected when cancelled — not an error.
-        } else if (e.error === 'not-allowed' || e.error === 'synthesis-unavailable') {
-          // Brave (Aggressive shields) blocks TTS. Hide button so it doesn't reappear.
-          setSupported(false);
-        }
         playingRef.current = false;
-        utterRef.current   = null;
-        setPlaying(false);
+        if (e.error === 'interrupted') {
+          setState('idle');
+          return;
+        }
+        // Any other error (not-allowed, synthesis-failed, synthesis-unavailable, network…)
+        // means TTS doesn't work in this browser / with current settings.
+        setState('blocked');
       };
+
       playingRef.current = true;
-      utterRef.current   = u;
-      setPlaying(true);
+      setState('playing');
       window.speechSynthesis.speak(u);
     };
 
@@ -65,24 +70,29 @@ export function ReadAloud({ text }: { text: string }) {
     if (voices.length > 0) {
       speak();
     } else {
-      // { once: true } ensures onVoices is called exactly once even if voiceschanged
-      // fires repeatedly (Chrome/Brave emit it per-voice as voices load).
+      // Wait for voices to load. { once: true } prevents multiple fires (Brave/Chrome load
+      // voices one-by-one and each triggers voiceschanged).
       window.speechSynthesis.addEventListener('voiceschanged', speak, { once: true });
-      // Fallback if voiceschanged never fires (some Brave configs).
-      setTimeout(() => speak(), 400);
+      // Hard fallback: if voiceschanged never fires within 600ms (Brave strict mode),
+      // try anyway — speak() will either work or hit onerror → 'blocked' state.
+      setTimeout(speak, 600);
     }
   };
+
+  const label  = state === 'loading' ? '…' : state === 'playing' ? '⏹ Stop' : '▶ Listen';
+  const active = state === 'playing' || state === 'loading';
 
   return (
     <button
       onClick={toggle}
+      disabled={state === 'loading'}
       className={`flex items-center gap-1 rounded bg-transparent px-2 py-1 text-[11px] font-medium tracking-wide transition-colors ${
-        playing ? 'bg-primary/5 text-primary' : 'text-muted hover:bg-surface-hover hover:text-ink'
-      }`}
-      title={playing ? 'Stop reading' : 'Read aloud'}
-      aria-label={playing ? 'Stop reading aloud' : 'Read message aloud'}
+        active ? 'bg-primary/5 text-primary' : 'text-muted hover:bg-surface-hover hover:text-ink'
+      } disabled:cursor-wait`}
+      title={state === 'playing' ? 'Stop reading' : 'Read aloud'}
+      aria-label={state === 'playing' ? 'Stop reading aloud' : 'Read message aloud'}
     >
-      {playing ? '⏹ Stop' : '▶ Listen'}
+      {label}
     </button>
   );
 }
