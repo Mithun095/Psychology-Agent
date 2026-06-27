@@ -8,8 +8,6 @@ export function ReadAloud({ text }: { text: string }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    // Brave: speechSynthesis may exist but speak() is silently blocked in strict mode.
-    // We detect support by checking for the API + a functional speak method.
     if ('speechSynthesis' in window && typeof window.speechSynthesis.speak === 'function') {
       setSupported(true);
     }
@@ -29,23 +27,29 @@ export function ReadAloud({ text }: { text: string }) {
       return;
     }
 
-    // Cancel any in-progress speech (e.g., from another ReadAloud instance)
     window.speechSynthesis.cancel();
 
     const cleanText = text.replace(/[#*`_~]/g, '');
     const u = new SpeechSynthesisUtterance(cleanText);
 
-    // Ensure voices are loaded — Brave and Firefox sometimes need this
+    // Guard: only call speak() once even if voiceschanged fires many times (Brave loads
+    // voices one-by-one and fires the event for each).
+    let spoken = false;
     const speak = () => {
+      if (spoken) return;
+      spoken = true;
+
       u.onend = () => {
         playingRef.current = false;
         utterRef.current   = null;
         setPlaying(false);
       };
       u.onerror = (e) => {
-        // 'interrupted' is expected when cancelled; other errors = real failure
-        if (e.error !== 'interrupted') {
-          console.warn('ReadAloud TTS error:', e.error);
+        if (e.error === 'interrupted') {
+          // Expected when cancelled — not an error.
+        } else if (e.error === 'not-allowed' || e.error === 'synthesis-unavailable') {
+          // Brave (Aggressive shields) blocks TTS. Hide button so it doesn't reappear.
+          setSupported(false);
         }
         playingRef.current = false;
         utterRef.current   = null;
@@ -57,21 +61,15 @@ export function ReadAloud({ text }: { text: string }) {
       window.speechSynthesis.speak(u);
     };
 
-    // If voices aren't ready yet (first call in some browsers), wait for voiceschanged
     const voices = window.speechSynthesis.getVoices();
     if (voices.length > 0) {
       speak();
     } else {
-      const onVoices = () => {
-        window.speechSynthesis.removeEventListener('voiceschanged', onVoices);
-        speak();
-      };
-      window.speechSynthesis.addEventListener('voiceschanged', onVoices);
-      // Fallback: if voiceschanged never fires (Brave strict mode), speak anyway after 300ms
-      setTimeout(() => {
-        window.speechSynthesis.removeEventListener('voiceschanged', onVoices);
-        if (!playingRef.current) speak();
-      }, 300);
+      // { once: true } ensures onVoices is called exactly once even if voiceschanged
+      // fires repeatedly (Chrome/Brave emit it per-voice as voices load).
+      window.speechSynthesis.addEventListener('voiceschanged', speak, { once: true });
+      // Fallback if voiceschanged never fires (some Brave configs).
+      setTimeout(() => speak(), 400);
     }
   };
 
