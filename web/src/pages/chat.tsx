@@ -7,7 +7,7 @@ import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, sendChatMessage, Trace } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 interface Msg { id: string; sender: Sender; content: string; isVoice?: boolean }
@@ -171,20 +171,52 @@ export default function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
     if (!text || thinking) return;
     const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      // Dropped while we were away — heal and let them resend (keep their text).
-      reconnect();
-      setReconnecting(true);
+
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      // Happy path: WebSocket is open.
+      setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
+      setInput('');
+      if (!humanControlled) setThinking(true);
+      socket.send(JSON.stringify({ content: text }));
       return;
     }
+
+    // Fallback: WebSocket not open (Brave shields or temporary disconnect).
+    // Send via REST and display the reply directly.
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
     setInput('');
     if (!humanControlled) setThinking(true);
-    socket.send(JSON.stringify({ content: text }));
+
+    // Also try to reconnect the socket for future messages.
+    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
+      reconnect();
+    }
+
+    try {
+      const reply = await sendChatMessage(text, sessionRef.current);
+      setThinking(false);
+      if (reply.response) {
+        const msgId = uid();
+        setMessages(m => [...m, { id: msgId, sender: 'agent', content: reply.response! }]);
+        setAriaReply({ text: reply.response!, id: msgId });
+        setInsight({
+          mood: reply.mood, crisis_level: reply.crisis_level,
+          intent: reply.intent, triage_action: reply.triage_action,
+          triage_rationale: reply.triage_rationale,
+          clinical_categories: reply.clinical_categories,
+        });
+        if (reply.orchestration) setTrace(reply.orchestration);
+        if (reply.should_escalate) setEscalated(true);
+        if (reply.human_controlled) setHumanControlled(true);
+      }
+    } catch {
+      setThinking(false);
+      setMessages(m => [...m, { id: uid(), sender: 'agent', content: "Sorry, I couldn't reach the server. Please check your connection and try again." }]);
+    }
   };
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };

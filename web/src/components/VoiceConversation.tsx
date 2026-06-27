@@ -1,7 +1,7 @@
 /**
  * VoiceConversation — Claude/ChatGPT-style continuous voice mode.
  *
- * Flow:  ready → [user speaks] → listening → [silence 1.2s] → processing
+ * Flow:  ready → [user speaks] → listening → [silence 0.75s] → processing
  *     → [Groq Whisper] → waiting → [Aria replies] → aria (TTS)
  *     → [TTS ends | user interrupts] → ready  (loops)
  *
@@ -17,9 +17,9 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /* ── VAD constants ─────────────────────────────────────────────────────────── */
 const SPEAK_THRESHOLD   = 13;    // 0–255 mean freq amplitude for "user is speaking"
-const INTERRUPT_THRESH  = 20;    // higher bar to interrupt Aria mid-TTS (avoid echo triggers)
-const SILENCE_MS        = 1200;  // pause this long → stop + transcribe
-const MIN_SPEECH_MS     = 350;   // shorter than this = noise, discard
+const INTERRUPT_THRESH  = 16;    // interrupt Aria mid-TTS (slightly above SPEAK_THRESHOLD; AEC handles echo)
+const SILENCE_MS        = 750;   // pause this long → stop + transcribe (fast turn-taking)
+const MIN_SPEECH_MS     = 200;   // shorter than this = noise, discard
 const BAR_COUNT         = 36;
 
 /* ── State machine ─────────────────────────────────────────────────────────── */
@@ -112,16 +112,15 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
     }
     window.speechSynthesis.cancel();
 
-    // Strip markdown, limit length to avoid very long TTS
     const clean = text.replace(/[#*`_~\[\]>]/g, '').replace(/\n+/g, ' ').slice(0, 2500);
     const u = new SpeechSynthesisUtterance(clean);
-    u.rate  = 1.05;
+    u.rate  = 1.1;  // slightly faster speech
     u.pitch = 1.0;
 
+    // Guard: only transition to 'ready' if we're still in 'aria' state.
+    // The VAD interrupt handler may have already called setC('ready') before onend fires.
     const done = () => {
-      cancelAnimationFrame(animRef.current);
-      setBars(Array(BAR_COUNT).fill(0));
-      if (cvsRef.current === 'aria') setC('ready'); // triggers VAD restart
+      if (cvsRef.current === 'aria') setC('ready'); // triggers VAD restart via useEffect
     };
     u.onend   = done;
     u.onerror = (e) => {
@@ -129,20 +128,8 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       done();
     };
 
-    // Animate bars with a gentle sine wave while Aria talks
-    let t = 0;
-    const animTTS = () => {
-      setBars(Array.from({ length: BAR_COUNT }, (_, i) => {
-        const wave = (Math.sin(t * 0.04 + i * 0.25) + 1) / 2;
-        return Math.max(0.04, wave * 0.55);
-      }));
-      t++;
-      if (cvsRef.current === 'aria') animRef.current = requestAnimationFrame(animTTS);
-    };
-    cancelAnimationFrame(animRef.current);
-    animRef.current = requestAnimationFrame(animTTS);
-
     window.speechSynthesis.speak(u);
+    // Note: bars are animated by the VAD loop which now also runs during 'aria' state.
   }, []);
 
   /* ── transcription → send ───────────────────────────────────────────────── */
@@ -209,10 +196,13 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       /* ── interrupt Aria mid-TTS ── */
       if (state === 'aria') {
         if (avg > INTERRUPT_THRESH) {
+          // Cancel TTS first (this fires speakAria's onerror with 'interrupted').
+          // We set cvsRef to 'ready' immediately so speakAria's done() guard skips double-set.
+          setC('ready');            // cvsRef = 'ready' synchronously before cancel fires callbacks
           window.speechSynthesis?.cancel();
           cancelAnimationFrame(animRef.current);
           mr = null; localChunks = [];
-          setC('ready'); // → triggers useEffect to restart VAD
+          // useEffect([cvs]) will restart VAD for the new 'ready' cycle
           return;
         }
         animRef.current = requestAnimationFrame(loop);
@@ -266,9 +256,9 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
   // Keep startVAD accessible from effects without dependency chains
   useEffect(() => { startVADRef.current = startVAD; }, [startVAD]);
 
-  /* ── restart VAD whenever we enter 'ready' ──────────────────────────────── */
+  /* ── restart VAD on 'ready' (listen cycle) AND 'aria' (interrupt detection) ── */
   useEffect(() => {
-    if (cvs !== 'ready') return;
+    if (cvs !== 'ready' && cvs !== 'aria') return;
     if (!analyserRef.current || !streamRef.current) return;
     startVADRef.current?.();
   }, [cvs]);
