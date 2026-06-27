@@ -1,35 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export function ReadAloud({ text }: { text: string }) {
   const [playing, setPlaying] = useState(false);
   const [supported, setSupported] = useState(false);
+  const playingRef = useRef(false);
 
   useEffect(() => {
-    if ('speechSynthesis' in window) {
-      setSupported(true);
-      // Clean up on unmount
-      return () => {
-        if (playing) window.speechSynthesis.cancel();
-      };
-    }
-  }, [playing]);
+    if ('speechSynthesis' in window) setSupported(true);
+    return () => { if (playingRef.current) window.speechSynthesis.cancel(); };
+  }, []);
 
   if (!supported) return null;
 
   const toggle = () => {
     if (playing) {
       window.speechSynthesis.cancel();
+      playingRef.current = false;
       setPlaying(false);
     } else {
       window.speechSynthesis.cancel();
-      // Very basic markdown strip
       const cleanText = text.replace(/[#*`_~]/g, '');
       const u = new SpeechSynthesisUtterance(cleanText);
-      u.onend = () => setPlaying(false);
-      u.onerror = () => setPlaying(false);
-      
-      // Let the browser automatically pick the best voice for the text/locale
-      
+      u.onend = () => { playingRef.current = false; setPlaying(false); };
+      u.onerror = () => { playingRef.current = false; setPlaying(false); };
+      playingRef.current = true;
       setPlaying(true);
       window.speechSynthesis.speak(u);
     }
