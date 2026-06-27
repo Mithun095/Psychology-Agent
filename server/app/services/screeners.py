@@ -119,13 +119,45 @@ _EMA_ENERGY = {
     "safety_item": None,
 }
 
-# Registry. C-SSRS is registered separately once its official wording is verified.
+# Columbia Suicide Severity Rating Scale — brief screener (publicly available version,
+# Columbia Lighthouse Project). Binary Yes/No questions; any "Yes" to Q2-Q6 is a flag.
+# Q1 = passive ideation; Q2-Q5 = active ideation intensity; Q6 = prior attempt/behavior.
+_CSSRS = {
+    "id": "cssrs",
+    "title": "C-SSRS",
+    "subtitle": "Suicide Risk Screener",
+    "intro": "The following questions ask about thoughts and feelings you may have had. Please answer honestly — your answers help us make sure you're safe.",
+    "options": [
+        {"label": "No", "value": 0},
+        {"label": "Yes", "value": 1},
+    ],
+    "questions": [
+        "Have you wished you were dead or wished you could go to sleep and not wake up?",
+        "Have you had any actual thoughts of killing yourself?",
+        "Have you been thinking about how you might do this (a method)?",
+        "Have you had thoughts of suicide and had some intention of acting on them?",
+        "Have you started to work out or worked out the details of how to kill yourself, and do you intend to carry out this plan?",
+        "Have you done anything, started to do anything, or prepared to do anything to end your life?",
+    ],
+    "max_score": 6,
+    "bands": [
+        (0, 0, "none", "No significant suicide risk indicators reported."),
+        (1, 1, "low", "You mentioned passive thoughts. You're not alone — please share more with a professional when you feel ready."),
+        (2, 3, "moderate", "Your answers suggest some suicidal thoughts. Please consider speaking with a mental health professional soon."),
+        (4, 6, "high", "Your answers indicate serious risk. Please reach out to a crisis line or a professional right now — you deserve support."),
+    ],
+    # Any of Q2-Q6 (indices 1-5, 0-based) endorsed triggers immediate crisis resources.
+    "safety_item": None,
+    "safety_items": [1, 2, 3, 4, 5],
+}
+
 SCREENERS: Dict[str, dict] = {
-    "phq9": _PHQ9, 
-    "gad7": _GAD7, 
-    "ema_sleep": _EMA_SLEEP, 
-    "ema_stress": _EMA_STRESS, 
-    "ema_energy": _EMA_ENERGY
+    "phq9": _PHQ9,
+    "gad7": _GAD7,
+    "cssrs": _CSSRS,
+    "ema_sleep": _EMA_SLEEP,
+    "ema_stress": _EMA_STRESS,
+    "ema_energy": _EMA_ENERGY,
 }
 
 
@@ -164,25 +196,29 @@ def score_answers(screener_id: str, answers: List[int]) -> dict:
     n = len(defn["questions"])
     if len(answers) != n:
         raise ValueError(f"Expected {n} answers, got {len(answers)}")
-    max_opt = len(defn["options"]) - 1
+    opt_values = [o["value"] for o in defn["options"]]
+    min_opt, max_opt = min(opt_values), max(opt_values)
     norm: List[int] = []
     for a in answers:
         try:
             v = int(a)
         except (TypeError, ValueError):
             raise ValueError("Answers must be integers")
-        if v < 0 or v > max_opt:
-            raise ValueError(f"Answer {v} out of range 0..{max_opt}")
+        if v < min_opt or v > max_opt:
+            raise ValueError(f"Answer {v} out of range {min_opt}..{max_opt}")
         norm.append(v)
 
     score = sum(norm)
     label, interp = _band_for(defn, score)
 
-    # Safety flag: PHQ-9 item 9 endorsed at ANY level is a flag on its own, even when
-    # the total is low. This drives the crisis-resource surfacing + the risk bridge.
+    # Safety flag: a specific item (or any of several items) endorsed at any level
+    # triggers the crisis-resource bridge, independent of the total score.
     flagged = False
     si = defn.get("safety_item")
-    if si is not None and norm[si] > 0:
+    safety_items = defn.get("safety_items")
+    if safety_items is not None:
+        flagged = any(norm[i] > 0 for i in safety_items if i < len(norm))
+    elif si is not None and norm[si] > 0:
         flagged = True
 
     return {
@@ -199,15 +235,17 @@ def score_answers(screener_id: str, answers: List[int]) -> dict:
 
 def _risk_for_result(result: dict) -> Optional[str]:
     """Map a screener result onto the Profile Card's coarse risk level (or None)."""
+    sev = result.get("severity", "")
     if result.get("flagged"):
-        # PHQ-9 item 9 endorsed: value 3 (nearly every day) is acute-leaning.
+        # C-SSRS "high" severity or PHQ-9 item-9 daily/nearly-daily endorsement = high risk.
+        if sev == "high":
+            return "high"
         answers = result.get("answers", [])
         defn = SCREENERS[result["screener"]]
         si = defn.get("safety_item")
         if si is not None and si < len(answers) and answers[si] >= 2:
             return "high"
         return "medium"
-    sev = result.get("severity")
     if sev in ("severe", "moderately severe"):
         return "medium"
     return None

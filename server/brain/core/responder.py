@@ -143,7 +143,7 @@ async def compose(
                 user_query = m.content
                 break
         
-        memories = memory_store.retrieve_memories(user_id, user_query)
+        memories = await asyncio.to_thread(memory_store.retrieve_memories, user_id, user_query)
         if memories:
             context_blocks.append(
                 "## Past Context (Long-Term Memory)\n"

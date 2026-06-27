@@ -115,7 +115,7 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     user_id = state.get("user_id")
     if user_id and result.signals.summary:
         from core.memory import memory_store
-        memory_store.store_memory(user_id, result.signals.summary)
+        await asyncio.to_thread(memory_store.store_memory, user_id, result.signals.summary)
 
     return {
         "current_mood": result.signals.mood,
@@ -226,15 +226,12 @@ async def verify_node(state: AgentState) -> dict:
     replans = state.get("verification_replans", 0)
     
     if replans >= 2:
-        return {"verification_replans": replans + 1}
+        return {"verification_replans": replans + 1, "supervisor_feedback": ""}
         
     analysis_dict = state.get("analysis", {})
     triage_action = state.get("triage_action", "")
-    reply = _latest_user_message(state["messages"]) # wait, the last message in state["messages"] is AIMessage from respond_node.
-    
-    # Actually, we need the last AI message
     ai_reply = ""
-    for msg in reversed(state["messages"]):
+    for msg in reversed(state.get("messages", [])):
         if getattr(msg, "type", "") == "ai":
             ai_reply = msg.content
             break

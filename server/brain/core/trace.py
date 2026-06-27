@@ -134,7 +134,7 @@ def record_audit(model: str, messages: list, response: Any, latency_ms: int) -> 
         return
         
     try:
-        from app.db import get_collection
+        from app.utils.database import get_collection
         from app.models.consent import ModelAuditLogModel
         import asyncio
         import json

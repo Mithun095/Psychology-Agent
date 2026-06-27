@@ -64,20 +64,28 @@ async def cancel(appointment_id: str, current_user: dict = Depends(get_current_u
     return await svc.cancel(appointment_id, current_user["id"])
 
 
+def _ics_escape(text: str) -> str:
+    """Escape a text value per RFC 5545 §3.3.11 (backslash, semicolons, commas, newlines)."""
+    return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
+
+
 @router.get("/{appointment_id}/ics")
 async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_user_query)):
     """Generate an ICS calendar invite for an appointment."""
     from fastapi.responses import Response
     from datetime import timedelta
-    
+
     appt = await svc.get_appointment(appointment_id, current_user["id"])
     dt = appt["preferred_date"]
     end_dt = dt + timedelta(minutes=50)
-    
+
     dt_str = dt.strftime("%Y%m%dT%H%M%S")
     end_dt_str = end_dt.strftime("%Y%m%dT%H%M%S")
     now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
-    
+    note = _ics_escape(appt.get("note") or "Therapy session")
+    clinician = _ics_escape(appt.get("clinician_name") or "Clinician")
+    appt_status = appt.get("status", "confirmed").upper()
+
     ics_content = f"""BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Psychology Agent//EN
@@ -86,9 +94,9 @@ UID:{appt['id']}@psychologyagent.local
 DTSTAMP:{now_str}
 DTSTART:{dt_str}Z
 DTEND:{end_dt_str}Z
-SUMMARY:Therapy Session with {appt.get('clinician_name', 'Clinician')}
-DESCRIPTION:{appt.get('note', 'Therapy session')}
-STATUS:CONFIRMED
+SUMMARY:Therapy Session with {clinician}
+DESCRIPTION:{note}
+STATUS:{appt_status}
 BEGIN:VALARM
 TRIGGER:-PT15M
 ACTION:DISPLAY

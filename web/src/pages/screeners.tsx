@@ -8,8 +8,13 @@ import type { ScreenerDef, ScreenerResult } from '../lib/api';
 
 /* ---------------------------------------------------------------- helpers */
 const SEVERITY_TONE: Record<string, 'neutral' | 'primary' | 'mind' | 'warm' | 'signal'> = {
+  // PHQ-9 / GAD-7
   minimal: 'primary', mild: 'mind', moderate: 'warm',
   'moderately severe': 'signal', severe: 'signal',
+  // C-SSRS
+  none: 'primary', low: 'mind', high: 'signal',
+  // EMA
+  recorded: 'neutral',
 };
 
 function pct(n: number, max: number) { return Math.round((n / max) * 100); }
@@ -21,9 +26,9 @@ function ScoreRing({ score, max, severity }: { score: number; max: number; sever
   const r = 54, c = 2 * Math.PI * r;
   const p = pct(score, max);
   const offset = c - (p / 100) * c;
-  const color = severity === 'severe' || severity === 'moderately severe' ? '#B14438'
+  const color = severity === 'severe' || severity === 'moderately severe' || severity === 'high' ? '#B14438'
     : severity === 'moderate' ? '#BE7426'
-    : severity === 'mild' ? '#6A5BD0' : '#14796A';
+    : severity === 'mild' || severity === 'low' ? '#6A5BD0' : '#14796A';
   return (
     <div className="relative mx-auto h-36 w-36">
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
@@ -212,7 +217,7 @@ function ScreenerPicker({
                   <p className="text-[13px] text-muted">{s.subtitle} · {s.questions.length} questions</p>
                 </div>
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary text-lg">
-                  {s.id === 'phq9' ? '📋' : s.id === 'gad7' ? '📊' : '📝'}
+                  {s.id === 'phq9' ? '📋' : s.id === 'gad7' ? '📊' : s.id === 'cssrs' ? '🛡️' : '📝'}
                 </span>
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-muted">{s.intro}</p>

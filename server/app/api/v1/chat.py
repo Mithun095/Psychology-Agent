@@ -5,6 +5,10 @@ WebSocket chat, session management, message history
 Author: Vignesh (Backend Developer)
 """
 
+import asyncio
+import random
+from datetime import datetime
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -35,6 +39,27 @@ from app.utils.ratelimit import chat_limiter
 
 
 router = APIRouter()
+
+
+async def _maybe_persist_trace(session_id: str, orchestration: dict) -> None:
+    """Persist a sampled, de-identified orchestration trace for telemetry (10% sample rate)."""
+    if random.random() >= 0.10:
+        return
+    from app.utils.database import get_collection
+    trace_doc = {
+        "session_id": session_id,
+        "created_at": datetime.utcnow(),
+        "total_ms": orchestration.get("total_ms", 0),
+        "llm_calls": orchestration.get("llm_calls", 0),
+        "agents": orchestration.get("agents", []),
+        "models": orchestration.get("models", []),
+        "steps": orchestration.get("steps", []),
+        "events": orchestration.get("events", []),
+    }
+    try:
+        await get_collection("production_traces").insert_one(trace_doc)
+    except Exception as e:
+        print(f"⚠ trace persistence skipped: {e}")
 
 
 class ChatMessageRequest(BaseModel):
@@ -258,24 +283,7 @@ async def post_chat_message(
 
     # Production trace persistence (sampled, de-identified)
     if orchestration:
-        import random
-        import asyncio
-        from app.db import get_collection
-        from datetime import datetime
-        
-        # Sample 10% of requests for production trace telemetry
-        if random.random() < 0.10:
-            trace_doc = {
-                "session_id": session_id,
-                "created_at": datetime.utcnow(),
-                "total_ms": orchestration.get("total_ms", 0),
-                "llm_calls": orchestration.get("llm_calls", 0),
-                "agents": orchestration.get("agents", []),
-                "models": orchestration.get("models", []),
-                "steps": orchestration.get("steps", []),
-                "events": orchestration.get("events", [])
-            }
-            asyncio.create_task(get_collection("production_traces").insert_one(trace_doc))
+        await _maybe_persist_trace(session_id, orchestration)
 
     return {
         "session_id": session_id,
@@ -434,23 +442,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
 
             # Production trace persistence (sampled, de-identified)
             if orchestration:
-                import random
-                import asyncio
-                from app.db import get_collection
-                
-                # Sample 10% of requests for production trace telemetry
-                if random.random() < 0.10:
-                    trace_doc = {
-                        "session_id": session_id,
-                        "created_at": datetime.utcnow(),
-                        "total_ms": orchestration.get("total_ms", 0),
-                        "llm_calls": orchestration.get("llm_calls", 0),
-                        "agents": orchestration.get("agents", []),
-                        "models": orchestration.get("models", []),
-                        "steps": orchestration.get("steps", []),
-                        "events": orchestration.get("events", [])
-                    }
-                    asyncio.create_task(get_collection("production_traces").insert_one(trace_doc))
+                await _maybe_persist_trace(session_id, orchestration)
     
     except WebSocketDisconnect:
         manager.disconnect(websocket, user_id)

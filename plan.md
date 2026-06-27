@@ -20,7 +20,7 @@
 - ✅ Out-of-knowledge-base abstain (S) — on information-seeking turns with no retrieved grounding, composer is steered to be honest about limits instead of confabulating facts/stats/citations (complements the existing truthfulness guard)
 
 **Wave 2 — Clinical safety, structured (M)**
-- 🚧 Evidence-based screeners PHQ-9 / GAD-7 / C-SSRS (M) — ✅ engine + PHQ-9 + GAD-7 scoring/bands + storage + API + safety bridge (item-9 flag → crisis resources + risk). ✅ frontend flow (picker → question wizard → scored result + crisis banner). ⬜ C-SSRS (verifying official wording).
+- ✅ Evidence-based screeners PHQ-9 / GAD-7 / C-SSRS (M) — engine + PHQ-9 + GAD-7 + C-SSRS scoring/bands + storage + API + safety bridge. Frontend flow with picker, question wizard, scored result + crisis banner. C-SSRS uses 6-item binary screener (Columbia Lighthouse Project public version); any Q2-Q6 endorsement triggers crisis resources + "high" risk bridge.
 - ✅ Stanley-Brown Safety Plan builder (M) — backend CRUD + versioning, 6-step template, and a guided frontend wizard with a dashboard to view the active plan.
 - ✅ Longitudinal symptom tracking + trend dashboard (M) — visualizes screener score trajectories as SVG line charts for the user (Profile page) and the clinician (Dashboard).
 
