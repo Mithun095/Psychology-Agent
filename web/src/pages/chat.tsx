@@ -5,7 +5,7 @@ import { AgentOrchestra } from '../components/AgentOrchestra';
 import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
-import { VoiceInput } from '../components/VoiceInput';
+import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
 
@@ -39,8 +39,8 @@ export default function ChatPage() {
   // separate `escalated` banner with hotlines.
   const consultSuggested = insight.triage_action === 'suggest_professional' || escalated;
 
-  // After a voice message is sent, auto-read the next agent reply once.
-  const expectVoiceReplyRef = useRef(false);
+  // Latest Aria reply exposed to VoiceConversation for TTS — use a unique id to avoid double-speak.
+  const [ariaReply, setAriaReply] = useState<AriaReply | null>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
@@ -88,18 +88,14 @@ export default function ChatPage() {
       if (type === 'agent_message') {
         setThinking(false);
         const agentContent = String(data.content || '');
-        setMessages(m => [...m, { id: uid(), sender: 'agent', content: agentContent }]);
+        const msgId = uid();
+        setMessages(m => [...m, { id: msgId, sender: 'agent', content: agentContent }]);
         const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean };
         setInsight(meta);
         setTrace(data.orchestration as Trace | undefined);
         if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
-        // After a voice input, auto-read the reply once.
-        if (expectVoiceReplyRef.current && 'speechSynthesis' in window) {
-          expectVoiceReplyRef.current = false;
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(agentContent.replace(/[#*`_~]/g, ''));
-          window.speechSynthesis.speak(u);
-        }
+        // Expose to VoiceConversation for TTS (only speaks if voice mode is active)
+        setAriaReply({ text: agentContent, id: msgId });
       } else if (type === 'professional_message') {
         setThinking(false); setHumanControlled(true);
         setMessages(m => [...m, { id: uid(), sender: 'professional', content: String(data.content || '') }]);
@@ -202,7 +198,6 @@ export default function ChatPage() {
 
     const doSend = (ws: WebSocket) => {
       if (!humanControlled) setThinking(true);
-      expectVoiceReplyRef.current = true;
       ws.send(JSON.stringify({ content: text }));
     };
 
@@ -328,9 +323,10 @@ export default function ChatPage() {
                 disabled={!!fatal}
                 className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-muted/60 focus:outline-none"
               />
-              <VoiceInput
+              <VoiceConversation
                 onTranscript={onTranscript}
-                disabled={!!fatal || thinking}
+                ariaReply={ariaReply}
+                disabled={!!fatal}
               />
               <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
             </div>
