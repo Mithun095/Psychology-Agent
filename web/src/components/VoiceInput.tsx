@@ -12,7 +12,7 @@ function bestMimeType(): string {
   return 'audio/webm';
 }
 
-type VS = 'idle' | 'recording' | 'processing';
+type VS = 'idle' | 'recording' | 'processing' | 'transcript';
 
 interface Props {
   onTranscript: (text: string) => void;
@@ -34,6 +34,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
   const [vs, setVs] = useState<VS>('idle');
   const [bars, setBars] = useState<number[]>(Array(BAR_COUNT).fill(0));
   const [error, setError] = useState('');
+  const [transcript, setTranscript] = useState('');
   const [supported, setSupported] = useState(false);
 
   const mrRef = useRef<MediaRecorder | null>(null);
@@ -120,7 +121,11 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
           setVs('idle');
           return;
         }
-        if (chunksRef.current.length === 0) { setVs('idle'); return; }
+        if (chunksRef.current.length === 0) {
+          setError("Didn't capture any audio — please try again");
+          setVs('idle');
+          return;
+        }
 
         setVs('processing');
         try {
@@ -134,7 +139,16 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
           });
           if (res.ok) {
             const { text } = (await res.json()) as { text: string };
-            if (text?.trim()) onTranscript(text.trim());
+            const trimmed = text?.trim();
+            if (trimmed) {
+              // Show transcript preview for 1.2s so the user can see what was heard.
+              setTranscript(trimmed);
+              setVs('transcript');
+              await new Promise(r => setTimeout(r, 1200));
+              onTranscript(trimmed);
+            } else {
+              setError("Couldn't hear anything — please speak clearly and try again");
+            }
           } else {
             const body = (await res.json().catch(() => ({}))) as { detail?: string };
             setError(body.detail || 'Transcription failed — please try again');
@@ -142,6 +156,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
         } catch {
           setError('Network error — please try again');
         } finally {
+          setTranscript('');
           setVs('idle');
         }
       };
@@ -169,12 +184,13 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
   // Auto-clear idle errors
   useEffect(() => {
     if (!error || vs !== 'idle') return;
-    const t = setTimeout(() => setError(''), 5000);
+    const t = setTimeout(() => setError(''), 6000);
     return () => clearTimeout(t);
   }, [error, vs]);
 
   if (!supported) return null;
 
+  const isOverlay = vs === 'recording' || vs === 'processing' || vs === 'transcript';
   const amp = bars.reduce((s, v) => s + v, 0) / bars.length;
 
   return (
@@ -184,20 +200,20 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
         <button
           type="button"
           onClick={vs === 'idle' ? startRecording : vs === 'recording' ? stopRecording : undefined}
-          disabled={disabled || vs === 'processing'}
+          disabled={disabled || vs === 'processing' || vs === 'transcript'}
           aria-label={vs === 'recording' ? 'Stop recording' : 'Start voice input'}
           title={vs === 'recording' ? 'Click to stop' : 'Click to speak'}
           className={[
             'flex h-9 w-9 items-center justify-center rounded-full transition-all duration-150',
             vs === 'recording'
               ? 'scale-110 bg-red-500 text-white shadow-md shadow-red-500/40'
-              : vs === 'processing'
+              : (vs === 'processing' || vs === 'transcript')
                 ? 'bg-primary/10 text-primary'
                 : 'border border-line bg-surface text-muted hover:border-primary hover:text-primary',
-            disabled || vs === 'processing' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+            disabled || vs === 'processing' || vs === 'transcript' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
           ].join(' ')}
         >
-          {vs === 'processing' ? (
+          {(vs === 'processing' || vs === 'transcript') ? (
             <Spinner className="!h-4 !w-4" />
           ) : vs === 'recording' ? (
             <span className="relative flex h-3.5 w-3.5">
@@ -218,7 +234,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
       </div>
 
       {/* ── Full-screen voice overlay ── */}
-      {(vs === 'recording' || vs === 'processing') && (
+      {isOverlay && (
         <div
           role="dialog"
           aria-modal="true"
@@ -313,13 +329,29 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
                 </p>
               )}
             </>
+          ) : vs === 'transcript' ? (
+            /* Transcript preview — show what was heard before sending */
+            <div className="flex flex-col items-center gap-6 px-8 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/20">
+                <svg className="h-7 w-7 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" fill="currentColor" stroke="none" />
+                  <path d="M19 10a7 7 0 0 1-14 0" />
+                </svg>
+              </div>
+              <p className="text-[13px] font-medium uppercase tracking-widest text-white/40">Heard</p>
+              <p className="max-w-sm text-[20px] font-light leading-snug text-white/90">&ldquo;{transcript}&rdquo;</p>
+              <div className="flex items-center gap-2 text-white/30">
+                <Spinner className="!h-4 !w-4 !border-white/20 !border-t-white/50" />
+                <span className="text-[13px]">Sending…</span>
+              </div>
+            </div>
           ) : (
-            /* Processing state */
+            /* Processing / transcribing state */
             <div className="flex flex-col items-center gap-6">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white/10">
                 <Spinner className="!h-9 !w-9 !border-white/25 !border-t-white" />
               </div>
-              <p className="text-[17px] font-light tracking-wide text-white/80">Processing&hellip;</p>
+              <p className="text-[17px] font-light tracking-wide text-white/80">Transcribing…</p>
               {error && (
                 <p className="rounded-lg bg-red-500/20 px-4 py-2 text-sm text-red-400">{error}</p>
               )}

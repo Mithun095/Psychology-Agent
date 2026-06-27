@@ -194,18 +194,35 @@ export default function ChatPage() {
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
 
   // Voice transcript: always auto-send, mark as voice, queue auto-read of reply.
+  // Handles CONNECTING sockets by waiting for open (fixes race on page load).
   const onTranscript = useCallback((text: string) => {
-    const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      reconnect();
-      setInput(text); // fallback — keep text in box if socket not ready
-      return;
-    }
+    // Show the user's message in the chat immediately (optimistic).
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text, isVoice: true }]);
     setInput('');
-    if (!humanControlled) setThinking(true);
-    expectVoiceReplyRef.current = true;
-    socket.send(JSON.stringify({ content: text }));
+
+    const doSend = (ws: WebSocket) => {
+      if (!humanControlled) setThinking(true);
+      expectVoiceReplyRef.current = true;
+      ws.send(JSON.stringify({ content: text }));
+    };
+
+    let socket = socketRef.current;
+
+    // If closed/missing, trigger reconnect (openSocket stores new socket in ref immediately).
+    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
+      reconnect();
+      socket = socketRef.current;
+    }
+
+    if (!socket) return; // total failure — message already visible, user can reload
+
+    if (socket.readyState === WebSocket.OPEN) {
+      doSend(socket);
+    } else {
+      // CONNECTING: wait for open event then send (handles page-load race condition).
+      const ref = socket;
+      ref.addEventListener('open', () => doSend(ref), { once: true });
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [humanControlled]);
 
