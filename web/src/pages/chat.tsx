@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react';
 import { Shell } from '../components/Shell';
 import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
 import { AgentOrchestra } from '../components/AgentOrchestra';
 import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
+import { VoiceInput } from '../components/VoiceInput';
 import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, Trace } from '../lib/api';
 
@@ -37,6 +38,11 @@ export default function ChatPage() {
   // distress has persisted (not on a single hard turn). Acute crisis uses the
   // separate `escalated` banner with hotlines.
   const consultSuggested = insight.triage_action === 'suggest_professional' || escalated;
+
+  const [voiceMode, setVoiceMode] = useState(false);
+  // When voice mode is on, each new agent reply is auto-read aloud.
+  const autoReadRef = useRef(false);
+  useEffect(() => { autoReadRef.current = voiceMode; }, [voiceMode]);
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
@@ -83,11 +89,19 @@ export default function ChatPage() {
       const type = data.type as string;
       if (type === 'agent_message') {
         setThinking(false);
-        setMessages(m => [...m, { id: uid(), sender: 'agent', content: String(data.content || '') }]);
+        const agentContent = String(data.content || '');
+        setMessages(m => [...m, { id: uid(), sender: 'agent', content: agentContent }]);
         const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean };
         setInsight(meta);
         setTrace(data.orchestration as Trace | undefined);
         if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
+        // Voice mode: auto-speak the reply.
+        if (autoReadRef.current && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const clean = agentContent.replace(/[#*`_~]/g, '');
+          const u = new SpeechSynthesisUtterance(clean);
+          window.speechSynthesis.speak(u);
+        }
       } else if (type === 'professional_message') {
         setThinking(false); setHumanControlled(true);
         setMessages(m => [...m, { id: uid(), sender: 'professional', content: String(data.content || '') }]);
@@ -181,6 +195,22 @@ export default function ChatPage() {
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
 
+  // Voice transcript handler: fill the input and auto-send in voice mode.
+  const onTranscript = useCallback((text: string) => {
+    setInput(text);
+    if (voiceMode) {
+      // Small delay so React can update the input state before we send.
+      setTimeout(() => {
+        const socket = socketRef.current;
+        if (!socket || socket.readyState !== WebSocket.OPEN) return;
+        setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
+        setInput('');
+        setThinking(true);
+        socket.send(JSON.stringify({ content: text }));
+      }, 50);
+    }
+  }, [voiceMode]);
+
   const onBooked = (name: string) => {
     setShowConsult(false);
     setMessages(m => [...m, {
@@ -195,7 +225,7 @@ export default function ChatPage() {
         <Banner tone="signal" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <strong>You don’t have to handle this alone.</strong> A real person can help right now. In immediate
+              <strong>You don't have to handle this alone.</strong> A real person can help right now. In immediate
               danger, call your local emergency number. In India: <span className="font-mono">Tele-MANAS 14416</span>,{' '}
               <span className="font-mono">iCall 9152987821</span>.
             </div>
@@ -208,7 +238,7 @@ export default function ChatPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               This has felt heavy for a little while now. Talking with a real consultant could help more than I can on
-              my own — I can connect you with one whenever you’re ready.
+              my own — I can connect you with one whenever you're ready.
               <span className="mt-1 block text-[12px] opacity-80">
                 Need someone right now? <span className="font-mono">iCall 9152987821</span> ·{' '}
                 <span className="font-mono">Vandrevala 1860-2662-345</span> (24/7).
@@ -261,14 +291,36 @@ export default function ChatPage() {
           {/* Composer */}
           <div className="mt-3">
             <div className="card flex items-end gap-2 p-2">
+              <VoiceInput
+                onTranscript={onTranscript}
+                voiceMode={voiceMode}
+                disabled={!!fatal || thinking}
+              />
               <textarea
                 aria-label="Message text"
                 value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
                 onFocus={reconnect}
-                rows={1} placeholder={connected ? 'Share what’s on your mind…' : (reconnecting ? 'Reconnecting…' : 'Connecting…')}
+                rows={1} placeholder={
+                  connected
+                    ? (voiceMode ? 'Voice mode - hold mic to speak' : 'Share what is on your mind...')
+                    : (reconnecting ? 'Reconnecting...' : 'Connecting...')
+                }
                 disabled={!!fatal}
                 className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-muted/60 focus:outline-none"
               />
+              {/* Voice mode toggle */}
+              <button
+                type="button"
+                onClick={() => setVoiceMode(v => !v)}
+                title={voiceMode ? 'Voice mode on - click to turn off' : 'Enable voice mode'}
+                aria-label={voiceMode ? 'Voice mode on - click to turn off' : 'Enable voice mode'}
+                className={cx(
+                  'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[13px] transition-colors',
+                  voiceMode ? 'bg-primary/10 text-primary' : 'text-muted hover:text-ink',
+                )}
+              >
+                {voiceMode ? String.fromCodePoint(0x1F50A) : String.fromCodePoint(0x1F508)}
+              </button>
               <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
             </div>
             <p className="mt-2 text-center text-[11px] text-muted">
@@ -305,7 +357,7 @@ export default function ChatPage() {
             )}
             {!insight.mood && !insight.triage_rationale && (
               <p className="mt-3 text-[12px] leading-relaxed text-muted">
-                As you talk, you’ll see which agents weighed in and how Aria read the moment.
+                As you talk, you'll see which agents weighed in and how Aria read the moment.
               </p>
             )}
           </div>

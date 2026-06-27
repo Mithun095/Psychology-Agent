@@ -184,13 +184,20 @@ def retrieve_examples(query: str, top_k: int = 3) -> List[RetrievedExample]:
 
 def get_rag_context(query: str) -> str:
     """
-    Convenience function to get RAG context for prompts.
-    
-    Args:
-        query: User's message
-        
-    Returns:
-        Formatted context string
+    Get RAG context for the prompt. Tries Pinecone first; falls back to the
+    local hybrid index (ChromaDB + BM25 + cross-encoder) when Pinecone is not
+    configured or returns no results.
     """
+    # 1. Try Pinecone (original dense retriever).
     retriever = get_retriever()
-    return retriever.get_context_for_prompt(query)
+    context = retriever.get_context_for_prompt(query)
+    if context:
+        return context
+
+    # 2. Local hybrid fallback (always available, no external API key needed).
+    try:
+        from .local_index import get_local_index
+        return get_local_index().get_context(query)
+    except Exception as e:
+        print(f"⚠ local RAG fallback error: {e}")
+        return ""

@@ -6,10 +6,12 @@ Author: Vignesh (Backend Developer)
 """
 
 import asyncio
+import os
 import random
 from datetime import datetime
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
+import httpx
+from fastapi import APIRouter, File, UploadFile, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
@@ -451,6 +453,52 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
     except Exception as e:
         print(f"WebSocket error: {e}")
         manager.disconnect(websocket, user_id)
+
+
+@router.post("/transcribe")
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    """Transcribe voice audio to text via Groq Whisper (whisper-large-v3-turbo).
+
+    Accepts WebM/OGG/WAV from the browser MediaRecorder. Returns {"text": "..."}.
+    Uses the same GROQ_API_KEYS pool as the brain — no new credentials needed.
+    """
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio file")
+
+    # Pick Groq keys from the environment (same var the brain uses).
+    keys_raw = os.environ.get("GROQ_API_KEYS") or os.environ.get("GROQ_API_KEY") or ""
+    keys = [k.strip() for k in keys_raw.split(",") if k.strip()]
+    if not keys:
+        raise HTTPException(status_code=503, detail="Speech transcription is not configured (no GROQ_API_KEY)")
+
+    content_type = file.content_type or "audio/webm"
+    fname = file.filename or "audio.webm"
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for key in keys:
+            try:
+                resp = await client.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {key}"},
+                    files={"file": (fname, audio_bytes, content_type)},
+                    data={"model": "whisper-large-v3-turbo", "response_format": "json"},
+                )
+                if resp.status_code == 429:
+                    continue  # rate-limited — try next key
+                resp.raise_for_status()
+                text = resp.json().get("text", "").strip()
+                return {"text": text}
+            except httpx.HTTPStatusError:
+                continue
+            except Exception as e:
+                print(f"⚠ transcription error with key: {e}")
+                continue
+
+    raise HTTPException(status_code=503, detail="Transcription failed — all Groq keys busy or erroring")
 
 
 @router.get("/test")
