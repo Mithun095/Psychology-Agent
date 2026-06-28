@@ -41,18 +41,26 @@ except ImportError:  # pragma: no cover
 PHASE_GUIDANCE = {
     ConversationPhase.UNDERSTANDING: (
         "## CURRENT PHASE: UNDERSTANDING (Turn {turn})\n"
-        "Your PRIMARY goal is to ask ONE thoughtful, open question to understand "
-        "their situation better. Do NOT give advice yet."
+        "Your primary mission right now is to make them feel HEARD and NOT ALONE. "
+        "Give 3-5 sentences of genuine warmth and validation — really sit with what "
+        "they shared before moving on. THEN, only if it flows naturally and doesn't "
+        "feel forced, you may close with ONE gentle, open question to understand more. "
+        "A response with NO question — just deep, warm validation — is equally valid "
+        "and often more comforting than always asking. Do NOT give advice yet. "
+        "Do NOT ask multiple questions."
     ),
     ConversationPhase.REFLECTING: (
         "## CURRENT PHASE: REFLECTING (Turn {turn})\n"
-        "Reflect back what you've heard to show understanding, and check that you "
-        "understand correctly before moving on."
+        "You've been listening carefully. Reflect back what you've heard so they feel "
+        "truly understood — summarise their situation with warmth and care. You may "
+        "ask one gentle question to confirm you've got it right, but it's not required. "
+        "Stay with them emotionally; avoid jumping to advice yet."
     ),
     ConversationPhase.SUPPORTING: (
         "## CURRENT PHASE: SUPPORTING (Turn {turn})\n"
-        "You understand their situation. Offer one or two gentle insights or coping "
-        "strategies, grounded in what they specifically shared."
+        "You understand their situation well now. Lead with a sentence of warmth, then "
+        "offer one or two gentle insights or coping strategies, grounded in what they "
+        "specifically shared. You don't need to end with a question here."
     ),
 }
 

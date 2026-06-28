@@ -62,7 +62,7 @@ export function AgentOrchestra({ trace, thinking }: { trace?: Trace; thinking?: 
 
       {/* Expandable raw trace */}
       {trace && open && (
-        <div className="mt-3 space-y-2 border-t border-line pt-3">
+        <div className="mt-3 max-h-48 overflow-y-auto space-y-2 border-t border-line pt-3">
           <div className="space-y-1 font-mono text-[11px]">
             {trace.steps.map((s, i) => (
               <div key={i} className="flex items-center justify-between gap-2">

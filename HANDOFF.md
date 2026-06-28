@@ -1,7 +1,7 @@
 # Psychology Agent — Project Handoff
 
-> Last updated: 2026-06-27  
-> Current branch: `main` · Latest commit: `8704249`  
+> Last updated: 2026-06-28  
+> Current branch: `main` · Latest commit: `2f30a94`  
 > Author / owner: Mithun (mithunmallya97@gmail.com)
 
 ---
@@ -544,7 +544,47 @@ venv/bin/python -m eval.eval_rag
 
 ---
 
-## 15. Known issues / technical notes
+## 15. Recent fixes (2026-06-28)
+
+### Fix 1 — Chat UI layout overflow (`web/src/pages/chat.tsx`, `web/src/components/AgentOrchestra.tsx`)
+
+**Problem:** On long conversations, when the Agent Orchestra trace panel was expanded it had no height constraint, causing the right sidebar (`<aside>`) to overflow the `h-screen overflow-hidden` Shell container and break the layout.
+
+**Fix:**
+- `chat.tsx` line ~372: Added `overflow-y-auto` to `<aside>` so the sidebar scrolls independently.
+- `AgentOrchestra.tsx` line ~65: Added `max-h-48 overflow-y-auto` to the expanded trace `<div>` so raw trace output doesn't grow unbounded.
+
+### Fix 2 — Profile card shows stale timestamp (`web/src/pages/profile.tsx`)
+
+**Problem:** The `updated_at` field stored by FastAPI is a Python `datetime.utcnow()` object, which serialises to ISO format **without** a `Z` suffix (e.g. `"2026-06-28T07:15:08"`). Browsers parse bare ISO strings as **local time**, not UTC. For IST users (UTC+5:30) this causes a 5.5-hour display error — a profile updated at 12:45 PM IST (= 07:15 UTC) shows as `"7:15:08 AM"`.
+
+**Fix:**
+- `profile.tsx` line 118: Appended `'Z'` when the string lacks a timezone suffix before calling `new Date(...)`, so the displayed time correctly reflects local time.
+- Added a `visibilitychange` event listener (lines ~73-78) so the profile page re-fetches data whenever the user tabs back to it (e.g. after returning from chat). This ensures the card is never stale simply because the component was already mounted.
+
+**Note:** The profile IS being updated server-side after each turn — the update pipeline (`chat.py → profile.py → MongoDB`) is working correctly. The stale display was a frontend timezone parsing bug, not a write failure.
+
+### Fix 3 — Response quality: too short, too many questions (`server/brain/core/responder.py`, `server/brain/prompts/system.py`)
+
+**Problem:**
+1. `PHASE_GUIDANCE[UNDERSTANDING]` said "Your PRIMARY goal is to ask ONE thoughtful, open question" — forcing a question on *every* early-phase turn created an interrogation feel.
+2. `MAIN_SYSTEM_PROMPT` response guidelines said "usually 2-4 sentences" — too short to feel emotionally supportive on vent turns.
+
+**Fix in `responder.py`:**
+- `PHASE_GUIDANCE[UNDERSTANDING]`: Rewritten to make **warmth and validation the primary goal** (3-5 sentences), with questions as optional ("only if it flows naturally"). Explicitly states "a response with NO question is equally valid."
+- `PHASE_GUIDANCE[REFLECTING]`: Softened — questions allowed but not required.
+- `PHASE_GUIDANCE[SUPPORTING]`: Made explicit that no closing question is needed.
+
+**Fix in `system.py`:**
+- `## Response Guidelines`: Changed "usually 2-4 sentences" → **"3-5 sentences for emotional topics"**.
+- Added explicit rule: **"NOT every response needs a question"** — questions are a tool, not a requirement.
+- Clarified that `Match message length` refers to *depth*, not just word count.
+
+**The smalltalk bypass (from a prior session) is untouched** — casual/sarcastic turns still get a 1-2 sentence reply with no therapeutic phase guidance. Only emotional/vent turns are affected.
+
+---
+
+## 16. Known issues / technical notes
 
 1. **Brain venv vs server venv**: The project has two Python venvs. `server/venv/` is the FastAPI app's venv. `server/brain/venv/` is the brain's venv (heavier: sentence-transformers, pymupdf). The `brain/venv/bin/pip` shebang points to an old path — install into the brain venv using: `python3 -m pip install <package> --target server/brain/venv/lib/python3.13/site-packages`.
 
@@ -560,7 +600,7 @@ venv/bin/python -m eval.eval_rag
 
 ---
 
-## 16. How to continue development
+## 17. How to continue development
 
 - `plan.md` is the source of truth for what's been built, what's remaining, and feature candidates.
 - Commit one feature per commit to `main`.

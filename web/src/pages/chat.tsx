@@ -369,7 +369,7 @@ export default function ChatPage() {
         </div>
 
         {/* Insight rail */}
-        <aside className="hidden min-h-0 flex-col gap-4 lg:flex">
+        <aside className="hidden min-h-0 flex-col gap-4 overflow-y-auto lg:flex">
           <AgentOrchestra trace={trace} thinking={thinking} />
           <div className="card p-4">
             <span className="eyebrow">This conversation</span>

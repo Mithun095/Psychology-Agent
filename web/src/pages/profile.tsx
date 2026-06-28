@@ -71,6 +71,13 @@ export default function ProfilePage() {
 
   useEffect(() => { if (user) load(); }, [user, load]);
 
+  // Re-fetch when the user navigates back to this tab (e.g. after chatting).
+  useEffect(() => {
+    const onVisibility = () => { if (!document.hidden && user) load(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [user, load]);
+
   const mintToken = async () => {
     setBusy(true);
     try {
@@ -115,7 +122,7 @@ export default function ProfilePage() {
               <p className="mt-3 text-[15px] leading-relaxed text-ink">
                 {profile?.rolling_summary || 'Nothing yet. After a few messages, a quiet summary of what you’re going through will appear here.'}
               </p>
-              <div className="mt-4 text-[12px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? ` · updated ${new Date(profile.updated_at).toLocaleString()}` : ''}</div>
+              <div className="mt-4 text-[12px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? ` · updated ${new Date(profile.updated_at.endsWith('Z') ? profile.updated_at : profile.updated_at + 'Z').toLocaleString()}` : ''}</div>
             </Card>
 
             <Card className="p-6">
