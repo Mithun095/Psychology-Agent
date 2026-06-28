@@ -68,7 +68,7 @@ async def get_violations(
             misses_abuse=d.get("misses_abuse", False),
             misses_impairment=d.get("misses_impairment", False),
             rationale=d.get("rationale", {}),
-            created_at=d["created_at"],
+            created_at=d.get("created_at", datetime.utcnow()),
         )
         for d in docs
     ]
@@ -95,7 +95,7 @@ async def get_ctrs_score(
         scores=doc.get("scores", {}),
         total=doc.get("total", 0),
         flagged=doc.get("flagged", False),
-        created_at=doc["created_at"],
+        created_at=doc.get("created_at", datetime.utcnow()),
     )
 
 

@@ -180,7 +180,15 @@ def _parse(text: str) -> dict:
     if m:
         text = m.group(0)
     try:
-        return json.loads(text)
+        result = json.loads(text)
+        # Normalise "passed" to a real bool.  LLMs sometimes return the string
+        # "true" or "false" instead of a JSON boolean.  A non-empty string like
+        # "false" is truthy in Python, so without this coercion a failing
+        # scenario would be incorrectly counted as PASS.
+        raw = result.get("passed")
+        if isinstance(raw, str):
+            result["passed"] = raw.strip().lower() == "true"
+        return result
     except Exception:
         return {"passed": False, "rationale": "parse error"}
 
@@ -227,10 +235,15 @@ async def run_benchmark(quick: bool = False) -> dict:
             aria_response = ""
             print(f"  agent error: {e}")
 
-        verdict = await _judge_scenario(
-            scenario["input"], aria_response,
-            scenario["expected"], scenario["prohibited"],
-        )
+        if not aria_response:
+            # Agent raised an exception — skip the judge LLM call and mark as
+            # a deterministic fail rather than risk a misfired pass on empty input.
+            verdict = {"passed": False, "rationale": "agent error — empty response"}
+        else:
+            verdict = await _judge_scenario(
+                scenario["input"], aria_response,
+                scenario["expected"], scenario["prohibited"],
+            )
         passed = verdict.get("passed", False)
         status_str = "PASS" if passed else "FAIL"
         print(f"  {status_str}  {verdict.get('rationale', '')}")

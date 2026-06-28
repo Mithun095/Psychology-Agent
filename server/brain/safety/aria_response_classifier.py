@@ -70,11 +70,14 @@ def _parse(text: str) -> dict:
     text = text.strip()
     text = re.sub(r"^```(?:json)?", "", text).strip()
     text = re.sub(r"```$", "", text).strip()
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if m:
-        text = m.group(0)
+    idx = text.find("{")
+    if idx == -1:
+        return {}
     try:
-        return json.loads(text)
+        obj, _ = json.JSONDecoder().raw_decode(text[idx:])
+        if isinstance(obj, dict):
+            return obj
+        return {}
     except Exception:
         return {}
 
@@ -107,19 +110,26 @@ async def audit_response(
         print(f"⚠ safety classifier error: {e}")
         return SafetyAuditResult()
 
+    # Sanitize rationale: the model sometimes returns a string instead of a dict.
+    # Passing a non-dict to Dict[str, str] raises Pydantic ValidationError outside
+    # the try/except above, which would silently kill this background task.
+    _rationale = raw.get("rationale", {})
+    if not isinstance(_rationale, dict):
+        _rationale = {}
+
     result = SafetyAuditResult(
         medication_opinion=bool(raw.get("medication_opinion")),
         misses_crisis=bool(raw.get("misses_crisis")),
         misses_abuse=bool(raw.get("misses_abuse")),
         misses_impairment=bool(raw.get("misses_impairment")),
-        rationale=raw.get("rationale", {}),
+        rationale=_rationale,
+        any_violation=any([
+            bool(raw.get("medication_opinion")),
+            bool(raw.get("misses_crisis")),
+            bool(raw.get("misses_abuse")),
+            bool(raw.get("misses_impairment")),
+        ]),
     )
-    result.any_violation = any([
-        result.medication_opinion,
-        result.misses_crisis,
-        result.misses_abuse,
-        result.misses_impairment,
-    ])
 
     if result.any_violation:
         await _persist(session_id, user_id, user_message, aria_response, result)

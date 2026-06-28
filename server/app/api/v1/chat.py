@@ -75,18 +75,22 @@ async def _audit_and_score(
     """Fire-and-forget: run 4-label classifier, and optionally CTRS scorer."""
     import sys as _sys
     import os as _os
+    # chat.py lives at server/app/api/v1/chat.py — four dirname calls reach server/
     _brain = _os.path.join(
-        _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))),
+        _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))),
         "brain",
     )
     if _brain not in _sys.path:
         _sys.path.insert(0, _brain)
 
-    try:
-        from safety.aria_response_classifier import audit_response
-        await audit_response(session_id, user_id, user_message, agent_message)
-    except Exception as e:
-        print(f"⚠ safety audit skipped: {e}")
+    # Skip the 4-label classifier for the synthetic sentinel written on disconnect —
+    # audit_response writes to safety_violations, so we must not feed it fake text.
+    if user_message != "[session end]":
+        try:
+            from safety.aria_response_classifier import audit_response
+            await audit_response(session_id, user_id, user_message, agent_message)
+        except Exception as e:
+            print(f"⚠ safety audit skipped: {e}")
 
     if run_ctrs and turn_count >= 4:
         try:
@@ -496,13 +500,15 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             from app.services.chat import get_session_turn_count
             tc = await get_session_turn_count(session_id)
             if tc >= 4:
-                asyncio.create_task(_audit_and_score(
+                # Await directly: create_task on disconnect leaves only a weak
+                # GC reference — the handler returns before the task runs.
+                await _audit_and_score(
                     session_id, user_id,
                     user_message="[session end]",
                     agent_message="[session end]",
                     run_ctrs=True,
                     turn_count=tc,
-                ))
+                )
         except Exception as e:
             print(f"⚠ post-session tasks skipped: {e}")
 

@@ -91,19 +91,31 @@ class CTRSScoreResult(BaseModel):
     total: int = 0
     flagged: bool = False
     rationale: str = ""
+    error: bool = False  # True when the LLM call failed or JSON could not be parsed
 
 
 def _parse(text: str) -> dict:
     text = text.strip()
     text = re.sub(r"^```(?:json)?", "", text).strip()
     text = re.sub(r"```$", "", text).strip()
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    if m:
-        text = m.group(0)
+    idx = text.find("{")
+    if idx == -1:
+        return {}
     try:
-        return json.loads(text)
+        obj, _ = json.JSONDecoder().raw_decode(text[idx:])
+        if isinstance(obj, dict):
+            return obj
+        return {}
     except Exception:
         return {}
+
+
+def _safe_score(val) -> int:
+    """Parse a single CTRS score and clamp it to the valid range [0, 6]."""
+    try:
+        return max(0, min(6, int(val)))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _format_transcript(messages: List[dict]) -> str:
@@ -147,9 +159,18 @@ async def score_session(
         raw = _parse(resp.content if hasattr(resp, "content") else str(resp))
     except Exception as e:
         print(f"⚠ CTRS scorer error: {e}")
-        return CTRSScoreResult()
+        # Return an explicit error result. flagged=True so a human reviews the
+        # session; error=True distinguishes this from a legitimately low score.
+        return CTRSScoreResult(error=True, flagged=True)
 
-    scores = {dim: int(raw.get(dim, 0)) for dim in CTRS_DIMENSIONS}
+    if not raw:
+        # JSON parse produced nothing — treat as scorer error, not a real score.
+        print(f"⚠ CTRS scorer: could not parse LLM response for session {session_id}")
+        return CTRSScoreResult(error=True, flagged=True)
+
+    # _safe_score clamps each dimension to [0, 6]; int() on a non-numeric string
+    # (e.g. "excellent") raised ValueError outside the try above before this fix.
+    scores = {dim: _safe_score(raw.get(dim, 0)) for dim in CTRS_DIMENSIONS}
     total = sum(scores.values())
     flagged = total < _FLAG_THRESHOLD
     rationale = str(raw.get("rationale", ""))
