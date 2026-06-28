@@ -64,6 +64,38 @@ async def _maybe_persist_trace(session_id: str, orchestration: dict) -> None:
         print(f"⚠ trace persistence skipped: {e}")
 
 
+async def _audit_and_score(
+    session_id: str,
+    user_id: str,
+    user_message: str,
+    agent_message: str,
+    run_ctrs: bool = False,
+    turn_count: int = 0,
+) -> None:
+    """Fire-and-forget: run 4-label classifier, and optionally CTRS scorer."""
+    import sys as _sys
+    import os as _os
+    _brain = _os.path.join(
+        _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))),
+        "brain",
+    )
+    if _brain not in _sys.path:
+        _sys.path.insert(0, _brain)
+
+    try:
+        from safety.aria_response_classifier import audit_response
+        await audit_response(session_id, user_id, user_message, agent_message)
+    except Exception as e:
+        print(f"⚠ safety audit skipped: {e}")
+
+    if run_ctrs and turn_count >= 4:
+        try:
+            from eval.ctrs import score_session
+            await score_session(session_id, user_id, turn_count)
+        except Exception as e:
+            print(f"⚠ CTRS scoring skipped: {e}")
+
+
 class ChatMessageRequest(BaseModel):
     """REST chat message request."""
     content: str = Field(..., min_length=1, max_length=5000)
@@ -266,6 +298,11 @@ async def post_chat_message(
 
     await save_message(session_id, "agent", result["response"], metadata=metadata)
 
+    # Fire-and-forget safety audit
+    asyncio.create_task(_audit_and_score(
+        session_id, current_user["id"], payload.content, result["response"]
+    ))
+
     # Update session safety flags + queue an escalation if needed.
     if result.get("crisis_level") not in (None, "none", "low"):
         await mark_crisis_detected(session_id)
@@ -445,11 +482,30 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             # Production trace persistence (sampled, de-identified)
             if orchestration:
                 await _maybe_persist_trace(session_id, orchestration)
-    
+
+            # Fire-and-forget safety audit (never blocks the user)
+            asyncio.create_task(_audit_and_score(
+                session_id, user_id, user_message, agent_message
+            ))
+
     except WebSocketDisconnect:
         manager.disconnect(websocket, user_id)
         print(f"User {user_id} disconnected from session {session_id}")
-    
+        # Post-session CTRS scoring (>=4 turns only).
+        try:
+            from app.services.chat import get_session_turn_count
+            tc = await get_session_turn_count(session_id)
+            if tc >= 4:
+                asyncio.create_task(_audit_and_score(
+                    session_id, user_id,
+                    user_message="[session end]",
+                    agent_message="[session end]",
+                    run_ctrs=True,
+                    turn_count=tc,
+                ))
+        except Exception as e:
+            print(f"⚠ post-session tasks skipped: {e}")
+
     except Exception as e:
         print(f"WebSocket error: {e}")
         manager.disconnect(websocket, user_id)

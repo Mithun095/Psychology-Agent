@@ -143,7 +143,7 @@ async def mark_escalated(session_id: str):
 async def end_session(session_id: str):
     """End a chat session"""
     sessions_collection = get_collection("sessions")
-    
+
     await sessions_collection.update_one(
         {"session_id": session_id},
         {
@@ -154,5 +154,11 @@ async def end_session(session_id: str):
             }
         }
     )
+
+
+async def get_session_turn_count(session_id: str) -> int:
+    """Return the number of messages in a session (user + agent combined)."""
+    messages_collection = get_collection("messages")
+    return await messages_collection.count_documents({"session_id": session_id})
 
 
