@@ -603,7 +603,7 @@ venv/bin/python -m eval.eval_rag
 ## 17. How to continue development
 
 - `plan.md` is the source of truth for what's been built, what's remaining, and feature candidates.
-- Commit one feature per commit to `main`.
+- Commit one feature per commit to `dev` branch or any other branch based on the parallel working and later merge it to main oonce it is proper or when said.
 - Smoke-test the brain before committing: `cd server/brain && venv/bin/python -c "from core.agent import run_agent; print('ok')"`.
 - Run `tsc --noEmit` in `web/` before every frontend commit.
 - The `eval/` directory has evals for safety, red-team, and RAG — run them after significant brain changes.
