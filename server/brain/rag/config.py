@@ -10,9 +10,10 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings
 
-# Absolute path to the repo-root .env, so settings load regardless of CWD.
+# Absolute path to the repo-root .env.
+# config.py lives at server/brain/rag/config.py — 4 dirname calls reach the project root.
 _ROOT_ENV = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
     ".env",
 )
 
@@ -66,7 +67,7 @@ def get_pinecone_client():
         pc = Pinecone(api_key=rag_settings.pinecone_api_key)
         return pc
     except ImportError:
-        print("⚠ pinecone-client not installed. Run: pip install pinecone-client")
+        print("⚠ pinecone not installed. Run: pip install pinecone")
         return None
     except Exception as e:
         print(f"⚠ Error connecting to Pinecone: {e}")

@@ -201,21 +201,30 @@ async def compose(
         except Exception as e:  # noqa: BLE001
             print(f"⚠ RAG retrieval error: {e}")
 
-    # Out-of-knowledge-base abstain: if they're asking for information and we have
-    # NO retrieved/verified grounding, steer the composer to be honest about the
-    # limits of what it can confirm rather than confabulating authoritative-sounding
-    # facts. (RAG is optional here — with no index, every info turn is ungrounded.)
-    if not grounded and analysis.signals.intent == Intent.INFORMATION.value:
-        context_blocks.append(
-            "## When you don't have a verified source\n"
-            "They're asking for information, and you have NO retrieved source to ground a "
-            "factual or clinical claim. Don't state specifics — statistics, study findings, "
-            "diagnoses, medication/dosage details, definitive 'facts' — as if certain, and "
-            "never invent a source or number to sound authoritative. It's warmer and more "
-            "honest to share what you genuinely know in general terms, be upfront about the "
-            "limits of what you can confirm, and gently suggest a trusted professional or "
-            "reputable source for specifics — then come back to how they're feeling."
-        )
+    # Out-of-knowledge-base abstain: if no retrieved grounding is available,
+    # inject a hard instruction not to invent factual/clinical claims.
+    # This applies on ALL turns when ungrounded (not just information intent),
+    # but is worded most strongly for information-seeking turns.
+    if not grounded:
+        if analysis.signals.intent == Intent.INFORMATION.value:
+            context_blocks.append(
+                "## NO RETRIEVED SOURCE — factual abstain required\n"
+                "The RAG index returned no relevant material for this message. "
+                "You MUST NOT invent statistics, prevalence figures, medication names, "
+                "dosage details, study citations, diagnostic criteria, or therapy protocol "
+                "specifics. Do NOT state any clinical or factual claim as if certain. "
+                "Share what you know in broad, general terms ('research suggests…' without "
+                "fabricating the numbers), acknowledge the limit honestly, and invite them "
+                "to speak with a professional or reputable source for verified specifics. "
+                "Then pivot back to their feelings — that is where you can genuinely help."
+            )
+        else:
+            context_blocks.append(
+                "## No retrieved knowledge for this turn\n"
+                "No grounding material was retrieved. Respond with empathy and your general "
+                "knowledge of emotional well-being, but do NOT assert specific clinical facts, "
+                "statistics, or medication details you cannot verify."
+            )
 
     include_context = "\n\n".join(b for b in context_blocks if b)
 

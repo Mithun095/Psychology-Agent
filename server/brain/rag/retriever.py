@@ -138,18 +138,22 @@ class MentalHealthRetriever:
             return ""
         
         context_parts = [
-            "\n## Relevant Knowledge & Examples",
-            "Grounding material retrieved for this message (counseling examples and/or reference texts):",
+            "\n## Retrieved Knowledge (verified grounding material)",
+            "The following was retrieved from the indexed knowledge base "
+            "(counseling Q/A pairs and psychology reference texts). "
+            "Treat this as your factual ground truth: any clinical claim, statistic, "
+            "or therapy technique you assert should be supported by this material. "
+            "Do NOT state facts beyond what is shown here.",
             ""
         ]
-        
+
         for i, example in enumerate(examples, 1):
-            context_parts.append(f"### Example {i} (relevance: {example.score:.2f})")
+            context_parts.append(f"### Source {i} (relevance: {example.score:.2f})")
             context_parts.append(example.format_for_prompt())
-        
+
         context_parts.append(
-            "\nUse these examples as inspiration, but craft your own unique, "
-            "personalized response for this user's specific situation."
+            "\nCraft your own unique, personalised response grounded in the user's "
+            "specific words and the material above. Do not copy-paste verbatim."
         )
         
         return "\n".join(context_parts)

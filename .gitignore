@@ -128,6 +128,7 @@ temp/
 # ============================================
 server/brain/rag/chroma_db/
 server/brain/eval/eval_rag_results.json
+server/brain/eval/vera_mh_results.json
 
 # ============================================
 # DATABASE
