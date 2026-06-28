@@ -16,10 +16,13 @@ import { getToken } from '../lib/api';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /* ── VAD constants ─────────────────────────────────────────────────────────── */
-const SPEAK_THRESHOLD   = 13;    // 0–255 mean freq amplitude for "user is speaking"
-const INTERRUPT_THRESH  = 16;    // interrupt Aria mid-TTS (slightly above SPEAK_THRESHOLD; AEC handles echo)
-const SILENCE_MS        = 750;   // pause this long → stop + transcribe (fast turn-taking)
-const MIN_SPEECH_MS     = 200;   // shorter than this = noise, discard
+// Amplitude is measured ONLY over the speech-band bins (300-3400 Hz) — not the
+// full spectrum — so background hum, fan noise, and keyboard clicks (which live
+// in sub-bass and ultra-high bins) don't falsely trigger recording.
+const SPEAK_THRESHOLD   = 22;    // 0–255 mean amplitude in speech-band to start recording
+const INTERRUPT_THRESH  = 30;    // interrupt Aria mid-TTS (must be clear speech, not echo)
+const SILENCE_MS        = 900;   // pause this long → stop + transcribe
+const MIN_SPEECH_MS     = 500;   // shorter than this = noise burst, discard
 const BAR_COUNT         = 36;
 
 /* ── State machine ─────────────────────────────────────────────────────────── */
@@ -199,7 +202,15 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       if (state === 'processing' || state === 'waiting' || state === 'idle') return;
 
       analyser.getByteFrequencyData(freq);
-      const avg = freq.reduce((s, v) => s + v, 0) / freq.length;
+      // Focus on the speech-frequency band (~300–3400 Hz) instead of the full spectrum.
+      // With fftSize=512 → frequencyBinCount=256, each bin ≈ 86 Hz at 44100 Hz.
+      // Bins 0-3 are sub-bass rumble (fans, AC). Bins 40+ are hiss / high-freq noise.
+      // Using bins 4-39 keeps us squarely in the human-voice range.
+      const speechStart = 4;
+      const speechEnd   = Math.min(40, Math.floor(freq.length * 0.16));
+      let speechSum = 0;
+      for (let k = speechStart; k < speechEnd; k++) speechSum += freq[k];
+      const avg = speechSum / (speechEnd - speechStart);
 
       setBars(
         Array.from({ length: BAR_COUNT }, (_, i) => {
@@ -316,7 +327,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       const ctx      = new AudioContext();
       ctxRef.current = ctx;
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;  // 256 bins → finer frequency resolution, better speech/noise separation
       ctx.createMediaStreamSource(stream).connect(analyser);
       analyserRef.current = analyser;
       setC('ready'); // triggers the 'ready' useEffect → startVAD

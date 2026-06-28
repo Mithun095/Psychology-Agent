@@ -77,15 +77,21 @@ def _signals_context(analysis: Analysis) -> str:
         f"- Detected mood: {s.mood} (tone: {s.tone})",
         f"- User intent: {s.intent}",
     ]
-    if s.is_sarcastic and s.intended_meaning:
-        parts.append(f"- Sarcasm detected — likely real meaning: {s.intended_meaning}")
+    if s.is_sarcastic:
+        real = s.intended_meaning or "unclear — read between the lines"
+        parts.append(
+            f"- SARCASM/IRONY DETECTED. The literal words are NOT the true message. "
+            f"Real intended meaning: «{real}». "
+            f"Respond to the TRUE meaning with a light, playful, or gently self-aware tone — "
+            f"NOT a literal or defensive reply to the surface words."
+        )
     if s.clinical_categories:
         parts.append(f"- Possible themes (NOT a diagnosis): {', '.join(s.clinical_categories)}")
     if s.health_signals:
         parts.append(f"- Health cues: {', '.join(s.health_signals)}")
     if s.fitness_signals:
         parts.append(f"- Lifestyle cues: {', '.join(s.fitness_signals)}")
-    
+
     parts.append(f"- Detected Language: {s.language.upper()}")
     parts.append(f"\nCRITICAL: You MUST write your reply entirely in {s.language.upper()}. Do NOT reply in English unless the user is speaking English.")
 
@@ -123,8 +129,31 @@ async def compose(
         )
 
     phase = phase_for_turn(turn_count)
+    is_smalltalk = analysis.signals.intent in (Intent.SMALLTALK.value, Intent.CHECKIN.value)
+
+    # Smalltalk / one-word replies / casual openers bypass the therapeutic phase
+    # guidance entirely.  Injecting "ask ONE open question" for "Okay." or "lol" is
+    # what makes Aria sound robotic.  Instead give a short, natural, human reply.
+    if is_smalltalk:
+        phase_block = (
+            "## CASUAL / SMALLTALK TURN\n"
+            "The user is making small talk, a casual remark, a brief acknowledgement, "
+            "or a playful/sarcastic opener — NOT sharing a problem or asking for help yet. "
+            "Respond as a warm, natural human friend would:\n"
+            "- Keep your reply SHORT — 1 to 2 sentences at most.\n"
+            "- Match their energy: light, casual, maybe a little playful.\n"
+            "- Do NOT ask a therapeutic question. Do NOT explain what you can help with.\n"
+            "- Do NOT start a therapy session. Just be present and friendly.\n"
+            "- If they said something sarcastic or ironic, respond with the same light energy "
+            "— never defend yourself or take it literally.\n"
+            "Example: if they say 'okay.', just say something warm and open like "
+            "'Take your time — I'm right here whenever you're ready 😊' and nothing more."
+        )
+    else:
+        phase_block = PHASE_GUIDANCE[phase].format(turn=turn_count)
+
     context_blocks: List[str] = [
-        PHASE_GUIDANCE[phase].format(turn=turn_count),
+        phase_block,
         _signals_context(analysis),
     ]
 
