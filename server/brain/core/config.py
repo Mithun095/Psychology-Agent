@@ -12,6 +12,13 @@ genuinely deliberate with diverse models rather than one model talking to itself
 The actual routing lives in `core.llm`; this module only holds settings.
 """
 
+import sys
+if sys.platform.startswith("win"):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
+
 import os
 from typing import List, Optional
 from functools import lru_cache

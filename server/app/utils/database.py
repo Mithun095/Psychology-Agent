@@ -12,11 +12,39 @@ from app.config import settings
 db_client: AsyncIOMotorClient = None
 
 
+async def create_indexes():
+    """Create MongoDB indexes for performance and constraints"""
+    try:
+        db = get_database()
+        # users: unique index on username
+        await db["users"].create_index("username", unique=True)
+        # sessions: index on session_id (unique), and user_id
+        await db["sessions"].create_index("session_id", unique=True)
+        await db["sessions"].create_index("user_id")
+        # messages: index on session_id
+        await db["messages"].create_index("session_id")
+        # profiles: unique index on user_id
+        await db["profiles"].create_index("user_id", unique=True)
+        # consents: index on owner_user_id and professional_id
+        await db["consents"].create_index([("owner_user_id", 1), ("professional_id", 1)])
+        # share_tokens: unique index on token
+        await db["share_tokens"].create_index("token", unique=True)
+        # escalations: index on session_id and status
+        await db["escalations"].create_index([("session_id", 1), ("status", 1)])
+        # appointments: index on user_id and professional_id
+        await db["appointments"].create_index("user_id")
+        await db["appointments"].create_index("professional_id")
+        print("✅ Database indexes verified/created successfully.")
+    except Exception as e:
+        print(f"⚠️ Failed to create database indexes: {e}")
+
+
 async def connect_to_mongo():
     """Connect to MongoDB"""
     global db_client
     db_client = AsyncIOMotorClient(settings.DATABASE_URL)
     print(f"✅ Connected to MongoDB: {settings.DATABASE_URL}")
+    await create_indexes()
 
 
 async def close_mongo_connection():
