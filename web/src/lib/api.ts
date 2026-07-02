@@ -38,6 +38,8 @@ export interface Trace {
   events: { agent: string; detail: string }[];
 }
 
+export interface SuggestedSkill { id: string; module_id: string; title: string }
+
 export interface ChatReply {
   session_id: string;
   response: string | null;
@@ -52,6 +54,7 @@ export interface ChatReply {
   should_escalate?: boolean;
   is_sarcastic?: boolean;
   clinical_categories?: string[];
+  suggested_skill?: SuggestedSkill | null;
   orchestration?: Trace;
   human_controlled?: boolean;
   notice?: string;
@@ -321,6 +324,27 @@ export function getSafetyPlanHistory(): Promise<{ plans: SafetyPlan[] }> {
 }
 export function deleteSafetyPlan(): Promise<{ deleted: boolean }> {
   return request('/api/v1/safety-plan', { method: 'DELETE' });
+}
+
+// ---------------------------------------------------------------- DBT skills
+export interface DbtSkill {
+  id: string; title: string; when_to_use: string; duration_minutes: number; steps: string[];
+}
+export interface DbtModule {
+  id: string; title: string; description: string; skills: DbtSkill[];
+}
+export interface SkillPractice {
+  id?: string; user_id?: string; module_id: string; skill_id: string;
+  rating?: number | null; completed_at?: string;
+}
+export function getSkillModules(): Promise<{ modules: DbtModule[] }> {
+  return request('/api/v1/skills/modules');
+}
+export function logSkillPractice(moduleId: string, skillId: string, rating?: number): Promise<SkillPractice> {
+  return request('/api/v1/skills/practice', { method: 'POST', body: { module_id: moduleId, skill_id: skillId, rating } });
+}
+export function getSkillHistory(): Promise<{ practices: SkillPractice[] }> {
+  return request('/api/v1/skills/history');
 }
 
 // ---------------------------------------------------------------- admin
