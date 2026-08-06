@@ -13,13 +13,8 @@ _BRAIN_DIR = os.path.join(_SERVER_DIR, "brain")
 if _BRAIN_DIR not in sys.path:
     sys.path.insert(0, _BRAIN_DIR)
 
+from core.skills import _SKILL_INDEX  # noqa: E402
 from prompts.dbt_skills import DBT_MODULES  # noqa: E402
-
-_VALID_SKILLS: Dict[str, str] = {
-    skill["id"]: module["id"]
-    for module in DBT_MODULES
-    for skill in module["skills"]
-}
 
 
 def _clean(doc: dict) -> dict:
@@ -36,7 +31,7 @@ def get_modules() -> List[Dict]:
 
 def is_valid_skill(module_id: str, skill_id: str) -> bool:
     """True if skill_id exists and belongs to module_id in the catalogue."""
-    return _VALID_SKILLS.get(skill_id) == module_id
+    return _SKILL_INDEX.get(skill_id, {}).get("module_id") == module_id
 
 
 async def log_practice(user_id: str, module_id: str, skill_id: str, rating: Optional[int]) -> dict:

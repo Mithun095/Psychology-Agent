@@ -105,7 +105,9 @@ async def review(
                  HumanMessage(content=_critic_prompt(draft, analysis, messages))],
                 Critique,
                 model=settings.groq_critic_model,
-                max_tokens=1024,
+                # groq_critic_model is a verbose reasoner (long <think> block before the
+                # answer) — 1024 truncated it mid-thought, before ever emitting JSON.
+                max_tokens=3072,
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ critic error: {e}")
@@ -127,7 +129,10 @@ async def finalize(
         verdict = await review(current_draft, analysis, messages)
         if verdict.approved or not verdict.revised_reply.strip():
             if attempt == 0:
-                trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
+                if "critic unavailable" in verdict.issues:
+                    trace.event("critic", "critic unavailable — draft sent unreviewed (fail-open)")
+                else:
+                    trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
             else:
                 trace.event("critic", f"approved revised draft on attempt {attempt}")
             return current_draft

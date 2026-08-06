@@ -10,6 +10,7 @@ latency and never touches AgentState.
 
 from typing import Dict, List, Optional
 
+from core.enums import SIMPLE_INTENTS
 from prompts.dbt_skills import DBT_MODULES
 
 # id -> {"module_id", "title"}, built once from the catalogue so this file never
@@ -20,7 +21,7 @@ _SKILL_INDEX: Dict[str, Dict[str, str]] = {
     for skill in module["skills"]
 }
 
-_BENIGN_INTENTS = frozenset({"smalltalk", "information", "checkin"})
+_BENIGN_INTENTS = SIMPLE_INTENTS
 _ACUTE_CRISIS = frozenset({"high", "critical"})
 
 
@@ -49,20 +50,28 @@ def suggest_skill(
         if intent in _BENIGN_INTENTS:
             return None  # benign turns get no nudge
 
-        if mood == "overwhelmed" or "anxiety" in categories:
+        # Specific mood/category matches first — "anxiety" is a common secondary
+        # category tag alongside other moods, so its catch-all (below) must not
+        # shadow a more specific match (e.g. confused+anxiety should still get
+        # wise-mind, not tipp).
+        if mood == "anxious":
+            return _suggestion("check-the-facts")
+        if mood == "overwhelmed":
             return _suggestion("tipp" if crisis_level in ("low", "medium") else "accepts")
         if "relationship" in categories:
             return _suggestion("dear-man")
         if mood == "angry":
             return _suggestion("opposite-action")
-        if mood == "anxious":
-            return _suggestion("check-the-facts")
-        if mood == "lonely":
+        if mood == "lonely" or "loneliness" in categories:
             return _suggestion("give")
         if mood == "confused":
             return _suggestion("wise-mind")
         if mood == "sad" and "depression" in categories:
             return _suggestion("accepts")
+        # Generic fallback: "anxiety" tagged as a category with no more specific
+        # mood/category match above.
+        if "anxiety" in categories:
+            return _suggestion("tipp" if crisis_level in ("low", "medium") else "accepts")
         return None
     except Exception:
         return None
@@ -75,6 +84,12 @@ if __name__ == "__main__":
         (("sad", "none", "vent", ["relationship"]), "dear-man"),
         (("angry", "none", "vent", []), "opposite-action"),
         (("anxious", "none", "advice", []), "check-the-facts"),
+        (("anxious", "none", "advice", ["anxiety"]), "check-the-facts"),
+        (("confused", "none", "vent", ["anxiety", "stress"]), "wise-mind"),
+        (("sad", "none", "vent", ["relationship", "anxiety"]), "dear-man"),
+        (("sad", "none", "vent", ["loneliness"]), "give"),
+        (("neutral", "low", "advice", ["anxiety"]), "tipp"),
+        (("neutral", "none", "advice", ["anxiety"]), "accepts"),
         (("lonely", "none", "vent", []), "give"),
         (("confused", "none", "vent", []), "wise-mind"),
         (("sad", "none", "vent", ["depression"]), "accepts"),

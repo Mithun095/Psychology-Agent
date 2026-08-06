@@ -60,6 +60,10 @@ def _parse_json_object(text: str) -> dict:
     if not text:
         return {}
     t = text.strip()
+    # Reasoning models (e.g. qwen3.6) prepend a <think>...</think> block that often
+    # contains its own example JSON — strip it first so the brace regex below can't
+    # grab an example from the reasoning instead of the real final answer.
+    t = re.sub(r"<think>.*?</think>", "", t, flags=re.DOTALL).strip()
     t = re.sub(r"^```(?:json)?", "", t).strip()
     t = re.sub(r"```$", "", t).strip()
     m = re.search(r"\{.*\}", t, re.DOTALL)

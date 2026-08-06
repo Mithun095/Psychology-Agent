@@ -34,8 +34,8 @@ async def create_indexes():
         # appointments: index on user_id and professional_id
         await db["appointments"].create_index("user_id")
         await db["appointments"].create_index("professional_id")
-        # skill_practices: index on user_id
-        await db["skill_practices"].create_index("user_id")
+        # skill_practices: history reads filter by user_id and sort by completed_at
+        await db["skill_practices"].create_index([("user_id", 1), ("completed_at", -1)])
         print("✅ Database indexes verified/created successfully.")
     except Exception as e:
         print(f"⚠️ Failed to create database indexes: {e}")

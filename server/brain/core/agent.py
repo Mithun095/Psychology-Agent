@@ -238,7 +238,10 @@ async def verify_node(state: AgentState) -> dict:
             
     verdict = await verify_execution(analysis_dict, triage_action, ai_reply)
     if verdict.passed:
-        trace.event("supervisor", "graph execution verified")
+        if verdict.checked:
+            trace.event("supervisor", "graph execution verified")
+        else:
+            trace.event("supervisor", "supervisor unavailable — verification skipped (fail-open)")
         return {"verification_replans": replans + 1, "supervisor_feedback": ""}
         
     feedback_str = f"[{verdict.target_node}] {verdict.feedback}"
