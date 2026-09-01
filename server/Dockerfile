@@ -11,6 +11,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python deps (one merged file: API + brain).
+# torch first, CPU-only wheel — sentence-transformers otherwise pulls the CUDA
+# build (several GB of nvidia-*/triton packages this container never uses and
+# that can blow the Docker VM's disk).
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 COPY server/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 

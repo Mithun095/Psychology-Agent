@@ -27,7 +27,7 @@ langchain-community>=0.0.20
 langchain-groq>=0.0.1         # Groq only — round-robin key pool, no third-party fallback
 
 # --- RAG (vector store + local embeddings) ---------------------------------
-pinecone-client>=3.0.0
+pinecone>=5.0.0               # renamed from pinecone-client in 2024
 sentence-transformers>=2.2.0
 pymupdf>=1.23.0               # PDF ingestion
 chromadb>=0.5.0               # local persistent vector store (Pinecone fallback)
