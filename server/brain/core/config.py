@@ -57,13 +57,18 @@ class Settings(BaseSettings):
     groq_max_retries_per_call: int = 3       # transient (non-429) retries before giving up
 
     # --- Per-role models (all Groq-hosted; one-line swappable) -------------
-    # Fast worker model for the parallel analyzers / classification.
-    groq_fast_model: str = "llama-3.1-8b-instant"
+    # Worker model for the parallel analyzers / classification. NOT the smallest
+    # model available: measured on a 13-case calibration set, allam-2-7b scored 6/13
+    # and NEVER emitted "none" — it inflated every low-end message one level, which
+    # (a) marked ordinary turns as crisis-detected, (b) fired the critic on plain
+    # venting, and (c) made the risk==NONE fast paths in triage/respond dead code.
+    # gpt-oss-20b scores 13/13 for +160ms on a branch that runs in parallel anyway.
+    groq_fast_model: str = "openai/gpt-oss-20b"
     # General responder (non-reasoning default / safe fallback).
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-20b"
     # THINKING models — distinct reasoners so the agents deliberate with diversity:
     groq_reasoning_model: str = "openai/gpt-oss-120b"   # response composer (heavy / nuanced turns)
-    groq_simple_model: str = "llama-3.3-70b-versatile"  # composer for clearly-benign turns (faster)
+    groq_simple_model: str = "openai/gpt-oss-20b"       # composer for clearly-benign turns (faster)
     groq_triage_model: str = "openai/gpt-oss-20b"       # triage / escalation reasoning
     groq_critic_model: str = "qwen/qwen3.6-27b"         # reply critic
     # Safety / scope guardrail.
@@ -74,6 +79,20 @@ class Settings(BaseSettings):
     enable_llm_triage: bool = True           # use the reasoning-model triage (safety floor still applies)
     enable_fast_path: bool = True            # route clearly-benign turns to the faster composer model
     enable_trace: bool = True                # collect a per-request multi-agent trace
+    triage_samples: int = 1                  # self-consistency samples (most-severe wins; >1 over-escalates)
+    # Post-hoc graph verification. Measured at 2.5-8s per turn, and a false-positive
+    # replan re-runs composer+critic (+33s observed) on a reply the critic already
+    # approved. The deterministic safety floor in triage — not this — is what
+    # guarantees escalation, so this is a quality check, not a safety net. Opt-in.
+    enable_supervisor: bool = False
+    max_replans: int = 1                     # supervisor replan passes before accepting the draft
+    # The critic model is a verbose reasoner; its latency tail is long (2.7s-30.4s
+    # observed on the same prompt). review() already fails open, so a timeout costs
+    # nothing but the bound.
+    # Bounds ONE review call; the loop runs at most critic_max_revisions + 1 of them,
+    # so the worst case is 2 x this value.
+    critic_timeout_seconds: float = 8.0
+    critic_max_revisions: int = 1            # one revise pass (matches the documented design)
 
     # --- Agent generation defaults ----------------------------------------
     max_conversation_turns: int = 50

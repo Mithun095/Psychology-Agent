@@ -33,6 +33,10 @@ class EmbeddingModel:
     @property
     def model(self):
         """Lazy load the model."""
+        # ponytail: unlocked lazy init. compose() now warms memory + RAG concurrently,
+        # so two threads can race here on a cold process and each build a model (wasteful,
+        # not incorrect). The startup warmup in app/main.py closes the window in practice.
+        # Add a threading.Lock here if warmup is ever removed.
         if self._model is None:
             try:
                 from sentence_transformers import SentenceTransformer

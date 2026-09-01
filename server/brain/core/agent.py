@@ -115,7 +115,12 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     user_id = state.get("user_id")
     if user_id and result.signals.summary:
         from core.memory import memory_store
-        await asyncio.to_thread(memory_store.store_memory, user_id, result.signals.summary)
+        from core.background import spawn
+        # Only future turns read this — never make the user wait on the write.
+        spawn(
+            asyncio.to_thread(memory_store.store_memory, user_id, result.signals.summary),
+            "memory store",
+        )
 
     return {
         "current_mood": result.signals.mood,
@@ -224,8 +229,11 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
 async def verify_node(state: AgentState) -> dict:
     from core.supervisor import verify_execution
     replans = state.get("verification_replans", 0)
-    
-    if replans >= 2:
+
+    if not settings.enable_supervisor:
+        return {"verification_replans": replans + 1, "supervisor_feedback": ""}
+
+    if replans >= settings.max_replans:
         return {"verification_replans": replans + 1, "supervisor_feedback": ""}
         
     analysis_dict = state.get("analysis", {})
@@ -251,7 +259,7 @@ async def verify_node(state: AgentState) -> dict:
 def router_after_verify(state: AgentState) -> str:
     from core.supervisor import Verification
     feedback = state.get("supervisor_feedback", "")
-    if not feedback or state.get("verification_replans", 0) > 2:
+    if not feedback or state.get("verification_replans", 0) > settings.max_replans:
         return END
     
     # We infer the target from the trace event or we can just pass target_node in state.

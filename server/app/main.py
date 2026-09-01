@@ -12,6 +12,8 @@ if sys.platform.startswith("win"):
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8")
 
+import asyncio
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
@@ -52,6 +54,29 @@ async def lifespan(app: FastAPI):
             print(f"✅ RAG: {status.get('vector_count')} vectors indexed")
     except Exception as e:  # noqa: BLE001 - never block startup on RAG status
         print(f"⚠️  RAG status check skipped: {e}")
+
+    # Building the local hybrid index (Chroma + BM25) and loading MiniLM + the
+    # cross-encoder costs ~20-45s. Unwarmed, the FIRST user pays all of it. Do it
+    # in the background so boot/health checks stay fast.
+    async def _warm_retrieval():
+        try:
+            def _warm():
+                # Warm BOTH retrieval paths. get_rag_context() only falls through to
+                # the local index when Pinecone returns nothing, so warming via it
+                # alone leaves the Chroma/BM25 build + cross-encoder load (~45s)
+                # to ambush the first query Pinecone can't answer.
+                from rag.retriever import get_rag_context
+                from rag.local_index import get_local_index
+                get_rag_context("feeling anxious and overwhelmed")
+                get_local_index().get_context("feeling anxious and overwhelmed")
+
+            await asyncio.to_thread(_warm)
+            print("✅ Retrieval stack warm (embeddings + Pinecone + local index + reranker)")
+        except Exception as e:  # noqa: BLE001 - warmup is best-effort
+            print(f"⚠️  Retrieval warmup skipped: {e}")
+
+    from core.background import spawn  # brain/ is on sys.path by now (see app.services.brain)
+    spawn(_warm_retrieval(), "retrieval warmup")
     yield
     # Shutdown
     print("👋 Shutting down Psychology Backend...")
