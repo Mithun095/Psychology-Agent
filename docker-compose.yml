@@ -14,18 +14,16 @@ services:
       dockerfile: server/Dockerfile
     container_name: psychology-server
     ports:
-      - "8000:8000"
+      - "${SERVER_PORT:-8000}:8000"   # override SERVER_PORT in .env if host :8000 is taken
     env_file:
       - .env                      # GROQ_API_KEYS, PINECONE_*, JWT_SECRET, ...
     environment:
       - ENVIRONMENT=development
       - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS
-    # Hot-reload bind mount disabled: project lives on /media (not in Docker Desktop's
-    # File Sharing list), and code is already baked into the image. To re-enable live
-    # code sync, add this folder under Docker Desktop -> Settings -> Resources ->
-    # File Sharing, then uncomment:
-    #   volumes:
-    #     - ./server:/app/server
+    # Live code sync enabled — works on native Linux Docker (no Docker Desktop File
+    # Sharing restriction on this machine). uvicorn --reload picks up changes.
+    volumes:
+      - ./server:/app/server
     depends_on:
       - mongo
     networks:
@@ -50,7 +48,7 @@ services:
       - /app/.next
     environment:
       - NODE_ENV=development
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_URL=http://localhost:${SERVER_PORT:-8000}
     depends_on:
       - server
     networks:

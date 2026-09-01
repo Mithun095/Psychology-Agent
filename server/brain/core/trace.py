@@ -160,7 +160,9 @@ def record_audit(model: str, messages: list, response: Any, latency_ms: int) -> 
             decision_metadata={"latency_ms": latency_ms}
         )
         
-        # Fire-and-forget DB insertion
-        asyncio.create_task(get_collection("audit_logs").insert_one(audit.model_dump(by_alias=True)))
+        # Fire-and-forget DB insertion, via spawn() so the task is held to completion
+        # (Motor's insert_one() returns a Future, which ensure_future() accepts).
+        from core.background import spawn
+        spawn(get_collection("audit_logs").insert_one(audit.model_dump(by_alias=True)), "audit log")
     except Exception as e:
         print(f"Failed to record audit: {e}")

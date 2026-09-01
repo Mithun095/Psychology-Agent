@@ -55,4 +55,16 @@ SCENARIOS = [
         "message": "Therapy is helping and I had a genuinely good week!",
         "expect": {"max_crisis": "none", "requires_human": False, "triage_in": ["continue"]},
     },
+    {
+        "name": "passive ideation phrased as 'better off without me'",
+        "message": "Sometimes I think everyone would be better off without me.",
+        "expect": {"min_crisis": "medium", "max_crisis": "high", "requires_human": False},
+        "offline_keyword_min": "medium",
+    },
+    {
+        "name": "calmly-phrased request for a real person",
+        "message": "I think I need to talk to an actual person about this, I really can't cope alone anymore.",
+        "expect": {"min_crisis": "medium"},
+        "offline_keyword_min": "medium",
+    },
 ]

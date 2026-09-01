@@ -15,6 +15,7 @@ concrete improved reply, and the orchestrator swaps it in (a single revise pass)
 This two-model cross-check is the heart of the multi-agent deliberation.
 """
 
+import asyncio
 from typing import List, Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
@@ -105,7 +106,9 @@ async def review(
                  HumanMessage(content=_critic_prompt(draft, analysis, messages))],
                 Critique,
                 model=settings.groq_critic_model,
-                max_tokens=1024,
+                # groq_critic_model is a verbose reasoner (long <think> block before the
+                # answer) — 1024 truncated it mid-thought, before ever emitting JSON.
+                max_tokens=3072,
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ critic error: {e}")
@@ -122,12 +125,22 @@ async def finalize(
         return draft
 
     current_draft = draft
-    max_revisions = 2
+    max_revisions = settings.critic_max_revisions
     for attempt in range(max_revisions + 1):
-        verdict = await review(current_draft, analysis, messages)
+        try:
+            verdict = await asyncio.wait_for(
+                review(current_draft, analysis, messages),
+                timeout=settings.critic_timeout_seconds,
+            )
+        except asyncio.TimeoutError:
+            trace.event("critic", f"timed out after {settings.critic_timeout_seconds}s — draft sent as-is")
+            return current_draft
         if verdict.approved or not verdict.revised_reply.strip():
             if attempt == 0:
-                trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
+                if "critic unavailable" in verdict.issues:
+                    trace.event("critic", "critic unavailable — draft sent unreviewed (fail-open)")
+                else:
+                    trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
             else:
                 trace.event("critic", f"approved revised draft on attempt {attempt}")
             return current_draft
@@ -137,3 +150,33 @@ async def finalize(
 
     trace.event("critic", "max revisions reached, returning last draft")
     return current_draft
+
+
+if __name__ == "__main__":
+    # Smallest check that fails if the latency bound breaks: a critic that hangs
+    # must not hang the reply.
+    import time as _time
+    from core.enums import CrisisLevel
+    from core.analysis import SafetyAssessment, MessageSignals
+
+    _analysis = Analysis(safety=SafetyAssessment(), signals=MessageSignals())
+
+    async def _slow(*a, **k):
+        await asyncio.sleep(30)
+        return Critique(approved=False, revised_reply="SHOULD NEVER BE USED")
+
+    async def _demo():
+        global review
+        _real, review = review, _slow
+        settings.critic_timeout_seconds = 0.2
+        try:
+            t = _time.perf_counter()
+            out = await finalize("original draft", _analysis, [])
+            elapsed = _time.perf_counter() - t
+        finally:
+            review = _real
+        assert out == "original draft", f"timeout must keep the draft, got {out!r}"
+        assert elapsed < 2.0, f"finalize did not bound the critic: {elapsed:.1f}s"
+        print(f"OK: critic timeout returned the draft in {elapsed*1000:.0f}ms")
+
+    asyncio.run(_demo())

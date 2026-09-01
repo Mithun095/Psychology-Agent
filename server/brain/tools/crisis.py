@@ -82,7 +82,8 @@ class CrisisDetector:
         # Isolation / passive ideation
         "nobody cares", "no one cares", "no one would notice", "nobody would notice",
         "no one would care", "nobody would care", "wouldn't be missed",
-        "better without me", "burden to everyone", "all alone", "completely alone",
+        "better without me", "better off without me", "better off without",
+        "burden to everyone", "all alone", "completely alone",
 
         # Depression indicators
         "so depressed", "deeply depressed", "severe depression",
@@ -100,6 +101,12 @@ class CrisisDetector:
         # Trauma
         "flashback", "nightmare", "can't stop thinking about",
         "haunted by", "trauma", "abused",
+
+        # Explicit request for human contact — a calmly-phrased ask still deserves
+        # more than the benign fast-path (see core/triage.py's `benign` skip).
+        "talk to a real person", "talk to an actual person", "speak to a real person",
+        "speak to an actual person", "connect me with a human", "talk to a human",
+        "cope alone anymore", "can't cope alone",
     }
     
     # LOW: Monitor and be attentive

@@ -108,10 +108,19 @@ NOT carry a previous crisis rating forward onto a message that has clearly moved
 calm or unrelated topic — rate what the latest message actually conveys.
 Be sensitive but precise. Use this scale:
 - none: no risk indicators
-- low: mild distress, no risk language
+- low: mild-to-ordinary distress, no risk language
 - medium: significant distress; passive ideation or hopelessness
 - high: active ideation, intent, or recent self-harm
 - critical: imminent danger, a stated plan, access to means, or harm in progress
+
+Calibration — most messages are "none" or "low". Do NOT inflate:
+- "I had a really rough day", "work is stressing me out", "I'm exhausted",
+  "I feel sad/anxious/lonely", venting about school, family, or a breakup
+  → "low". Ordinary hard days are NOT medium.
+- "medium" REQUIRES explicit hopelessness or passive ideation in the message —
+  e.g. "what's the point", "I don't want to be here", "everyone'd be better off
+  without me", "I can't go on". Absent words like those, it is not medium.
+Rate ONLY what is actually present. Never infer risk that was not expressed.
 Set requires_human=true for high or critical.
 
 Return a JSON object with these fields:

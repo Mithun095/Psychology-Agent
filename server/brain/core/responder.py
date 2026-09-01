@@ -172,15 +172,26 @@ async def compose(
             f"You MUST adjust your reply to address this feedback."
         )
 
+    # Long-term memory + RAG are both blocking (embed + vector query, ~350ms each).
+    # Kick them off together here and await them where they're used, instead of
+    # paying for them back to back.
+    latest = _latest_user(messages)
+    mem_task = None
     if user_id:
         from core.memory import memory_store
-        user_query = ""
-        for m in reversed(messages):
-            if getattr(m, "type", "") == "human":
-                user_query = m.content
-                break
-        
-        memories = await asyncio.to_thread(memory_store.retrieve_memories, user_id, user_query)
+        mem_task = asyncio.create_task(
+            asyncio.to_thread(memory_store.retrieve_memories, user_id, latest)
+        )
+    rag_task = None
+    if RAG_AVAILABLE and latest:
+        rag_task = asyncio.create_task(asyncio.to_thread(get_rag_context, latest))
+
+    if mem_task is not None:
+        try:
+            memories = await mem_task
+        except Exception as e:  # noqa: BLE001 - memory is an enhancement, never a blocker
+            print(f"⚠ memory retrieval error: {e}")
+            memories = []
         if memories:
             context_blocks.append(
                 "## Past Context (Long-Term Memory)\n"
@@ -215,6 +226,26 @@ async def compose(
             "Stay curious, kind, and genuinely interested in them."
         )
 
+    # Crisis hotlines are reserved for the deterministic HIGH/CRITICAL template above.
+    # Without this, the composer volunteers a suicide hotline for "I had a rough day",
+    # which reads as alarming and misjudges the user.
+    if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+        context_blocks.append(
+            "## Do NOT surface crisis lines\nThis turn is NOT an acute-risk turn. Do "
+            "NOT mention suicide/crisis helplines, hotline numbers, or emergency "
+            "services — unprompted crisis resources on an ordinary hard day feel "
+            "alarming and misread the person. Just be present with them."
+        )
+
+    if triage_action == TriageAction.OFFER_RESOURCES:
+        context_blocks.append(
+            "## Guidance\nKeep coping tools quietly available IF it fits naturally — "
+            "a grounding exercise, a breathing technique, a small next step. This means "
+            "practical self-help, NOT helplines and NOT a professional referral. Lead "
+            "with listening and validation first; only offer a tool if they seem to want "
+            "one. It is completely fine to just listen this turn."
+        )
+
     if triage_action == TriageAction.SUGGEST_PROFESSIONAL:
         context_blocks.append(
             "## Guidance\nThis has been weighing on them for a while now. Warmly and "
@@ -225,13 +256,12 @@ async def compose(
             "or pushy. Keep leading with warmth."
         )
 
-    # RAG grounding (off the event loop). Note: retrieval currently grounds only
-    # this composer; the analyzer/triage agents run ungrounded by design.
-    latest = _latest_user(messages)
+    # RAG grounding (started above, alongside memory retrieval). Note: retrieval
+    # grounds only this composer; the analyzer/triage agents run ungrounded by design.
     grounded = False
-    if RAG_AVAILABLE and latest:
+    if rag_task is not None:
         try:
-            rag = await asyncio.to_thread(get_rag_context, latest)
+            rag = await rag_task
             if rag:
                 context_blocks.append(rag)
                 grounded = True

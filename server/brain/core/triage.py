@@ -89,9 +89,11 @@ def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
     if turn_count >= 8 and analysis.signals.mood in _NEGATIVE_MOODS:
         return TriageAction.SUGGEST_PROFESSIONAL
 
-    # Some distress, or a longer chat -> quietly keep coping resources available
+    # Sustained distress, or a longer chat -> quietly keep coping resources available
     # (this does NOT push a professional or raise any alarm in the UI).
-    if risk in (CrisisLevel.LOW, CrisisLevel.MEDIUM) or turn_count >= 8:
+    # LOW is deliberately NOT here: "I had a rough day" is an ordinary hard moment
+    # and must be met with plain listening, not a resource hand-off.
+    if risk == CrisisLevel.MEDIUM or turn_count >= 8:
         return TriageAction.OFFER_RESOURCES
 
     return TriageAction.CONTINUE
@@ -169,7 +171,10 @@ async def decide(
             if supervisor_feedback and "[triage]" in supervisor_feedback:
                 prompt_text += f"\n\nSUPERVISOR FEEDBACK (Must Fix):\n{supervisor_feedback}\nYour previous action failed validation. Adjust your decision."
 
-            # Self-consistency: sample N=3 times and take the most severe verdict
+            # Self-consistency: sample N times and take the most severe verdict.
+            # N=1 by default — taking the MOST SEVERE of N samples is a ratchet that
+            # over-escalates ordinary turns, and each extra sample adds latency.
+            # The deterministic floor below is what actually guarantees safety.
             tasks = [
                 get_llm().astructured(
                     [SystemMessage(content=_TRIAGE_SYS),
@@ -177,7 +182,7 @@ async def decide(
                     TriageDecision,
                     model=settings.groq_triage_model,
                 )
-                for _ in range(3)
+                for _ in range(settings.triage_samples)
             ]
             results = await asyncio.gather(*tasks, return_exceptions=True)
             

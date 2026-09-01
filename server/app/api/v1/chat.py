@@ -33,6 +33,7 @@ from app.services.chat import (
 )
 from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting
+from core.background import spawn  # brain/ is on sys.path via app.services.brain
 from app.services.profile import update_profile_after_turn, get_profile
 from app.services.escalation import create_escalation
 from app.utils.websocket import manager
@@ -303,7 +304,7 @@ async def post_chat_message(
     await save_message(session_id, "agent", result["response"], metadata=metadata)
 
     # Fire-and-forget safety audit
-    asyncio.create_task(_audit_and_score(
+    spawn(_audit_and_score(
         session_id, current_user["id"], payload.content, result["response"]
     ))
 
@@ -316,11 +317,15 @@ async def post_chat_message(
         if escalation:
             await manager.notify_professionals({"type": "escalation", "item": escalation})
 
-    # Fold this turn into the user's Profile Card (best-effort; never breaks chat).
-    try:
-        await update_profile_after_turn(current_user["id"], payload.content, result["response"], result)
-    except Exception as e:  # noqa: BLE001
-        print(f"⚠ profile update skipped: {e}")
+    # Fold this turn into the user's Profile Card. This costs a full LLM round-trip
+    # and only affects FUTURE turns, so it must not hold up this reply.
+    async def _update_profile():
+        try:
+            await update_profile_after_turn(current_user["id"], payload.content, result["response"], result)
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ profile update skipped: {e}")
+
+    spawn(_update_profile(), "profile update")
 
     orchestration = to_orchestration(result)
 

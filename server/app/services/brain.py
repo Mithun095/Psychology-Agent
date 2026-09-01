@@ -22,6 +22,7 @@ from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.config import settings as _brain_settings  # noqa: E402
 from core.profile import refresh as _refresh_profile  # noqa: E402
 from core.greeting import greet as _greet  # noqa: E402
+from core.skills import suggest_skill as _suggest_skill  # noqa: E402
 from prompts.templates import (  # noqa: E402
     normalize_region as _normalize_region,
     format_crisis_resources as _format_crisis_resources,
@@ -115,6 +116,7 @@ async def process_message(
 def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
     """Flatten brain output into lean message metadata for persistence."""
     signals = (result.get("analysis") or {}).get("signals", {})
+    clinical_categories = signals.get("clinical_categories", [])
     return {
         "mood": result.get("mood"),
         "crisis_level": result.get("crisis_level"),
@@ -126,7 +128,13 @@ def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
         "requires_human": result.get("requires_human", False),
         "should_escalate": result.get("should_escalate", False),
         "is_sarcastic": bool(signals.get("is_sarcastic", False)),
-        "clinical_categories": signals.get("clinical_categories", []),
+        "clinical_categories": clinical_categories,
+        "suggested_skill": _suggest_skill(
+            result.get("mood", "neutral"),
+            result.get("crisis_level", "none"),
+            result.get("intent", "other"),
+            clinical_categories,
+        ),
     }
 
 
