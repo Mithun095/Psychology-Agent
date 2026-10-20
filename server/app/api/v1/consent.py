@@ -17,6 +17,7 @@ from app.services.consent import (
     list_my_consents,
     create_share_token,
     redeem_share_token,
+    revoke_share_token,
     list_access_logs,
 )
 
@@ -26,12 +27,12 @@ router = APIRouter()
 class GrantRequest(BaseModel):
     professional_id: str
     scope: Optional[List[str]] = Field(default=None, description='Any of: "profile", "transcript"')
-    ttl_hours: Optional[int] = Field(default=None, description="Optional expiry in hours")
+    ttl_hours: Optional[int] = Field(default=None, ge=1, le=720, description="Optional expiry in hours")
 
 
 class ShareTokenRequest(BaseModel):
     scope: Optional[List[str]] = None
-    ttl_hours: int = 24
+    ttl_hours: int = Field(default=24, ge=1, le=720)
 
 
 class RedeemRequest(BaseModel):
@@ -62,6 +63,12 @@ async def revoke(consent_id: str, current_user: dict = Depends(get_current_user)
 async def share_token(payload: ShareTokenRequest, current_user: dict = Depends(get_current_user)):
     """Mint a time-limited share token to hand to a professional."""
     return await create_share_token(current_user["id"], payload.scope, payload.ttl_hours)
+
+
+@router.post("/share-token/{token}/revoke")
+async def revoke_token(token: str, current_user: dict = Depends(get_current_user)):
+    """Revoke a share token you minted (and any access it already granted)."""
+    return await revoke_share_token(current_user["id"], token)
 
 
 @router.post("/redeem")

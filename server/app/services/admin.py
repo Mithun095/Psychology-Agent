@@ -121,5 +121,8 @@ async def set_professional_verified(user_id: str, verified: bool) -> dict:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User is not a professional")
 
     await users.update_one({"_id": oid}, {"$set": {"is_verified": verified}})
+    if not verified:
+        from app.services.escalation import release_professional
+        await release_professional(user_id)
     user = await users.find_one({"_id": oid})
     return _public(user)

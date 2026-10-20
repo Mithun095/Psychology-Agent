@@ -7,8 +7,10 @@ refresh the narrative fields (rolling summary + key facts). Sharing is consent-g
 elsewhere — this service only reads/writes the card.
 """
 
+import asyncio
+from collections import defaultdict
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from app.models.profile import ProfileModel
 from app.services.brain import refresh_profile_narrative, normalize_region, default_region
@@ -16,6 +18,12 @@ from app.utils.database import get_collection
 
 _MOOD_TREND_CAP = 50
 _ISSUE_CAP = 25
+
+# Serialises the read-modify-write in update_profile_after_turn per user, so two
+# overlapping turns can't drop each other's mood points/facts.
+# ponytail: in-process locks — single-process ceiling (use $push/$inc or a Mongo
+# version field if we scale out); one Lock per user ever seen, never evicted.
+_profile_locks: Dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
 def _clean(profile: dict) -> dict:
@@ -82,6 +90,16 @@ async def update_profile_after_turn(
     brain_result: dict,
 ) -> dict:
     """Fold one chat turn into the user's Profile Card. Best-effort, never raises."""
+    async with _profile_locks[user_id]:
+        return await _update_profile_after_turn(user_id, user_message, assistant_message, brain_result)
+
+
+async def _update_profile_after_turn(
+    user_id: str,
+    user_message: str,
+    assistant_message: str,
+    brain_result: dict,
+) -> dict:
     profiles = get_collection("profiles")
     current = await get_or_create_profile(user_id)
 

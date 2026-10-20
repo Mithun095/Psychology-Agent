@@ -18,13 +18,19 @@ class SlidingWindowLimiter:
         self.window = window_seconds
         self._hits: Dict[str, Deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        self._last_sweep = time.time()
 
     def allow(self, key: str) -> bool:
         """Return True if `key` is within its quota, recording the hit."""
         now = time.time()
         with self._lock:
-            q = self._hits[key]
             cutoff = now - self.window
+            # Once per window, drop keys with no hit inside it (else they live forever).
+            if now - self._last_sweep > self.window:
+                for k in [k for k, d in self._hits.items() if not d or d[-1] < cutoff]:
+                    del self._hits[k]
+                self._last_sweep = now
+            q = self._hits[key]
             while q and q[0] < cutoff:
                 q.popleft()
             if len(q) >= self.max_events:
@@ -35,3 +41,22 @@ class SlidingWindowLimiter:
 
 # The chat path is the expensive one (multiple LLM calls per message).
 chat_limiter = SlidingWindowLimiter(max_events=30, window_seconds=60.0)
+# Keyed by client IP: account creation (each new account = a fresh chat quota)
+# and voice transcription (a paid Groq call per request).
+signup_limiter = SlidingWindowLimiter(max_events=20, window_seconds=3600.0)
+transcribe_limiter = SlidingWindowLimiter(max_events=20, window_seconds=60.0)
+
+
+def client_ip(request) -> str:
+    # ponytail: direct peer address — behind a reverse proxy this is the proxy's IP;
+    # read X-Forwarded-For from a trusted proxy if we deploy behind one.
+    return request.client.host if request.client else "unknown"
+
+
+if __name__ == "__main__":
+    lim = SlidingWindowLimiter(max_events=2, window_seconds=0.05)
+    assert lim.allow("a") and lim.allow("a") and not lim.allow("a")
+    time.sleep(0.06)
+    assert lim.allow("b")          # triggers a sweep: stale "a" is evicted
+    assert "a" not in lim._hits and lim.allow("a")
+    print("ratelimit ok")

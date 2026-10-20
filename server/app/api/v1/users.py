@@ -83,6 +83,8 @@ async def get_user_profile(
             last_active=user.get("last_active", user["created_at"])
         )
     
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

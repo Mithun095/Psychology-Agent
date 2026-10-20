@@ -98,14 +98,15 @@ async def save_message(
 
 
 async def get_session_messages(session_id: str, limit: int = 100) -> List[dict]:
-    """Get messages for a session"""
+    """Get the most recent `limit` messages for a session, oldest first."""
     messages_collection = get_collection("messages")
     
+    # Newest N, then flip to chronological (an ascending sort + limit returns the OLDEST N).
     cursor = messages_collection.find(
         {"session_id": session_id}
-    ).sort("created_at", 1).limit(limit)
+    ).sort([("created_at", -1), ("_id", -1)]).limit(limit)
     
-    messages = await cursor.to_list(length=limit)
+    messages = (await cursor.to_list(length=limit))[::-1]
     
     # Convert ObjectId to string
     for message in messages:

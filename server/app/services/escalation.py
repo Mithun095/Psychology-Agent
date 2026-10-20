@@ -11,6 +11,7 @@ from typing import List, Optional
 
 from bson import ObjectId
 from fastapi import HTTPException, status
+from pymongo import ReturnDocument
 
 from app.models.escalation import (
     EscalationModel,
@@ -19,6 +20,7 @@ from app.models.escalation import (
     STATUS_CLOSED,
 )
 from app.utils.database import get_collection
+from app.utils.websocket import manager
 
 
 def _clean(doc: dict) -> dict:
@@ -72,32 +74,76 @@ async def claim_escalation(escalation_id: str, professional_id: str) -> dict:
     """A professional claims an escalation and takes over the live session."""
     escalations = get_collection("escalations")
     doc = await _get(escalation_id)
-    if doc["status"] == STATUS_CLOSED:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Escalation already closed")
-    if doc["status"] == STATUS_CLAIMED and doc.get("claimed_by") != professional_id:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already claimed by another professional")
-
-    await escalations.update_one(
-        {"_id": doc["_id"]},
+    # Atomic: only one professional can win an open escalation (re-claim is idempotent).
+    claimed = await escalations.find_one_and_update(
+        {"_id": doc["_id"], "$or": [
+            {"status": STATUS_OPEN},
+            {"status": STATUS_CLAIMED, "claimed_by": professional_id},
+        ]},
         {"$set": {"status": STATUS_CLAIMED, "claimed_by": professional_id, "claimed_at": datetime.utcnow()}},
+        return_document=ReturnDocument.AFTER,
     )
-    await _set_session_control(doc["session_id"], True, professional_id)
-    return _clean(await escalations.find_one({"_id": doc["_id"]}))
+    if not claimed:
+        doc = await _get(escalation_id)
+        detail = ("Escalation already closed" if doc["status"] == STATUS_CLOSED
+                  else "Already claimed by another professional")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+    await _set_session_control(claimed["session_id"], True, professional_id)
+    return _clean(claimed)
 
 
 async def close_escalation(escalation_id: str, professional_id: str) -> dict:
-    """Close an escalation and hand control back to the bot."""
+    """Close an escalation you claimed and hand control back to the bot.
+
+    The returned doc carries `released` — whether the session was actually handed
+    back (it isn't if another professional holds it)."""
     escalations = get_collection("escalations")
     doc = await _get(escalation_id)
-    if doc.get("claimed_by") not in (None, professional_id):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your escalation")
-
-    await escalations.update_one(
-        {"_id": doc["_id"]},
+    closed = await escalations.find_one_and_update(
+        {"_id": doc["_id"], "status": STATUS_CLAIMED, "claimed_by": professional_id},
         {"$set": {"status": STATUS_CLOSED, "closed_at": datetime.utcnow()}},
+        return_document=ReturnDocument.AFTER,
     )
-    await _set_session_control(doc["session_id"], False, None)
-    return _clean(await escalations.find_one({"_id": doc["_id"]}))
+    if not closed:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Not an escalation you have claimed")
+    released = await _release_session(closed["session_id"], professional_id)
+    return {**_clean(closed), "released": released}
+
+
+async def _release_session(session_id: str, professional_id: str) -> bool:
+    """Hand a session back to the bot — only if this professional still holds it."""
+    res = await get_collection("sessions").update_one(
+        {"session_id": session_id, "taken_over_by": professional_id},
+        {"$set": {"human_controlled": False, "taken_over_by": None, "updated_at": datetime.utcnow()}},
+    )
+    return res.modified_count > 0
+
+
+async def release_professional(professional_id: str) -> None:
+    """A professional lost access (deleted / unverified): put their claims back in
+    the open queue (a member in crisis must not silently drop off the radar),
+    alert the remaining professionals, and hand held sessions back to the bot."""
+    escalations = get_collection("escalations")
+    reopened = await escalations.find(
+        {"status": STATUS_CLAIMED, "claimed_by": professional_id}
+    ).to_list(length=500)
+    await escalations.update_many(
+        {"status": STATUS_CLAIMED, "claimed_by": professional_id},
+        {"$set": {"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None}},
+    )
+    held = await get_collection("sessions").find(
+        {"taken_over_by": professional_id}, {"session_id": 1, "user_id": 1}
+    ).to_list(length=500)
+    for s in held:
+        if await _release_session(s["session_id"], professional_id):
+            await manager.send_personal_message(
+                {"type": "control", "human_controlled": False, "session_id": s["session_id"]},
+                s["user_id"],
+            )
+    manager.unregister_professional(professional_id)
+    for doc in reopened:
+        doc.update({"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None})
+        await manager.notify_professionals({"type": "escalation", "item": _clean(doc)})
 
 
 async def is_session_claimed_by(professional_id: str, session_id: str) -> bool:

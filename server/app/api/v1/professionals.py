@@ -51,10 +51,11 @@ async def claim(escalation_id: str, pro: dict = Depends(require_verified_profess
 async def close(escalation_id: str, pro: dict = Depends(require_verified_professional)):
     """Close an escalation and return control to the bot."""
     escalation = await escalation_svc.close_escalation(escalation_id, pro["id"])
-    await manager.send_personal_message(
-        {"type": "control", "human_controlled": False, "session_id": escalation.get("session_id")},
-        escalation.get("user_id"),
-    )
+    if escalation.get("released"):
+        await manager.send_personal_message(
+            {"type": "control", "human_controlled": False, "session_id": escalation.get("session_id")},
+            escalation.get("user_id"),
+        )
     return escalation
 
 

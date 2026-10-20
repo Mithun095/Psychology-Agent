@@ -9,6 +9,8 @@ from typing import Dict, List, Set
 from fastapi import WebSocket
 from fastapi.encoders import jsonable_encoder
 
+from app.utils.utc_json import mark_utc
+
 
 class ConnectionManager:
     """Manages WebSocket connections"""
@@ -42,7 +44,7 @@ class ConnectionManager:
     async def send_personal_message(self, message: dict, user_id: str):
         """Send message to specific user's all connections"""
         if user_id in self.active_connections:
-            payload = jsonable_encoder(message)
+            payload = mark_utc(jsonable_encoder(message))
             # Iterate over a copy so a failing send can disconnect without
             # mutating the list mid-loop.
             for connection in list(self.active_connections[user_id]):
@@ -54,7 +56,7 @@ class ConnectionManager:
 
     async def broadcast(self, message: dict):
         """Broadcast message to all connected clients"""
-        payload = jsonable_encoder(message)
+        payload = mark_utc(jsonable_encoder(message))
         for user_id, user_connections in list(self.active_connections.items()):
             for connection in list(user_connections):
                 try:
