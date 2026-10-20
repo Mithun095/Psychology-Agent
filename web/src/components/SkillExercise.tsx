@@ -30,7 +30,7 @@ export function SkillExercise({
 
   const total = skill.steps.length;
   const rating_screen = stepIndex >= total;
-  const progress = Math.round((Math.min(stepIndex, total) / total) * 100);
+  const progress = Math.round((Math.min(stepIndex + 1, total) / total) * 100);
 
   const finish = async (withRating?: number) => {
     setSaving(true);
@@ -87,11 +87,11 @@ export function SkillExercise({
                 role="radio"
                 aria-checked={rating === r.value}
                 onClick={() => setRating(r.value)}
-                className={cx('rounded-xl border px-2 py-3 text-center transition-colors',
+                className={cx('rounded-xl border px-1 py-3 text-center transition-colors sm:px-2',
                   rating === r.value ? 'border-primary bg-primary-soft text-primary' : 'border-line hover:border-primary/50')}
               >
                 <div className="text-lg font-semibold">{r.value}</div>
-                <div className="mt-0.5 text-[11px] leading-tight text-muted">{r.label}</div>
+                <div className="mt-0.5 text-[10px] leading-tight text-muted sm:text-[11px]">{r.label}</div>
               </button>
             ))}
           </div>
