@@ -6,11 +6,14 @@ import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
+import { SkillExercise } from '../components/SkillExercise';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, getGreeting, sendChatMessage, Trace } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, getSkillModules, sendChatMessage, Trace } from '../lib/api';
+import type { DbtModule, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
-interface Msg { id: string; sender: Sender; content: string; isVoice?: boolean }
+// serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
+interface Msg { id: string; sender: Sender; content: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean }
 interface Insight {
   mood?: string; crisis_level?: string; intent?: string;
   triage_action?: string; triage_rationale?: string; clinical_categories?: string[];
@@ -33,6 +36,8 @@ export default function ChatPage() {
   const [escalated, setEscalated] = useState(false);
   const [humanControlled, setHumanControlled] = useState(false);
   const [showConsult, setShowConsult] = useState(false);
+  const [skillModules, setSkillModules] = useState<DbtModule[] | null>(null);
+  const [openSkill, setOpenSkill] = useState<{ msgId: string; skill: SuggestedSkill; serverId?: string } | null>(null);
 
   // Graduated, non-alarming nudge: the brain suggests a real consultant only when
   // distress has persisted (not on a single hard turn). Acute crisis uses the
@@ -89,8 +94,11 @@ export default function ChatPage() {
         setThinking(false);
         const agentContent = String(data.content || '');
         const msgId = uid();
-        setMessages(m => [...m, { id: msgId, sender: 'agent', content: agentContent }]);
-        const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean };
+        const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean; suggested_skill?: SuggestedSkill | null };
+        setMessages(m => [...m, {
+          id: msgId, sender: 'agent', content: agentContent,
+          skill: meta.suggested_skill, serverId: data.message_id as string | undefined,
+        }]);
         setInsight(meta);
         setTrace(data.orchestration as Trace | undefined);
         if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
@@ -201,7 +209,10 @@ export default function ChatPage() {
       setThinking(false);
       if (reply.response) {
         const msgId = uid();
-        setMessages(m => [...m, { id: msgId, sender: 'agent', content: reply.response! }]);
+        setMessages(m => [...m, {
+          id: msgId, sender: 'agent', content: reply.response!,
+          skill: reply.suggested_skill, serverId: reply.message_id,
+        }]);
         setAriaReply({ text: reply.response!, id: msgId });
         setInsight({
           mood: reply.mood, crisis_level: reply.crisis_level,
@@ -252,6 +263,22 @@ export default function ChatPage() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [humanControlled]);
+
+  const startSkill = async (m: Msg) => {
+    if (!m.skill) return;
+    setOpenSkill({ msgId: m.id, skill: m.skill, serverId: m.serverId });
+    if (!skillModules) {
+      try { setSkillModules((await getSkillModules()).modules); } catch { setOpenSkill(null); }
+    }
+  };
+  useEffect(() => {
+    if (!openSkill) return;
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setOpenSkill(null); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [openSkill]);
+  const openModule = openSkill && skillModules?.find(mod => mod.id === openSkill.skill.module_id);
+  const openSkillDef = openModule?.skills.find(s => s.id === openSkill?.skill.id);
 
   const onBooked = (name: string) => {
     setShowConsult(false);
@@ -324,6 +351,19 @@ export default function ChatPage() {
                     : (
                       <div>
                         <RichText text={m.content} />
+                        {m.skill && !escalated && !humanControlled && (
+                          <button
+                            onClick={() => startSkill(m)}
+                            disabled={m.practised}
+                            className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-mind/25 bg-mind-soft/40 px-3 py-2 text-left text-[13px] transition-colors hover:border-mind/50 disabled:opacity-60"
+                          >
+                            <span>
+                              <span className="font-medium text-mind">{m.practised ? 'Practised' : 'Try a skill'}</span>
+                              <span className="text-ink"> · {m.skill.title}</span>
+                            </span>
+                            {!m.practised && <span aria-hidden className="text-mind">→</span>}
+                          </button>
+                        )}
                         <div className="mt-2 flex justify-end">
                           <ReadAloud text={m.content} />
                         </div>
@@ -404,6 +444,28 @@ export default function ChatPage() {
       </div>
 
       <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} />
+      {openSkill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={openSkill.skill.title}>
+          <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setOpenSkill(null)} />
+          <div className="relative max-h-full w-full max-w-xl overflow-y-auto animate-rise">
+            {openModule && openSkillDef ? (
+              <SkillExercise
+                skill={openSkillDef}
+                moduleId={openModule.id}
+                moduleTitle={openModule.title}
+                messageId={openSkill.serverId}
+                onDone={() => {
+                  setMessages(ms => ms.map(x => x.id === openSkill.msgId ? { ...x, practised: true } : x));
+                  setOpenSkill(null);
+                }}
+                onCancel={() => setOpenSkill(null)}
+              />
+            ) : (
+              <div className="card flex items-center gap-2 p-6 text-muted"><TypingDots /></div>
+            )}
+          </div>
+        </div>
+      )}
     </Shell>
   );
 }
