@@ -20,7 +20,7 @@ if _BRAIN_DIR not in sys.path:
 
 from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.config import settings as _brain_settings  # noqa: E402
-from core.profile import refresh as _refresh_profile  # noqa: E402
+from core.profile import refresh as _refresh_profile, merge_facts as _merge_facts, active_facts as _active_facts  # noqa: E402
 from core.greeting import greet as _greet  # noqa: E402
 from core.skills import suggest_skill as _suggest_skill  # noqa: E402
 from prompts.templates import (  # noqa: E402
@@ -56,6 +56,11 @@ def _profile_context(profile: Optional[Dict[str, Any]]) -> str:
     facts = [f for f in (profile.get("key_facts") or []) if f][:5]
     if facts:
         parts.append("Key things they've shared: " + "; ".join(facts))
+    current = _active_facts(profile.get("facts") or [])[-8:]
+    if current:
+        parts.append("Current facts: " + "; ".join(
+            f"{f['subject']} {f['relation'].replace('_', ' ')} {f['object']}" for f in current
+        ))
     issues = [c for c in (profile.get("issue_categories") or []) if c][:5]
     if issues:
         parts.append("Recurring themes: " + ", ".join(issues))
@@ -144,12 +149,17 @@ async def refresh_profile_narrative(
     user_message: str,
     assistant_message: str,
     turn_summary: str = "",
+    old_facts: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Run the Profile Updater agent over the latest exchange (narrative fields)."""
+    """Run the Profile Updater agent over the latest exchange (narrative fields + typed facts)."""
     delta = await _refresh_profile(
-        old_summary, old_key_facts, user_message, assistant_message, turn_summary
+        old_summary, old_key_facts, user_message, assistant_message, turn_summary, old_facts
     )
-    return {"rolling_summary": delta.rolling_summary, "key_facts": delta.key_facts}
+    return {
+        "rolling_summary": delta.rolling_summary,
+        "key_facts": delta.key_facts,
+        "facts": _merge_facts(old_facts or [], delta.facts),
+    }
 
 
 async def generate_greeting(profile: Optional[Dict[str, Any]]) -> str:

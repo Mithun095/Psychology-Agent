@@ -9,7 +9,8 @@ backend; this agent owns the *narrative* fields that need an LLM.
 Kept in the agent package so it uses the same Groq router + key pool as the brain.
 """
 
-from typing import List
+from datetime import datetime
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 from langchain_core.messages import SystemMessage, HumanMessage
@@ -19,12 +20,22 @@ from core.llm import get_llm
 from core import trace
 
 
+class FactTriple(BaseModel):
+    """One typed fact the user stated or confirmed this turn."""
+    model_config = ConfigDict(extra="ignore")
+
+    subject: str
+    relation: str
+    object: str
+
+
 class ProfileDelta(BaseModel):
     """The narrative fields the Profile Updater rewrites each turn."""
     model_config = ConfigDict(extra="ignore")
 
     rolling_summary: str = Field(default="", description="2-4 sentence summary of what the user is going through")
     key_facts: List[str] = Field(default_factory=list, description="Durable facts worth remembering across sessions")
+    facts: List[FactTriple] = Field(default_factory=list, description="Typed facts stated or confirmed in the latest exchange")
 
 
 _SYS = """You maintain a private clinical-style Profile Card for one user in a mental-health
@@ -37,10 +48,60 @@ latest exchange. Update them.
 - key_facts: a SHORT deduplicated list of durable, specific facts worth remembering across
   sessions (e.g. "Final-year student", "Conflict with father", "Trouble sleeping for weeks").
   Keep at most ~12, drop stale/trivial ones. Omit anything sensitive that wasn't actually said.
+- facts: typed facts the user stated or re-confirmed in the LATEST exchange only, as
+  {"subject", "relation", "object"} triples. Use "user" as the subject for the person
+  themselves. Short snake_case relations (e.g. "attends", "works_at", "lives_with",
+  "conflict_with", "sleeps"). Reuse the exact subject+relation of an existing current
+  fact when the user updates it (e.g. user/attends/weekly therapy -> user/attends/no therapy)
+  so the old one can be retired. Return [] if nothing factual was said.
 
 Return a JSON object with these fields:
 - "rolling_summary": string
-- "key_facts": array of strings"""
+- "key_facts": array of strings
+- "facts": array of {"subject": string, "relation": string, "object": string}"""
+
+
+_FACT_CAP = 40
+
+
+def _key(subject: str, relation: str) -> tuple:
+    return (subject.strip().lower(), relation.strip().lower())
+
+
+def active_facts(facts: List[Dict]) -> List[Dict]:
+    """Facts not yet superseded by a newer statement."""
+    return [f for f in facts if not f.get("superseded_by")]
+
+
+def merge_facts(existing: List[Dict], new: List[FactTriple], now: Optional[datetime] = None) -> List[Dict]:
+    """Fold this turn's triples into the stored fact list, deterministically.
+
+    Same subject+relation+object as an active fact -> bump last_confirmed.
+    Same subject+relation, different object -> the old fact is superseded
+    (bi-temporal: it stays on record, marked with what replaced it).
+    """
+    now = now or datetime.utcnow()
+    out = [dict(f) for f in existing]
+    for t in new:
+        s, r, o = t.subject.strip(), t.relation.strip(), t.object.strip()
+        if not (s and r and o):
+            continue
+        same = [f for f in active_facts(out) if _key(f["subject"], f["relation"]) == _key(s, r)]
+        if any(f["object"].strip().lower() == o.lower() for f in same):
+            for f in same:
+                if f["object"].strip().lower() == o.lower():
+                    f["last_confirmed"] = now
+            continue
+        for f in same:
+            f["superseded_by"] = o
+            f["superseded_at"] = now
+        out.append({"subject": s, "relation": r, "object": o,
+                    "first_mentioned": now, "last_confirmed": now, "superseded_by": None})
+    # Over the cap, drop superseded history first, then the stalest active facts.
+    if len(out) > _FACT_CAP:
+        out.sort(key=lambda f: (f.get("superseded_by") is None, f["last_confirmed"]))
+        out = out[-_FACT_CAP:]
+    return out
 
 
 async def refresh(
@@ -49,12 +110,17 @@ async def refresh(
     user_message: str,
     assistant_message: str,
     turn_summary: str = "",
+    old_facts: Optional[List[Dict]] = None,
 ) -> ProfileDelta:
     """Fold the latest exchange into the rolling summary + key facts."""
     facts = "\n".join(f"- {f}" for f in old_key_facts) or "(none yet)"
+    triples = "\n".join(
+        f"- {f['subject']} / {f['relation']} / {f['object']}" for f in active_facts(old_facts or [])
+    ) or "(none yet)"
     prompt = (
         f"EXISTING rolling summary:\n{old_summary or '(none yet)'}\n\n"
         f"EXISTING key facts:\n{facts}\n\n"
+        f"EXISTING current typed facts:\n{triples}\n\n"
         f"LATEST exchange:\nUser: {user_message}\n"
         f"Assistant: {assistant_message}\n"
         f"(analyzer turn summary: {turn_summary or 'n/a'})"
@@ -65,9 +131,32 @@ async def refresh(
                 [SystemMessage(content=_SYS), HumanMessage(content=prompt)],
                 ProfileDelta,
                 model=settings.groq_fast_model,
-                max_tokens=512,
+                max_tokens=900,
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ profile updater error: {e}")
         # Fail safe: keep the old summary; never lose data on error.
         return ProfileDelta(rolling_summary=old_summary, key_facts=old_key_facts)
+
+
+if __name__ == "__main__":
+    t0, t1, t2 = datetime(2026, 1, 1), datetime(2026, 2, 1), datetime(2026, 3, 1)
+    facts = merge_facts([], [FactTriple(subject="user", relation="attends", object="weekly therapy")], t0)
+    assert len(active_facts(facts)) == 1
+    # Re-stating the same fact only confirms it.
+    facts = merge_facts(facts, [FactTriple(subject="User", relation="attends", object="Weekly therapy")], t1)
+    assert len(facts) == 1 and facts[0]["last_confirmed"] == t1 and facts[0]["first_mentioned"] == t0
+    # A changed object supersedes the old fact but keeps it on record.
+    facts = merge_facts(facts, [FactTriple(subject="user", relation="attends", object="no therapy")], t2)
+    assert len(facts) == 2
+    assert facts[0]["superseded_by"] == "no therapy" and facts[0]["superseded_at"] == t2
+    assert [f["object"] for f in active_facts(facts)] == ["no therapy"]
+    # Blank triples are ignored; unrelated facts coexist.
+    facts = merge_facts(facts, [FactTriple(subject="user", relation="", object="x"),
+                                FactTriple(subject="user", relation="works_at", object="a bakery")], t2)
+    assert len(active_facts(facts)) == 2
+    # Cap drops superseded history before active facts.
+    many = [FactTriple(subject="user", relation=f"r{i}", object="v") for i in range(_FACT_CAP)]
+    capped = merge_facts(facts, many, t2)
+    assert len(capped) == _FACT_CAP and all(not f.get("superseded_by") for f in capped)
+    print("merge_facts: all checks passed")

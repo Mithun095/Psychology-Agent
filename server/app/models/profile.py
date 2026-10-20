@@ -7,7 +7,7 @@ signal merges. Sharing is consent-gated (see the consent model/service).
 """
 
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 from bson import ObjectId
 
@@ -32,6 +32,8 @@ class ProfileModel(BaseModel):
     mood_trend: List[MoodPoint] = Field(default_factory=list)   # most recent last (capped)
     issue_categories: List[str] = Field(default_factory=list)   # deduped triage themes
     key_facts: List[str] = Field(default_factory=list)
+    # Typed (subject, relation, object) facts with supersession — see brain/core/profile.py:merge_facts.
+    facts: List[Dict[str, Any]] = Field(default_factory=list)
     # Crisis-resource region (hotline routing). None -> server default; user-overridable.
     region: Optional[str] = None
 
