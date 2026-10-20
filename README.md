@@ -289,6 +289,7 @@ Inter / IBM Plex Mono, responsive and keyboard-accessible. Pages by role:
 |------|-----|------|
 | `/` landing · `/login` · `/register` | anyone | start anonymously, or sign in / register as **member** or **clinician** |
 | `/chat` | members | live chat over WebSocket with the **AgentOrchestra** trace (which agents/models/keys ran, latency), mood/risk chips, triage rationale, crisis banner, disclaimer |
+| `/skills` | members | DBT skills library (4 modules, 11 skills) as step-by-step exercises with an optional "did this help?" rating and recent practice; chat shows a **Try a skill** button under replies that carry a `suggested_skill`, opening the same exercise in a modal |
 | `/profile` | members | the Profile Card (summary, mood-trend sparkline, themes, key facts) + share controls (mint code, revoke, access logs) |
 | `/pro` | verified clinicians | real-time escalation queue, **take over** a session (live transcript relay, respond in person, hand back), gated client cards |
 | `/admin` | admins | verify / revoke clinicians |

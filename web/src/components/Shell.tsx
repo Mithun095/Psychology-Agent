@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   { href: '/profile', label: 'My card', roles: ['user', 'professional'] },
   { href: '/screeners', label: 'Check-in', roles: ['user', 'professional'] },
   { href: '/safety-plan', label: 'Safety Plan', roles: ['user', 'professional'] },
+  { href: '/skills', label: 'Skills', roles: ['user', 'professional'] },
   { href: '/appointments', label: 'Sessions', roles: ['user'] },
   { href: '/pro', label: 'Dashboard', roles: ['professional'] },
   { href: '/admin', label: 'Admin', roles: ['admin'] },

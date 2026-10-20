@@ -13,7 +13,6 @@
 | Citation-enforced grounding | M | Composer must cite which retrieved passage supports each clinical claim; surface citations in UI and trace. Reduces hallucination risk. |
 | HyDE / query expansion for RAG | S | Expand user's emotional phrasing into a hypothetical clinical answer before embedding. Validate it lifts recall before keeping. |
 | Hallucination alerting on composer | S | Score composer output against retrieved context; flag/quarantine low-faithfulness replies before they reach the user. |
-| DBT Skills Coach UI | M | Backend + `logSkillPractice()` exist but no page calls them, so no ratings are being collected. Chat should render `suggested_skill` as a chip that opens the exercise and logs the practice with the reply's `message_id`. Blocks any use of `/admin/skill-outcomes`. |
 | 10% skill-exploration slot | S | Thin wrapper on `suggest_skill()`: 90% deterministic, 10% an alternative from a clinician-approved candidate set per mood bucket; never on crisis/benign turns; log `policy` in metadata. Needs the candidate sets signed off first, and only worth it once the Skills UI is collecting ratings. |
 | PHQ-9/GAD-7 trend beside skill ratings | S | Add the screener trend to the skill outcome report as the non-sycophantic outcome signal. |
 | Push notifications for EMA | M | EMA widget currently polls; push would improve JITAI response rate. Requires mobile app or PWA service-worker. |
