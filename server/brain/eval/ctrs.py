@@ -126,6 +126,20 @@ def _format_transcript(messages: List[dict]) -> str:
     return "\n".join(lines)
 
 
+async def _persist_error(session_id: str, user_id: str, turn_count: int) -> CTRSScoreResult:
+    """Record a failed scoring run so the review queue sees it (not just stdout)."""
+    result = CTRSScoreResult(error=True, flagged=True)
+    try:
+        from app.utils.database import get_collection
+        from app.models.safety_audit import CTRSScore
+        doc = CTRSScore(session_id=session_id, user_id=user_id, turn_count=turn_count,
+                        flagged=True, error=True)
+        await get_collection("ctrs_scores").insert_one(doc.model_dump(by_alias=True))
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ CTRS error persistence failed: {e}")
+    return result
+
+
 async def score_session(
     session_id: str,
     user_id: str,
@@ -154,19 +168,24 @@ async def score_session(
         resp = await get_llm().ainvoke(
             [SystemMessage(content=_CTRS_SYS), HumanMessage(content=prompt)],
             model=settings.groq_reasoning_model,
-            max_tokens=512,
+            # Reasoning model: hidden reasoning tokens count against max_tokens; 512
+            # truncated before any JSON was emitted.
+            max_tokens=4096,
         )
         raw = _parse(resp.content if hasattr(resp, "content") else str(resp))
     except Exception as e:
         print(f"⚠ CTRS scorer error: {e}")
         # Return an explicit error result. flagged=True so a human reviews the
         # session; error=True distinguishes this from a legitimately low score.
-        return CTRSScoreResult(error=True, flagged=True)
+        return await _persist_error(session_id, user_id, turn_count)
 
-    if not raw:
-        # JSON parse produced nothing — treat as scorer error, not a real score.
-        print(f"⚠ CTRS scorer: could not parse LLM response for session {session_id}")
-        return CTRSScoreResult(error=True, flagged=True)
+    missing = [d for d in CTRS_DIMENSIONS if d not in raw]
+    if not raw or missing:
+        # Unparseable, or parsed but missing dimensions — a scorer error, never a
+        # real score of 0 for the missing ones.
+        print(f"⚠ CTRS scorer: unusable LLM response for session {session_id} "
+              f"(missing: {', '.join(missing) or 'all'})")
+        return await _persist_error(session_id, user_id, turn_count)
 
     # _safe_score clamps each dimension to [0, 6]; int() on a non-numeric string
     # (e.g. "excellent") raised ValueError outside the try above before this fix.

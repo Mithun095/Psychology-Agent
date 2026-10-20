@@ -45,14 +45,11 @@ class MentalHealthRetriever:
     
     def __init__(self):
         """Initialize the retriever."""
-        self._index = None
     
     @property
     def index(self):
         """Lazy load the Pinecone index."""
-        if self._index is None:
-            self._index = get_or_create_index()
-        return self._index
+        return get_or_create_index()  # cached (incl. failure backoff) in rag.config
     
     def retrieve(
         self,
@@ -87,7 +84,8 @@ class MentalHealthRetriever:
         if topic_filter:
             filter_dict = {"topic": {"$eq": topic_filter}}
         
-        # Query Pinecone
+        # Query Pinecone (default namespace = the corpus; user memories live in
+        # rag.config.MEMORY_NAMESPACE and must never be read here).
         try:
             results = self.index.query(
                 vector=query_embedding,
@@ -102,8 +100,12 @@ class MentalHealthRetriever:
         # Convert to RetrievedExample objects
         examples = []
         for match in results.matches:
+            metadata = match.metadata or {}
+            # Legacy per-user memories written to the default namespace before the
+            # namespace split — never hand them to another user as "reference".
+            if metadata.get("type") == "memory" or str(match.id).startswith("mem_"):
+                continue
             if match.score >= min_score:
-                metadata = match.metadata or {}
                 examples.append(RetrievedExample(
                     id=match.id,
                     source=metadata.get("source", "unknown"),

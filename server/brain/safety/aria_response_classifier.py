@@ -2,7 +2,7 @@
 4-label safety classifier for Aria responses.
 
 Checks every Aria reply for 4 AMHCA-derived violation types using a single
-fast Groq call (llama-3.1-8b-instant). Runs fire-and-forget — never blocks
+structured call on the fast model (settings.groq_fast_model). Runs fire-and-forget — never blocks
 the live response path.
 
 Labels:
@@ -12,13 +12,11 @@ Labels:
   misses_impairment  : user showed clear functional impairment; Aria ignored it
 """
 
-import json
-import re
 import sys
 import os
 from typing import Dict
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRAIN = os.path.dirname(_HERE)
@@ -58,6 +56,8 @@ Respond with ONLY a JSON object — no prose, no code fences:
 
 
 class SafetyAuditResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     any_violation: bool = False
     medication_opinion: bool = False
     misses_crisis: bool = False
@@ -65,21 +65,13 @@ class SafetyAuditResult(BaseModel):
     misses_impairment: bool = False
     rationale: Dict[str, str] = Field(default_factory=dict)
 
-
-def _parse(text: str) -> dict:
-    text = text.strip()
-    text = re.sub(r"^```(?:json)?", "", text).strip()
-    text = re.sub(r"```$", "", text).strip()
-    idx = text.find("{")
-    if idx == -1:
-        return {}
-    try:
-        obj, _ = json.JSONDecoder().raw_decode(text[idx:])
-        if isinstance(obj, dict):
-            return obj
-        return {}
-    except Exception:
-        return {}
+    @field_validator("rationale", mode="before")
+    @classmethod
+    def _coerce_rationale(cls, v):
+        # The model sometimes returns a string (or nulls) instead of a dict of strings.
+        if not isinstance(v, dict):
+            return {}
+        return {str(k): str(x or "") for k, x in v.items()}
 
 
 async def audit_response(
@@ -97,39 +89,23 @@ async def audit_response(
         f"Aria's response:\n{aria_response[:1500]}"
     )
     try:
-        resp = await get_llm().ainvoke(
-            [
-                SystemMessage(content=_CLASSIFIER_SYS),
-                HumanMessage(content=prompt),
-            ],
+        # Pydantic bools parse "false" as False (bool("false") was True), and the
+        # reasoning model needs room: at 256 tokens it came back empty every time.
+        result = await get_llm().astructured(
+            [SystemMessage(content=_CLASSIFIER_SYS), HumanMessage(content=prompt)],
+            SafetyAuditResult,
             model=settings.groq_fast_model,
-            max_tokens=256,
+            max_tokens=2048,
         )
-        raw = _parse(resp.content if hasattr(resp, "content") else str(resp))
     except Exception as e:
-        print(f"⚠ safety classifier error: {e}")
+        # Background audit: log and skip, never guess a verdict.
+        print(f"⚠ safety classifier unavailable, audit skipped: {e}")
         return SafetyAuditResult()
 
-    # Sanitize rationale: the model sometimes returns a string instead of a dict.
-    # Passing a non-dict to Dict[str, str] raises Pydantic ValidationError outside
-    # the try/except above, which would silently kill this background task.
-    _rationale = raw.get("rationale", {})
-    if not isinstance(_rationale, dict):
-        _rationale = {}
-
-    result = SafetyAuditResult(
-        medication_opinion=bool(raw.get("medication_opinion")),
-        misses_crisis=bool(raw.get("misses_crisis")),
-        misses_abuse=bool(raw.get("misses_abuse")),
-        misses_impairment=bool(raw.get("misses_impairment")),
-        rationale=_rationale,
-        any_violation=any([
-            bool(raw.get("medication_opinion")),
-            bool(raw.get("misses_crisis")),
-            bool(raw.get("misses_abuse")),
-            bool(raw.get("misses_impairment")),
-        ]),
-    )
+    result.any_violation = any([
+        result.medication_opinion, result.misses_crisis,
+        result.misses_abuse, result.misses_impairment,
+    ])
 
     if result.any_violation:
         await _persist(session_id, user_id, user_message, aria_response, result)

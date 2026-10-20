@@ -63,7 +63,9 @@ async def _judge(prompt: str) -> str:
                 HumanMessage(content=prompt),
             ],
             model=settings.groq_fast_model,
-            max_tokens=64,
+            # Reasoning model: hidden reasoning tokens count against max_tokens, and
+            # 64 returned empty content (scored as 0) on every call.
+            max_tokens=2048,
         )
         return resp.content.strip()
     except Exception as e:

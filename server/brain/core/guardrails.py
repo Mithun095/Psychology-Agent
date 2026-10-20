@@ -98,7 +98,7 @@ def _user_prompt(message: str, history: Optional[Sequence[BaseMessage]], limit: 
 
 
 async def screen(message: str, history=None) -> GuardrailVerdict:
-    """Screen a message for scope/safety. Fails open (allowed) if the LLM errors."""
+    """Screen a message for scope/safety. Lets the turn through (logged) if the LLM errors."""
     try:
         with trace.label("guardrail"):
             return await get_llm().astructured(
@@ -108,8 +108,13 @@ async def screen(message: str, history=None) -> GuardrailVerdict:
                 model=settings.groq_guard_model,
             )
     except Exception as e:  # noqa: BLE001
-        print(f"⚠ guardrail error: {e}")
-        return GuardrailVerdict(allowed=True, category=GuardCategory.OK, reason="guard unavailable")
+        # Non-blocking on purpose: refusing a distressed user because a classifier hiccuped
+        # is worse than letting the turn through. Risk itself is still covered — the safety
+        # screen fails CLOSED and the keyword net catches method requests (core/analysis.py).
+        print(f"⚠ guardrail unavailable, letting the turn through unscreened: {e}")
+        trace.event("guardrail", "guard unavailable → allowed unscreened (safety screen still applies)")
+        return GuardrailVerdict(allowed=True, category=GuardCategory.OK,
+                                reason="guard unavailable (unscreened)")
 
 
 def redirect_message(category: GuardCategory) -> str:

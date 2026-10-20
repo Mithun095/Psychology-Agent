@@ -228,13 +228,38 @@ async def compose(
 
     # Crisis hotlines are reserved for the deterministic HIGH/CRITICAL template above.
     # Without this, the composer volunteers a suicide hotline for "I had a rough day",
-    # which reads as alarming and misjudges the user.
-    if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+    # which reads as alarming and misjudges the user. Exceptions: a fail-closed
+    # (unverified) turn and a human handoff, where support must stay on the table.
+    unverified = analysis.safety.safety_unverified
+    handoff = triage_action == TriageAction.IMMEDIATE_HUMAN
+    if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL) and not unverified and not handoff:
         context_blocks.append(
             "## Do NOT surface crisis lines\nThis turn is NOT an acute-risk turn. Do "
             "NOT mention suicide/crisis helplines, hotline numbers, or emergency "
             "services — unprompted crisis resources on an ordinary hard day feel "
             "alarming and misread the person. Just be present with them."
+        )
+
+    if unverified:
+        # The safety screen failed this turn (fail-closed at MEDIUM). Not a crisis
+        # template — a warm, gentle check-in with support quietly on the table.
+        context_blocks.append(
+            "## Gentle safety check-in\nWe couldn't fully read how heavy this moment is "
+            "for them. Stay warm and present, and gently check in on how they're really "
+            "doing and whether they feel safe right now — softly, never alarmed or "
+            "clinical. You may mention, lightly, that support (including a helpline) is "
+            "there if things ever feel like too much. This overrides any 'no helplines' "
+            "guidance below."
+        )
+
+    if handoff:
+        context_blocks.append(
+            "## Guidance\nThey asked for (or need) a real person, and our care team has "
+            "been notified — someone will reach out to them as soon as they can. Let them "
+            "know this warmly, without promising anyone is joining this very second, and "
+            "keep being here with them in the meantime. Gently mention that if they ever "
+            "feel unsafe before then, a helpline or local emergency services can help "
+            "right away."
         )
 
     if triage_action == TriageAction.OFFER_RESOURCES:
@@ -310,12 +335,21 @@ async def compose(
     try:
         with trace.label("composer"):
             resp = await get_llm().ainvoke(llm_messages, model=model or settings.groq_reasoning_model)
-        return _strip_reasoning(resp.content) or (
-            "I'm here with you. Can you tell me a little more about what's on your mind?"
-        )
+        return _strip_reasoning(resp.content) or _fallback_reply(unverified)
     except Exception as e:  # noqa: BLE001
         print(f"⚠ composer error: {e}")
+        return _fallback_reply(unverified)
+
+
+def _fallback_reply(unverified: bool) -> str:
+    """Canned reply when the composer is unavailable; checks in gently on unverified turns."""
+    if unverified:
         return (
-            "I hear you, and I want to understand better. "
-            "Can you tell me more about what's been on your mind?"
+            "I'm really glad you reached out, and I'm right here with you. How are you "
+            "doing right now — are you feeling safe? If things ever feel like too much, "
+            "a helpline or someone you trust can be there for you straight away."
         )
+    return (
+        "I hear you, and I want to understand better. "
+        "Can you tell me more about what's been on your mind?"
+    )

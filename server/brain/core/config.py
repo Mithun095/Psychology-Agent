@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     groq_reasoning_model: str = "openai/gpt-oss-120b"   # response composer (heavy / nuanced turns)
     groq_simple_model: str = "openai/gpt-oss-20b"       # composer for clearly-benign turns (faster)
     groq_triage_model: str = "openai/gpt-oss-20b"       # triage / escalation reasoning
-    groq_critic_model: str = "qwen/qwen3.6-27b"         # reply critic
+    groq_critic_model: str = "qwen/qwen3.8-27b"         # reply critic (qwen3.6-27b was retired: 404)
     # Safety / scope guardrail.
     groq_guard_model: str = "openai/gpt-oss-safeguard-20b"
 

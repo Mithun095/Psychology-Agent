@@ -75,6 +75,14 @@ Return a JSON object with these fields:
 _FACT_CAP = 40
 
 
+# Relations that hold ONE current value: a new object supersedes the old one. Every
+# other relation is multi-valued (user/conflict_with/father AND .../boss are both true).
+_SINGLE_VALUED = frozenset({
+    "attends", "works_at", "lives_in", "studies_at", "relationship_status", "job",
+    "occupation", "sleeps", "age",
+})
+
+
 def _key(subject: str, relation: str) -> tuple:
     return (subject.strip().lower(), relation.strip().lower())
 
@@ -88,11 +96,14 @@ def merge_facts(existing: List[Dict], new: List[FactTriple], now: Optional[datet
     """Fold this turn's triples into the stored fact list, deterministically.
 
     Same subject+relation+object as an active fact -> bump last_confirmed.
-    Same subject+relation, different object -> the old fact is superseded
-    (bi-temporal: it stays on record, marked with what replaced it).
+    Same subject+relation, different object -> for a single-valued relation
+    (_SINGLE_VALUED) the old fact is superseded (bi-temporal: it stays on record,
+    marked with what replaced it); otherwise both are kept. A fact added earlier in
+    this same call is never superseded by its sibling.
     """
     now = now or datetime.utcnow()
     out = [dict(f) for f in existing]
+    added = []  # ids of facts appended in this call
     for t in new:
         s, r, o = t.subject.strip(), t.relation.strip(), t.object.strip()
         if not (s and r and o):
@@ -103,11 +114,15 @@ def merge_facts(existing: List[Dict], new: List[FactTriple], now: Optional[datet
                 if f["object"].strip().lower() == o.lower():
                     f["last_confirmed"] = now
             continue
-        for f in same:
-            f["superseded_by"] = o
-            f["superseded_at"] = now
-        out.append({"subject": s, "relation": r, "object": o,
-                    "first_mentioned": now, "last_confirmed": now, "superseded_by": None})
+        if r.lower() in _SINGLE_VALUED:
+            for f in same:
+                if not any(f is a for a in added):
+                    f["superseded_by"] = o
+                    f["superseded_at"] = now
+        fact = {"subject": s, "relation": r, "object": o,
+                "first_mentioned": now, "last_confirmed": now, "superseded_by": None}
+        out.append(fact)
+        added.append(fact)
     # Over the cap, drop superseded history first, then the stalest active facts.
     if len(out) > _FACT_CAP:
         out.sort(key=lambda f: (f.get("superseded_by") is None, f["last_confirmed"]))
@@ -170,6 +185,15 @@ if __name__ == "__main__":
     assert len(facts) == 2
     assert facts[0]["superseded_by"] == "no therapy" and facts[0]["superseded_at"] == t2
     assert [f["object"] for f in active_facts(facts)] == ["no therapy"]
+    # Multi-valued relations keep every value, across turns and within one turn.
+    multi = merge_facts([], [FactTriple(subject="user", relation="conflict_with", object="father"),
+                             FactTriple(subject="user", relation="conflict_with", object="boss")], t0)
+    multi = merge_facts(multi, [FactTriple(subject="user", relation="conflict_with", object="sister")], t1)
+    assert sorted(f["object"] for f in active_facts(multi)) == ["boss", "father", "sister"]
+    # A single-valued relation stated twice in ONE turn keeps both (no sibling supersession).
+    same_turn = merge_facts([], [FactTriple(subject="user", relation="works_at", object="a bakery"),
+                                 FactTriple(subject="user", relation="works_at", object="a cafe")], t0)
+    assert len(active_facts(same_turn)) == 2
     # Blank triples are ignored; unrelated facts coexist.
     facts = merge_facts(facts, [FactTriple(subject="user", relation="", object="x"),
                                 FactTriple(subject="user", relation="works_at", object="a bakery")], t2)

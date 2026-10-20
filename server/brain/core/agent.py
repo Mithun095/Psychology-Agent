@@ -17,7 +17,7 @@ import uuid
 import asyncio
 from typing import Dict, Any, Optional, List
 
-from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
+from langchain_core.messages import HumanMessage, AIMessage, BaseMessage, RemoveMessage
 from langgraph.graph import StateGraph, END
 from typing_extensions import TypedDict, Annotated
 from langgraph.graph.message import add_messages
@@ -139,7 +139,10 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
     if not analysis_dict:
         return {}
     analysis = Analysis(**analysis_dict)
-    decision = await triage_agent.decide(analysis, state.get("turn_count", 0))
+    decision = await triage_agent.decide(
+        analysis, state.get("turn_count", 0),
+        supervisor_feedback=state.get("supervisor_feedback", ""),
+    )
     return {
         "triage_action": decision.action.value,
         "triage_rationale": decision.rationale,
@@ -150,8 +153,15 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
 
 async def respond_node(state: AgentState) -> Dict[str, Any]:
     """Compose the assistant's reply."""
-    messages = state.get("messages", [])
-    turn_count = state.get("turn_count", 0) + 1
+    messages = list(state.get("messages", []))
+    # A supervisor replan re-composes the SAME turn: don't count it twice, and drop
+    # the rejected draft so the composer neither sees it nor leaves it in history.
+    replan = bool(state.get("supervisor_feedback"))
+    turn_count = state.get("turn_count", 0) + (0 if replan else 1)
+    removed: List[BaseMessage] = []
+    if replan and messages and isinstance(messages[-1], AIMessage) and messages[-1].id:
+        removed = [RemoveMessage(id=messages[-1].id)]
+        messages = messages[:-1]
     analysis_dict = state.get("analysis")
 
     if not analysis_dict:
@@ -220,7 +230,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 reply = await critic.finalize(reply, analysis, messages)
 
     return {
-        "messages": [AIMessage(content=reply)],
+        "messages": removed + [AIMessage(content=reply)],
         "turn_count": turn_count,
         "conversation_phase": phase_for_turn(turn_count),
     }
