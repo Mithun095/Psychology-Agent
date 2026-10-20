@@ -12,7 +12,7 @@ Kept in the agent package so it uses the same Groq router + key pool as the brai
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from langchain_core.messages import SystemMessage, HumanMessage
 
 from core.config import settings
@@ -36,6 +36,17 @@ class ProfileDelta(BaseModel):
     rolling_summary: str = Field(default="", description="2-4 sentence summary of what the user is going through")
     key_facts: List[str] = Field(default_factory=list, description="Durable facts worth remembering across sessions")
     facts: List[FactTriple] = Field(default_factory=list, description="Typed facts stated or confirmed in the latest exchange")
+
+    @field_validator("facts", mode="before")
+    @classmethod
+    def _drop_malformed(cls, v):
+        # A bad triple must not fail the whole delta and freeze the summary.
+        if not isinstance(v, list):
+            return []
+        return [
+            f for f in v
+            if isinstance(f, dict) and all(isinstance(f.get(k), str) for k in ("subject", "relation", "object"))
+        ]
 
 
 _SYS = """You maintain a private clinical-style Profile Card for one user in a mental-health
@@ -127,12 +138,20 @@ async def refresh(
     )
     try:
         with trace.label("profile_updater"):
-            return await get_llm().astructured(
+            # The fast model is a reasoning model: reasoning tokens count against
+            # max_tokens, and a tight cap returns empty content.
+            delta = await get_llm().astructured(
                 [SystemMessage(content=_SYS), HumanMessage(content=prompt)],
                 ProfileDelta,
                 model=settings.groq_fast_model,
-                max_tokens=900,
+                max_tokens=2048,
             )
+        # astructured() falls back to all-defaults on unparseable output; an empty
+        # summary means that happened, so keep the old card instead of wiping it.
+        if not delta.rolling_summary.strip() and old_summary:
+            print("⚠ profile updater returned an empty card; keeping the old one")
+            return ProfileDelta(rolling_summary=old_summary, key_facts=old_key_facts)
+        return delta
     except Exception as e:  # noqa: BLE001
         print(f"⚠ profile updater error: {e}")
         # Fail safe: keep the old summary; never lose data on error.
@@ -159,4 +178,9 @@ if __name__ == "__main__":
     many = [FactTriple(subject="user", relation=f"r{i}", object="v") for i in range(_FACT_CAP)]
     capped = merge_facts(facts, many, t2)
     assert len(capped) == _FACT_CAP and all(not f.get("superseded_by") for f in capped)
+    # Malformed model output drops bad triples, keeps the rest of the delta.
+    d = ProfileDelta(rolling_summary="s", facts=["user quit therapy", {"subject": "user"},
+                                                 {"subject": "user", "relation": "attends", "object": "college"}])
+    assert d.rolling_summary == "s" and len(d.facts) == 1
+    assert ProfileDelta(rolling_summary="s", facts="nope").facts == []
     print("merge_facts: all checks passed")
