@@ -242,10 +242,13 @@ is no separate agent service.
 | `GET` | `/api/v1/professionals/clients` · `/clients/{id}/profile` · `/sessions/{id}/transcript` | dashboard (consent/claim-gated, logged) |
 | `WS` | `/api/v1/professionals/ws?token=JWT` | real-time escalation feed |
 | `POST` | `/api/v1/admin/bootstrap` · `/professionals/{id}/verify` | seed admin · verify clinicians |
+| `GET` | `/api/v1/admin/skill-outcomes` | read-only per-skill "did this help?" report (suggested vs self-selected, 95% CIs) |
 
 A `POST /api/v1/chat/message` reply includes: `response`, `mood`, `crisis_level`,
 `intent`, `triage_action`, `triage_rationale`, `triage_confidence`, `guard_category`,
-`requires_human`, `should_escalate`, and the live `orchestration` trace.
+`requires_human`, `should_escalate`, `suggested_skill`, the persisted agent `message_id`
+(pass it as `message_id` to `POST /skills/practice` when a practice follows a suggestion),
+and the live `orchestration` trace.
 
 ### Roles, Profile Card & human handoff (Phase 2)
 
@@ -253,7 +256,14 @@ A `POST /api/v1/chat/message` reply includes: `response`, `mood`, `crisis_level`
   **unverified** until an admin verifies them; the first admin is seeded via
   `POST /admin/bootstrap` with the `X-Bootstrap-Secret` header.
 - **Profile Card:** a private, rolling per-user card (summary, mood/risk trend, issue
-  categories, key facts) maintained by the **Profile Updater agent** each turn.
+  categories, key facts) maintained by the **Profile Updater agent** each turn. It also
+  keeps typed `(subject, relation, object)` **facts with supersession**: when the user
+  updates a fact ("I quit therapy"), the old one is marked `superseded_by` and kept on
+  record, and only current facts reach the composer. Supersession is decided in code
+  (`brain/core/profile.py:merge_facts`), not by the model.
+- **Skill outcome report:** an admin-only, read-only view of how practised DBT skills are
+  rated. It never feeds back into `suggest_skill()`, because in-the-moment ratings reward
+  whatever feels soothing rather than what helps.
 - **Consent:** cards/transcripts are private; a user grants a specific professional
   access (or mints a time-limited share token), revocable anytime, and every read is
   audit-logged.

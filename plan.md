@@ -13,6 +13,9 @@
 | Citation-enforced grounding | M | Composer must cite which retrieved passage supports each clinical claim; surface citations in UI and trace. Reduces hallucination risk. |
 | HyDE / query expansion for RAG | S | Expand user's emotional phrasing into a hypothetical clinical answer before embedding. Validate it lifts recall before keeping. |
 | Hallucination alerting on composer | S | Score composer output against retrieved context; flag/quarantine low-faithfulness replies before they reach the user. |
+| DBT Skills Coach UI | M | Backend + `logSkillPractice()` exist but no page calls them, so no ratings are being collected. Chat should render `suggested_skill` as a chip that opens the exercise and logs the practice with the reply's `message_id`. Blocks any use of `/admin/skill-outcomes`. |
+| 10% skill-exploration slot | S | Thin wrapper on `suggest_skill()`: 90% deterministic, 10% an alternative from a clinician-approved candidate set per mood bucket; never on crisis/benign turns; log `policy` in metadata. Needs the candidate sets signed off first, and only worth it once the Skills UI is collecting ratings. |
+| PHQ-9/GAD-7 trend beside skill ratings | S | Add the screener trend to the skill outcome report as the non-sycophantic outcome signal. |
 | Push notifications for EMA | M | EMA widget currently polls; push would improve JITAI response rate. Requires mobile app or PWA service-worker. |
 
 ---
@@ -108,6 +111,8 @@ After composing a response, a secondary LLM verifier checks each clinical claim 
 **Sources:** [arXiv 2507.18910](https://arxiv.org/pdf/2507.18910); [RAG 2025 Masterclass](https://psitrontech.com/blog/rag-in-generative-ai-the-definitive-2025-masterclass)
 
 ### Mental Health Knowledge Graph + GraphRAG — L · High value
+> **Status (2026-10):** the per-user half is built as typed facts with supersession on the Profile Card. The domain DSM/ICD graph below stays deferred until a second independent study reproduces the gain outside an expert-curated ~300-node graph; Microsoft-style GraphRAG indexing isn't viable on the free Groq pool.
+
 Build a domain-specific knowledge graph linking DSM-5/ICD-11 diagnoses → symptoms → evidence-based treatments → CBT/DBT/ACT techniques → clinical guidelines (NICE, APA) → crisis resources. Use GraphRAG or a LangChain graph retriever to retrieve structured subgraphs rather than flat text chunks. MedRAG (2025) demonstrates dramatic hallucination reduction for healthcare with this pattern.
 **Sources:** [arXiv 2501.13958](https://arxiv.org/pdf/2501.13958); [MedRAG 2025](https://psitrontech.com/blog/rag-in-generative-ai-the-definitive-2025-masterclass)
 
