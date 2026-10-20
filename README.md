@@ -70,7 +70,7 @@ deliberate with genuine diversity, not one model talking to itself.
 | **Guardrail** | keeps the bot in scope; blocks self-harm-methods / harm-to-others / jailbreak | `openai/gpt-oss-safeguard-20b` |
 | **Triage** | fuses signals → level of care, **deterministic safety floor** + reasoning | `openai/gpt-oss-20b` |
 | **Composer** | the main "thinking" responder; RAG-grounded, phase-aware | `openai/gpt-oss-120b` |
-| **Critic** | reviews the draft on safety/empathy/scope, one-shot revise | `qwen/qwen3-32b` |
+| **Critic** | reviews the draft on safety/empathy/scope, one-shot revise | `qwen/qwen3.8-27b` |
 
 All models are swappable via `.env` (see below). Crisis replies are **deterministic
 templates** — never composed or critiqued by an LLM, so escalation is guaranteed.
@@ -97,7 +97,7 @@ total_ms: 3987 | llm_calls: 6 | agents: [composer, critic, guardrail, safety, si
   guardrail  openai/gpt-oss-safeguard-20b   key#1  612ms  ok=True
   triage     openai/gpt-oss-20b             key#1  938ms  ok=True
   composer   openai/gpt-oss-120b            key#1 5732ms  ok=True
-  critic     qwen/qwen3-32b                 key#1 1538ms  ok=True
+  critic     qwen/qwen3.8-27b                 key#1 1538ms  ok=True
   event: safety - keyword fast-path hit: low
   event: critic - approved draft as-is
 ```
@@ -187,7 +187,7 @@ GROQ_API_KEYS=gsk_key1,gsk_key2,gsk_key3
 #   GROQ_FAST_MODEL=llama-3.1-8b-instant
 #   GROQ_REASONING_MODEL=openai/gpt-oss-120b
 #   GROQ_TRIAGE_MODEL=openai/gpt-oss-20b
-#   GROQ_CRITIC_MODEL=qwen/qwen3-32b
+#   GROQ_CRITIC_MODEL=qwen/qwen3.8-27b
 #   GROQ_GUARD_MODEL=openai/gpt-oss-safeguard-20b
 #   ENABLE_CRITIC=true   ENABLE_LLM_TRIAGE=true   ENABLE_TRACE=true
 

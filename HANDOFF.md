@@ -196,7 +196,7 @@ GROQ_FAST_MODEL=llama-3.1-8b-instant          # parallel analyzers
 GROQ_MODEL=llama-3.3-70b-versatile            # general responder
 GROQ_REASONING_MODEL=openai/gpt-oss-120b      # thinking composer
 GROQ_TRIAGE_MODEL=openai/gpt-oss-20b          # triage reasoning
-GROQ_CRITIC_MODEL=qwen/qwen3-32b              # reply critic
+GROQ_CRITIC_MODEL=qwen/qwen3.8-27b              # reply critic
 GROQ_GUARD_MODEL=openai/gpt-oss-safeguard-20b # safety guardrail
 ```
 

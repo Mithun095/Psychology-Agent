@@ -169,6 +169,13 @@ async def generate_greeting(profile: Optional[Dict[str, Any]]) -> str:
     return await _greet(profile)
 
 
+async def delete_user_memories(user_id: str) -> int:
+    """Delete the user's semantic-memory vectors (Pinecone is sync → worker thread)."""
+    import asyncio
+    from core.memory import delete_user_memories as _delete
+    return await asyncio.to_thread(_delete, user_id)
+
+
 def key_pool_stats() -> Dict[str, Any]:
     """Groq key-pool stats (total/available/cooling) for observability."""
     try:

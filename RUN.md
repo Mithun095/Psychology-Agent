@@ -110,7 +110,7 @@ PINECONE_INDEX_NAME=psychology-agent-384
 # GROQ_FAST_MODEL=llama-3.1-8b-instant          # analyzers
 # GROQ_REASONING_MODEL=openai/gpt-oss-120b       # composer (thinking)
 # GROQ_TRIAGE_MODEL=openai/gpt-oss-20b           # triage (thinking)
-# GROQ_CRITIC_MODEL=qwen/qwen3.6-27b             # critic (thinking)
+# GROQ_CRITIC_MODEL=qwen/qwen3.8-27b             # critic (thinking)
 # GROQ_GUARD_MODEL=openai/gpt-oss-safeguard-20b  # guardrail
 # ENABLE_CRITIC=true  ENABLE_LLM_TRIAGE=true  ENABLE_TRACE=true
 ```

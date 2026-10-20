@@ -7,6 +7,7 @@ idempotent; returns a per-collection count of what was deleted.
 
 from bson import ObjectId
 
+from app.services.brain import delete_user_memories
 from app.services.escalation import release_professional
 from app.utils.database import get_collection
 
@@ -39,6 +40,14 @@ async def delete_user_data(user_id: str) -> dict:
     counts["appointments"] = (await get_collection("appointments").delete_many(
         {"$or": [{"user_id": user_id}, {"professional_id": user_id}]}
     )).deleted_count
+
+    # Memory summaries live in Pinecone, not Mongo. A failure is reported (-1), not
+    # hidden, so the caller can tell deletion didn't fully complete.
+    try:
+        counts["memories"] = await delete_user_memories(user_id)
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ memory deletion failed for {user_id}: {e}")
+        counts["memories"] = -1
 
     try:
         counts["user"] = (await get_collection("users").delete_one({"_id": ObjectId(user_id)})).deleted_count

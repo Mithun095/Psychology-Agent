@@ -100,6 +100,20 @@ async def _audit_and_score(
             print(f"⚠ CTRS scoring skipped: {e}")
 
 
+def _flags_crisis(result: dict) -> bool:
+    """Should this turn mark the session crisis-detected?
+
+    When the safety screen was unavailable (LLM outage) the brain fails closed to
+    MEDIUM for routing, but that alone must not flag every session during an outage.
+    A HIGH/CRITICAL level (e.g. from the keyword net) still flags.
+    """
+    level = result.get("crisis_level")
+    if level in (None, "none", "low"):
+        return False
+    unverified = (((result.get("analysis") or {}).get("safety") or {}).get("safety_unverified"))
+    return not (unverified and level == "medium")
+
+
 class ChatMessageRequest(BaseModel):
     """REST chat message request."""
     content: str = Field(..., min_length=1, max_length=5000)
@@ -308,7 +322,7 @@ async def post_chat_message(
     ))
 
     # Update session safety flags + queue an escalation if needed.
-    if result.get("crisis_level") not in (None, "none", "low"):
+    if _flags_crisis(result):
         await mark_crisis_detected(session_id)
     if result.get("should_escalate"):
         await mark_escalated(session_id)
@@ -395,7 +409,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     saved = await save_message(session_id, "agent", agent_message, metadata=metadata)
 
     # Update session safety flags + queue an escalation if needed
-    if result.get("crisis_level") not in (None, "none", "low"):
+    if _flags_crisis(result):
         await mark_crisis_detected(session_id)
     if result.get("should_escalate"):
         await mark_escalated(session_id)

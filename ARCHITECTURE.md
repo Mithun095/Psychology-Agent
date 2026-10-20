@@ -160,7 +160,7 @@ nodes — **analyze → triage → respond** (`agent.py`).
 | **Guardrail** | `guardrails.py` | keep in scope; classify self-harm-methods / harm-to-others / off-topic / jailbreak; don't muzzle genuine distress | `openai/gpt-oss-safeguard-20b` | `GuardCategory`, `allowed` |
 | **Triage** | `triage.py` | fuse signals → level of care | `openai/gpt-oss-20b` (reasoning) | `TriageDecision` (action + rationale + confidence) |
 | **Composer** | `responder.py` | the main "thinking" responder; RAG-grounded, phase-aware, empathetic | `openai/gpt-oss-120b` (reasoning) | the reply text |
-| **Critic** | `critic.py` | review the draft for safety/empathy/scope/naturalness; rewrite if needed | `qwen/qwen3-32b` (reasoning) | approve, or a revised reply |
+| **Critic** | `critic.py` | review the draft for safety/empathy/scope/naturalness; rewrite if needed | `qwen/qwen3.8-27b` (reasoning) | approve, or a revised reply |
 | **Profile Updater** | `profile.py` | fold the exchange into the rolling Profile Card narrative | `llama-3.1-8b-instant` | `rolling_summary`, `key_facts` |
 
 All models are config-driven (`core/config.py`, overridable via `.env`). Structured
@@ -209,7 +209,7 @@ cross-check is the clearest expression of the "agents working together" thesis.
 
 ### 4.6 Why heterogeneous models?
 
-Composer `gpt-oss-120b`, triage `gpt-oss-20b`, critic `qwen3-32b`, analyzers
+Composer `gpt-oss-120b`, triage `gpt-oss-20b`, critic `qwen3.8-27b`, analyzers
 `llama-3.1-8b-instant`, guardrail `gpt-oss-safeguard-20b`. Using *different* models per
 reasoning role gives genuine diversity of judgement (a critic from a different family is
 more likely to catch the composer's blind spots), lets each role use a model sized to
@@ -268,7 +268,7 @@ total_ms: 3987 | llm_calls: 6 | agents: [composer, critic, guardrail, safety, si
   guardrail  openai/gpt-oss-safeguard-20b   key#1  612ms  ok=True
   triage     openai/gpt-oss-20b             key#1  938ms  ok=True
   composer   openai/gpt-oss-120b            key#1 5732ms  ok=True
-  critic     qwen/qwen3-32b                 key#1 1538ms  ok=True
+  critic     qwen/qwen3.8-27b                 key#1 1538ms  ok=True
   event: safety - keyword fast-path hit: low
   event: critic - approved draft as-is
 ```
