@@ -21,6 +21,7 @@ from contextlib import asynccontextmanager
 from app.config import settings
 from app.api.v1 import auth, chat, users, appointments, admin, profile, consent, professionals, screeners, safety_plan, safety, skills
 from app.utils.database import connect_to_mongo, close_mongo_connection
+from app.utils.utc_json import UTCJSONResponse
 
 
 @asynccontextmanager
@@ -90,6 +91,7 @@ app = FastAPI(
     description="Mental Health Support Platform - Backend API",
     version="1.0.0",
     lifespan=lifespan,
+    default_response_class=UTCJSONResponse,  # naive UTC datetimes → "...Z"
     docs_url="/docs",
     redoc_url="/redoc",
 )

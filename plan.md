@@ -19,6 +19,25 @@
 
 ---
 
+## §1b — From the 2026-10 review + research pass (not yet built)
+
+| Feature | Effort | Notes |
+|---|---|---|
+| Unclaimed-escalation fallback | S | If an escalation stays open N minutes, tell the user honestly no clinician is online, push crisis lines, offer a callback via appointments; flag SLA breach in `/pro`. NY GBL Art. 47 requires a crisis-referral protocol. |
+| Hindi/Hinglish crisis keywords | S | `tools/crisis.py` is English-only while replies can be Hindi; add romanised + Devanagari phrases and Hinglish eval scenarios. |
+| Tele-MANAS 14416 in the India crisis template | S | `prompts/templates.py` India entry lacks the 24/7 government line (the chat banner has it). |
+| AI disclosure + 3-hour reminder | S | "Aria is an AI" in the chat header, periodic reminder, always answer "are you a real person?" truthfully; EU AI Act Art. 50 (Aug 2026), CA SB 243, NY Art. 47. |
+| Abuse / DV / sexual-violence routing | M | `crisis_type` on the safety output with type-specific resources (India 181/1098); child abuse → human queue. CRADLE Bench (arXiv 2510.23845). |
+| Profile Card memory-poisoning guard | S | Reject/flag instruction-like facts in `merge_facts`; optionally screen with Groq `llama-prompt-guard-2-86m`. |
+| Re-run safety evals on model-ID change | S | CI runs VERA-MH + CTRS when any `GROQ_*_MODEL` changes; fail on regression (FDA DHAC flagged model drift). |
+| Stigma + delusion-reinforcement eval set | S | Port Moore et al. vignettes (arXiv 2504.18412) into `eval/scenarios.py`. |
+| Critic rule: no certainty promises | S | Ban "you'll definitely be fine"-style reassurance; report time-to-breach (arXiv 2601.14269). |
+| MindEval benchmark run | M | Sword Health's open multi-turn benchmark (arXiv 2511.18491), capped to the Groq free tier. |
+| Caring contacts after crisis | S/M | Opt-in day-1/week-1/month-1 check-ins, clinician-approved (AI-only efficacy not evidenced). |
+| Escalation handoff packet | S | Structured intake summary (scores, risk, safety-plan status) attached to every escalation. |
+
+**Compliance gaps:** "therapy"/"psychologist" wording vs Illinois HB 1806 / Nevada AB 406 (reword to self-help companion, "not therapy"); no AI disclosure; no age gate before anonymous chat (CA SB 243, APA 2025 advisory); "triage" would be a Class IIa device in the UK.
+
 ## §2 — Clinical Effectiveness
 
 ### Motivational Interviewing (MI) Mode — M · High value

@@ -170,6 +170,7 @@ export default function SafetyPlanPage() {
   const [plan, setPlan] = useState<SafetyPlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'dashboard' | 'wizard'>('dashboard');
+  const [loadError, setLoadError] = useState('');
 
   const loadData = useCallback(async () => {
     try {
@@ -179,6 +180,8 @@ export default function SafetyPlanPage() {
       ]);
       setTemplate(t.steps);
       setPlan(p.plan);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.');
     } finally {
       setLoading(false);
     }
@@ -190,9 +193,10 @@ export default function SafetyPlanPage() {
 
   return (
     <Shell>
+      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
       {loading ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading safety plan…</div>
-      ) : view === 'wizard' ? (
+      ) : view === 'wizard' && template.length > 0 ? (
         <PlanWizard
           template={template}
           existing={plan}

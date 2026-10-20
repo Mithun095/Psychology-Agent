@@ -32,7 +32,7 @@ are listed first.
 ## 2. Multi-agent brain + orchestration trace (Phase 1)
 
 - [ ] **Agents collaborate**: send a chat message; the **Agent orchestra** panel (chat right rail) lights up Safety → Signals → Guardrail → Triage → Composer → Critic.
-- [ ] **Trace detail**: click the `N calls · Xms` toggle → see each agent's **model**, **key#**, and **latency**; heterogeneous models (gpt-oss-120b / gpt-oss-20b / qwen3-32b / llama-3.1-8b-instant / safeguard-20b).
+- [ ] **Trace detail**: click the `N calls · Xms` toggle → see each agent's **model**, **key#**, and **latency**; heterogeneous models (gpt-oss-120b / gpt-oss-20b / qwen3.8-27b / llama-3.1-8b-instant / safeguard-20b).
 - [ ] **Mood/intent/risk chips** and **triage rationale** appear in the rail after a reply.
 - [ ] **Deliberative triage with safety floor**: an ordinary message → `continue`/`offer_resources`; an acute message → `immediate_human` (floor guarantees escalation).
 - [ ] **Reply critic**: replies read warm/coherent; in the trace, a `critic` step appears (and an event note if it revised).

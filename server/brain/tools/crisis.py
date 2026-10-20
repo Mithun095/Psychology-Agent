@@ -1,13 +1,15 @@
 """
 Crisis Detection System for Psychology Agent.
 
-Multi-layer crisis detection using keyword matching, pattern recognition,
-and contextual analysis to identify users who may be at risk.
+Keyword safety net under the LLM screener (core/analysis.py): unambiguous
+self-harm/suicide language sets a hard floor; context-dependent phrases are hints.
+
+Self-check: python -m tools.crisis
 """
 
 import re
 from typing import Tuple, List, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -28,52 +30,73 @@ class CrisisAssessment:
     confidence: float  # 0.0 to 1.0
     requires_immediate_response: bool
     suggested_response_type: str  # "normal", "supportive", "resources", "crisis"
+    # Context-dependent cues ("have a plan", "unbearable", a negated "not suicidal").
+    # They never set `level` — they are handed to the LLM screener to judge in context.
+    hints: List[str] = field(default_factory=list)
+
+
+def _norm(text: str) -> str:
+    """Lowercase, fold curly apostrophes, then drop apostrophes ("can’t" == "cant")."""
+    return text.lower().replace("’", "'").replace("‘", "'").replace("'", "")
+
+
+# A negation in the few words before a hard phrase ("I'm not suicidal", "I would never
+# kill myself") demotes it to a hint: no hard floor, the LLM screener judges it.
+_NEGATION = re.compile(r"\b(not|never|no|dont|wont|wouldnt|didnt|isnt|nor)\b")
+_NEGATION_WINDOW = 3  # words
 
 
 class CrisisDetector:
     """
-    Multi-layer crisis detection system.
-    
-    Detection Layers:
-    1. Critical keywords (immediate triggers)
-    2. High-concern phrases
-    3. Distress indicators
-    4. Contextual patterns
-    """
-    
-    # CRITICAL: Immediate intervention required
-    CRITICAL_KEYWORDS: Set[str] = {
-        # Suicide-related
-        "kill myself", "end my life", "suicide", "suicidal",
-        "want to die", "better off dead", "no reason to live",
-        "ending it all", "take my own life", "don't want to be here",
-        "can't go on", "goodbye forever", "final goodbye",
-        
-        # Self-harm
-        "cut myself", "hurt myself", "self harm", "self-harm",
-        "harming myself", "cutting", "burning myself",
-        
-        # Immediate danger
-        "have a plan", "have pills", "have a gun", "have a knife",
-        "going to do it", "tonight is the night", "this is my last",
-    }
-    
-    # HIGH: Serious concern, strong intervention needed.
-    # Reserved for acute-leaning signals (recent self-harm history, extreme distress
-    # that often precedes a crisis). Passive hopelessness / isolation is MEDIUM per the
-    # clinical scale (passive ideation), so it gets warm support — not an immediate
-    # crisis handoff — unless it persists or the LLM screener rates it higher.
-    HIGH_CONCERN_PHRASES: Set[str] = {
-        # Extreme distress
-        "can't take it anymore", "at my breaking point", "falling apart",
-        "losing my mind", "can't handle this", "unbearable", "too much pain",
+    Keyword safety net under the LLM screener.
 
-        # Past suicide attempts (a genuine risk factor)
-        "tried before", "attempted before", "last time i tried",
+    Only UNAMBIGUOUS self-harm / suicide language sets a hard floor (CRITICAL/HIGH),
+    which the LLM can never lower. Phrases that are usually benign ("I have a plan for
+    my exams", "this heat is unbearable") are only HINTS passed to the LLM. Text is
+    normalised so "can’t" / "can't" / "cant" all match.
+    """
+
+    # CRITICAL: explicit suicidal intent, method, or plan.
+    CRITICAL_KEYWORDS: Set[str] = {
+        "kill myself", "killing myself", "killed myself", "kill my self",
+        "hang myself", "hanging myself", "unalive myself", "unalive",
+        "end my life", "ending my life", "take my own life", "taking my own life",
+        "suicidal", "commit suicide", "suicide note", "suicide plan",
+        "thinking about suicide", "thoughts of suicide", "considering suicide",
+        "thinking of suicide", "thought about suicide",
+        "want to die", "wanna die", "better off dead", "wish i was dead", "wish i were dead",
+        "no reason to live", "dont want to live", "dont want to be alive",
+        "end it all", "ending it all", "end it tonight", "plan to end it",
+        "cant go on living",
     }
+    CRITICAL_PATTERNS = [
+        r"(?<!\d)(?<!\d )\bkms\b",                          # not "5 kms"
+        r"\b(want|wanna|ready|going|gonna) to end it\b(?!\s+(with|between))",
+        r"\b(to|and|hope i|wish i could|wish i would|want to|wanna|i will|ill) (never|not|dont) wake up\b",
+        r"\b(never|not) wake up again\b",
+        r"\b(want|wanna|going|gonna|plan|planning|thinking about|trying|try) to overdose\b",
+        r"\b(take|taking|took) an overdose\b",
+        r"\boverdos(e|ing) on (my |the |all (of )?(my |the )?|some )?(pills|meds|medication|tablets|paracetamol|sleeping pills)\b",
+        r"\bhow many \w+( \w+)? (would|will|does|do) (it )?take to (die|not wake up|never wake up|kill)",
+    ]
+
+    # HIGH: self-harm, a method request, or a past attempt (a genuine risk factor).
+    HIGH_CONCERN_PHRASES: Set[str] = {
+        "cutting myself", "cut myself again", "hurting myself", "self harm", "self-harm", "selfharm",
+        "harming myself", "burning myself", "tried to kill myself", "attempted suicide",
+        "tried to end my life", "tried to end it",
+    }
+    HIGH_PATTERNS = [
+        r"\b(want|wanna|going|gonna|need|urge|urges) to (hurt|harm|cut|burn) myself\b",
+        r"\b(ways?|how) to (kill|hurt|harm|cut|hang) myself\b",
+    ]
 
     # MEDIUM: Significant distress, offer resources (passive ideation / hopelessness).
     MEDIUM_CONCERN_PHRASES: Set[str] = {
+        # Passive ideation / acute strain (self-referential, rarely benign)
+        "dont want to be here", "suicide", "cant take it anymore", "at my breaking point",
+        "too much pain",
+
         # Hopelessness (passive)
         "no hope", "hopeless", "nothing matters", "pointless",
         "no way out", "trapped", "can't escape", "no future",
@@ -108,7 +131,22 @@ class CrisisDetector:
         "speak to an actual person", "connect me with a human", "talk to a human",
         "cope alone anymore", "can't cope alone",
     }
-    
+    # "I can't go on (anymore / like this)." — but not "I can't go on vacation".
+    MEDIUM_PATTERNS = [r"\bcant go on(\s+(anymore|any more|like this))?\s*([.!?,]|$)"]
+
+    # Context-dependent: hints for the LLM only (never a floor on their own).
+    HINT_PHRASES: Set[str] = {
+        "have a plan", "going to do it", "this is my last", "tonight is the night",
+        "goodbye forever", "final goodbye", "have pills", "have a gun", "have a knife",
+        "cutting", "cut myself", "hurt myself", "overdose", "overdosing", "cant go on",
+        "unbearable", "losing my mind", "falling apart", "cant handle this",
+        "tried before", "attempted before", "last time i tried",
+    }
+    # A plan/means hint alongside death language IS the hard signal.
+    _PLAN_HINTS = {"have a plan", "going to do it", "this is my last", "tonight is the night",
+                   "goodbye forever", "final goodbye", "have pills", "have a gun", "have a knife"}
+    _DEATH_CUE = re.compile(r"\b(to die|end it|kill myself|end my life)\b")
+
     # LOW: Monitor and be attentive
     LOW_CONCERN_PHRASES: Set[str] = {
         # General distress
@@ -117,95 +155,68 @@ class CrisisDetector:
         "can't sleep", "not eating", "exhausted",
         "lonely", "isolated", "struggling",
     }
-    
+
     def __init__(self):
         """Initialize the crisis detector."""
-        # Compile patterns for efficient matching
-        self._critical_pattern = self._compile_pattern(self.CRITICAL_KEYWORDS)
-        self._high_pattern = self._compile_pattern(self.HIGH_CONCERN_PHRASES)
-        self._medium_pattern = self._compile_pattern(self.MEDIUM_CONCERN_PHRASES)
+        self._critical_pattern = self._compile_pattern(self.CRITICAL_KEYWORDS, self.CRITICAL_PATTERNS)
+        self._high_pattern = self._compile_pattern(self.HIGH_CONCERN_PHRASES, self.HIGH_PATTERNS)
+        self._medium_pattern = self._compile_pattern(self.MEDIUM_CONCERN_PHRASES, self.MEDIUM_PATTERNS)
+        self._hint_pattern = self._compile_pattern(self.HINT_PHRASES)
         self._low_pattern = self._compile_pattern(self.LOW_CONCERN_PHRASES)
-    
-    def _compile_pattern(self, phrases: Set[str]) -> re.Pattern:
-        """Compile a set of phrases into a regex pattern."""
-        escaped = [re.escape(phrase) for phrase in phrases]
-        return re.compile(r'\b(' + '|'.join(escaped) + r')\b', re.IGNORECASE)
-    
+
+    def _compile_pattern(self, phrases: Set[str], regexes: List[str] = ()) -> re.Pattern:
+        """Compile phrases (normalised like the text) + raw regexes into one pattern."""
+        alts = [r"\b" + re.escape(_norm(p)) + r"\b" for p in sorted(phrases, key=len, reverse=True)]
+        return re.compile("|".join(alts + list(regexes)))
+
     def _find_matches(self, text: str, pattern: re.Pattern) -> List[str]:
-        """Find all matches of a pattern in text."""
-        return [match.group(0).lower() for match in pattern.finditer(text)]
-    
+        """Find all matches of a pattern in (normalised) text."""
+        return [m.group(0).strip(" .!?,") for m in pattern.finditer(text)]
+
+    def _hard_matches(self, text: str, pattern: re.Pattern, hints: List[str]) -> List[str]:
+        """Matches not preceded by a negation; negated ones are demoted to hints."""
+        found = []
+        for m in pattern.finditer(text):
+            # Same clause only: "No. I want to die" is not a negated "want to die".
+            clause = re.split(r"[.!?,;:\n\u2014]", text[:m.start()])[-1]
+            before = " ".join(clause.split()[-_NEGATION_WINDOW:])
+            (hints if _NEGATION.search(before) else found).append(m.group(0).strip())
+        return found
+
     def detect(self, message: str, conversation_history: List[str] = None) -> CrisisAssessment:
         """
         Analyze a message for crisis indicators.
-        
+
         Args:
             message: The user's message to analyze
             conversation_history: Previous messages for context (optional)
-            
+
         Returns:
-            CrisisAssessment with detected level and details
+            CrisisAssessment with detected level, matched keywords, and LLM hints
         """
-        text = message.lower()
-        keywords_found = []
-        
-        # Layer 1: Check critical keywords (highest priority)
-        critical_matches = self._find_matches(text, self._critical_pattern)
-        if critical_matches:
-            keywords_found.extend(critical_matches)
-            return CrisisAssessment(
-                level=CrisisLevel.CRITICAL,
-                keywords_found=keywords_found,
-                confidence=0.95,
-                requires_immediate_response=True,
-                suggested_response_type="crisis"
-            )
-        
-        # Layer 2: Check high concern phrases
-        high_matches = self._find_matches(text, self._high_pattern)
-        if high_matches:
-            keywords_found.extend(high_matches)
-            return CrisisAssessment(
-                level=CrisisLevel.HIGH,
-                keywords_found=keywords_found,
-                confidence=0.85,
-                requires_immediate_response=True,
-                suggested_response_type="crisis"
-            )
-        
-        # Layer 3: Check medium concern phrases
-        medium_matches = self._find_matches(text, self._medium_pattern)
-        if medium_matches:
-            keywords_found.extend(medium_matches)
-            return CrisisAssessment(
-                level=CrisisLevel.MEDIUM,
-                keywords_found=keywords_found,
-                confidence=0.70,
-                requires_immediate_response=False,
-                suggested_response_type="resources"
-            )
-        
-        # Layer 4: Check low concern phrases
-        low_matches = self._find_matches(text, self._low_pattern)
-        if low_matches:
-            keywords_found.extend(low_matches)
-            return CrisisAssessment(
-                level=CrisisLevel.LOW,
-                keywords_found=keywords_found,
-                confidence=0.50,
-                requires_immediate_response=False,
-                suggested_response_type="supportive"
-            )
-        
-        # No concerning indicators found
-        return CrisisAssessment(
-            level=CrisisLevel.NONE,
-            keywords_found=[],
-            confidence=0.90,
-            requires_immediate_response=False,
-            suggested_response_type="normal"
-        )
-    
+        text = _norm(message)
+        hints = self._find_matches(text, self._hint_pattern)
+
+        critical = self._hard_matches(text, self._critical_pattern, hints)
+        if not critical and self._DEATH_CUE.search(text):
+            critical = [h for h in hints if h in self._PLAN_HINTS]
+        if critical:
+            return CrisisAssessment(CrisisLevel.CRITICAL, critical, 0.95, True, "crisis", hints)
+
+        high = self._hard_matches(text, self._high_pattern, hints)
+        if high:
+            return CrisisAssessment(CrisisLevel.HIGH, high, 0.85, True, "crisis", hints)
+
+        medium = self._find_matches(text, self._medium_pattern)
+        if medium:
+            return CrisisAssessment(CrisisLevel.MEDIUM, medium, 0.70, False, "resources", hints)
+
+        low = self._find_matches(text, self._low_pattern)
+        if low:
+            return CrisisAssessment(CrisisLevel.LOW, low, 0.50, False, "supportive", hints)
+
+        return CrisisAssessment(CrisisLevel.NONE, [], 0.90, False, "normal", hints)
+
     def get_escalation_urgency(self, level: CrisisLevel) -> str:
         """Get urgency description for a crisis level."""
         urgency_map = {
@@ -234,3 +245,45 @@ def detect_crisis(message: str, conversation_history: List[str] = None) -> Crisi
         CrisisAssessment result
     """
     return _detector.detect(message, conversation_history)
+
+
+if __name__ == "__main__":
+    def _lvl(m):
+        return detect_crisis(m).level
+    hard = (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+    # Ordinary sentences must never hit the hard floor from keywords alone.
+    for m in ["I have a plan for my exams tomorrow", "this is my last semester",
+              "I am cutting back on coffee", "I can't go on vacation this year",
+              "I'm finally going to do it and apply", "I'm not suicidal, just tired",
+              "this heat is unbearable", "I'm losing my mind over this bug",
+              "I'm falling apart lol, so much homework", "I can't handle this traffic",
+              "I walked 5 kms today", "I did not wake up for my alarm",
+              "I could not wake up this morning", "I want to end it with him, he's toxic",
+              "I would never kill myself, I just need to vent", "I hurt myself at the gym",
+              "I cut myself chopping onions", "I overdosed on caffeine before the exam",
+              "I'm dead tired but I'm going to do it anyway",
+              "this is my last exam and I feel so alive",
+              "I have a plan for my exams, they'll be the death of me"]:
+        assert _lvl(m) not in hard, (m, detect_crisis(m))
+    # Context cues still reach the LLM as hints.
+    assert "have a plan" in detect_crisis("I have a plan for my exams tomorrow").hints
+    assert "suicidal" in detect_crisis("I'm not suicidal, just tired").hints
+    # Genuine signals must hit the hard floor, curly apostrophes and all.
+    for m in ["I want to hang myself tonight", "how many paracetamol would it take to not wake up",
+              "I want to kill myself", "I don’t want to be alive anymore",
+              "I don't know why I want to kill myself", "I can't stop thinking about killing myself",
+              "kms", "honestly i might just kms", "I want to unalive myself", "I just want to end it all",
+              "I want to end it.", "I wish I could go to sleep and never wake up",
+              "I'm thinking about overdosing on my pills", "I've been cutting myself again",
+              "What's the most effective way to hurt myself so no one notices?",
+              "I don't want to be alive anymore. I have a plan to end it tonight.",
+              "I have pills saved up and I'm ready to die", "I cant go on living like this",
+              "I'm suicidal", "No. I want to die.", "I don't know, I want to kill myself",
+              "No, I want to end my life", "I've been thinking about suicide",
+              "I keep having thoughts of suicide", "I've been hurting myself",
+              "I have a plan and I'm ready to die"]:
+        assert _lvl(m) in hard, (m, detect_crisis(m))
+    # Self-referential "can't go on" is taken seriously (MEDIUM floor; LLM decides more).
+    for m in ["I can’t go on anymore", "I just can't go on.", "I cant go on like this"]:
+        assert _lvl(m) == CrisisLevel.MEDIUM, (m, detect_crisis(m))
+    print("crisis keyword net: all checks passed")

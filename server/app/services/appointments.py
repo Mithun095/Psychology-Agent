@@ -102,7 +102,13 @@ async def decide(appt_id: str, professional_id: str, new_status: str) -> dict:
     if doc["professional_id"] != professional_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
     appts = get_collection("appointments")
-    await appts.update_one({"_id": doc["_id"]}, {"$set": {"status": new_status, "decided_at": datetime.utcnow()}})
+    # Only a pending request can be decided (never resurrect a cancelled one).
+    res = await appts.update_one(
+        {"_id": doc["_id"], "status": STATUS_REQUESTED},
+        {"$set": {"status": new_status, "decided_at": datetime.utcnow()}},
+    )
+    if not res.matched_count:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Appointment is already {doc['status']}")
     return (await _enrich([_clean(await appts.find_one({"_id": doc["_id"]}))]))[0]
 
 

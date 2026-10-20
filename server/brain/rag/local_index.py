@@ -16,6 +16,7 @@ On first startup:
 import json
 import logging
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -184,23 +185,29 @@ class LocalHybridIndex:
         self._bm25 = None
         self._reranker = None
         self._ready = False
+        self._ready_lock = threading.Lock()
 
     # ------------------------------------------------------------------
-    # Initialisation (lazy, thread-safe enough for single-startup use)
+    # Initialisation (lazy; locked so concurrent first calls build once)
     # ------------------------------------------------------------------
     def _ensure_ready(self):
         if self._ready:
             return
-        corpus = _build_corpus()
-        self._corpus = corpus
-        self._id_to_doc = {d.doc_id: d for d in corpus}
-        logger.info("LocalHybridIndex: loaded %d documents", len(corpus))
-        self._init_chroma(corpus)
-        self._init_bm25(corpus)
-        self._ready = True
+        with self._ready_lock:
+            if self._ready:
+                return
+            corpus = _build_corpus()
+            self._corpus = corpus
+            self._id_to_doc = {d.doc_id: d for d in corpus}
+            logger.info("LocalHybridIndex: loaded %d documents", len(corpus))
+            self._init_chroma(corpus)
+            self._init_bm25(corpus)
+            self._ready = True
 
     def _init_chroma(self, corpus: List[RawDoc]):
-        if not corpus:
+        # No raw corpus (e.g. Docker, where data/ is not shipped) can still mean a
+        # shipped, already-built chroma_db — open it rather than skipping dense retrieval.
+        if not corpus and not _CHROMA_PATH.exists():
             return
         try:
             import chromadb
@@ -215,6 +222,9 @@ class LocalHybridIndex:
                 metadata={"hnsw:space": "cosine"},
             )
 
+            if col.count() == 0 and not corpus:
+                logger.warning("ChromaDB: no persisted index and no corpus to build one")
+                return
             if col.count() == 0:
                 # First-time ingestion in batches of 200.
                 ids, texts, metas = [], [], []
@@ -274,7 +284,7 @@ class LocalHybridIndex:
     # ------------------------------------------------------------------
     def retrieve(self, query: str, top_k: int = 5) -> List[Hit]:
         self._ensure_ready()
-        if not self._corpus:
+        if not self._corpus and not self._chroma:
             return []
 
         candidates: Dict[str, Hit] = {}

@@ -58,7 +58,8 @@ function ScreenerWizard({
   const progress = Math.round(((step) / total) * 100);
 
   const pick = async (value: number) => {
-    const next = [...answers, value];
+    // Slice to this step so a retry after a failed submit (or going back) can't over-fill.
+    const next = [...answers.slice(0, step), value];
     setAnswers(next);
     if (step + 1 < total) {
       setStep(step + 1);
@@ -279,12 +280,15 @@ export default function ScreenersPage() {
   const [view, setView] = useState<View>('picker');
   const [activeDef, setActiveDef] = useState<ScreenerDef | null>(null);
   const [lastResult, setLastResult] = useState<ScreenerResult | null>(null);
+  const [loadError, setLoadError] = useState('');
 
   const loadData = useCallback(async () => {
     try {
       const [s, h] = await Promise.all([api.getScreeners(), api.getScreenerResults()]);
       setScreeners(s.screeners);
       setHistory(h.results);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.');
     } finally {
       setLoading(false);
       setLoadingHistory(false);
@@ -323,6 +327,7 @@ export default function ScreenersPage() {
 
   return (
     <Shell>
+      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
       {loading ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading screeners…</div>
       ) : view === 'picker' ? (

@@ -141,6 +141,10 @@ async function request<T>(path: string, opts: Opts = {}): Promise<T> {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
+    if (res.status === 401 && auth && h.Authorization) {
+      logout();
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
     let detail = `Request failed (${res.status})`;
     try { const j = await res.json(); detail = j.detail || detail; } catch { /* ignore */ }
     throw new ApiError(detail, res.status);
@@ -148,6 +152,8 @@ async function request<T>(path: string, opts: Opts = {}): Promise<T> {
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
+
+export const UNAUTHORIZED_EVENT = 'pa:unauthorized';
 
 export class ApiError extends Error {
   status: number;
@@ -267,11 +273,8 @@ export function decideAppointment(id: string, decision: 'confirm' | 'decline'): 
 }
 export function cancelAppointment(id: string): Promise<Appointment> { return request(`/api/v1/appointments/${id}/cancel`, { method: 'POST' }); }
 export function appointmentIcsUrl(id: string): string {
-  const t = localStorage.getItem('token');
-  // Need to append token if the endpoint requires auth and we are just using an href.
-  // Actually, standard hrefs in the browser won't attach Authorization header.
-  // Wait, our backend requires get_current_user which expects Authorization header.
-  return `${API_BASE}/api/v1/appointments/${id}/ics?token=${t || ''}`;
+  // A plain href can't send an Authorization header; the endpoint accepts ?token=.
+  return `${API_BASE}/api/v1/appointments/${id}/ics?token=${encodeURIComponent(getToken() || '')}`;
 }
 
 // ---------------------------------------------------------------- screeners

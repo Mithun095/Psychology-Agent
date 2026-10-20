@@ -5,7 +5,7 @@ Register, login, anonymous user creation
 Author: Vignesh (Backend Developer)
 """
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from app.schemas.user import (
     UserRegister,
@@ -18,13 +18,22 @@ from app.services.auth import (
     create_anonymous_user,
     login_user
 )
+from app.utils.ratelimit import signup_limiter, client_ip
 
 
 router = APIRouter()
 
 
+def _check_signup_quota(request: Request) -> None:
+    if not signup_limiter.allow(client_ip(request)):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many new accounts from this network — please try again later.",
+        )
+
+
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
-async def register(user_data: UserRegister):
+async def register(user_data: UserRegister, request: Request):
     """
     Register a new user
     
@@ -33,11 +42,12 @@ async def register(user_data: UserRegister):
     - **email**: Optional email address
     - **is_anonymous**: Whether this is an anonymous account
     """
+    _check_signup_quota(request)
     return await register_user(user_data)
 
 
 @router.post("/anonymous", response_model=Token, status_code=status.HTTP_201_CREATED)
-async def create_anonymous(user_data: AnonymousUserCreate):
+async def create_anonymous(user_data: AnonymousUserCreate, request: Request):
     """
     Create an anonymous user (no password required)
     
@@ -45,6 +55,7 @@ async def create_anonymous(user_data: AnonymousUserCreate):
     
     - **display_name**: Optional display name (defaults to "Anonymous")
     """
+    _check_signup_quota(request)
     return await create_anonymous_user(user_data)
 
 

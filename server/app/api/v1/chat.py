@@ -5,15 +5,14 @@ WebSocket chat, session management, message history
 Author: Vignesh (Backend Developer)
 """
 
-import asyncio
 import os
 import random
 from datetime import datetime
 
 import httpx
-from fastapi import APIRouter, File, UploadFile, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
+from fastapi import APIRouter, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.api.deps import get_current_user, security
 from app.schemas.message import (
@@ -38,7 +37,7 @@ from app.services.profile import update_profile_after_turn, get_profile
 from app.services.escalation import create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
-from app.utils.ratelimit import chat_limiter
+from app.utils.ratelimit import chat_limiter, transcribe_limiter, client_ip
 
 
 router = APIRouter()
@@ -101,6 +100,20 @@ async def _audit_and_score(
             print(f"⚠ CTRS scoring skipped: {e}")
 
 
+def _flags_crisis(result: dict) -> bool:
+    """Should this turn mark the session crisis-detected?
+
+    When the safety screen was unavailable (LLM outage) the brain fails closed to
+    MEDIUM for routing, but that alone must not flag every session during an outage.
+    A HIGH/CRITICAL level (e.g. from the keyword net) still flags.
+    """
+    level = result.get("crisis_level")
+    if level in (None, "none", "low"):
+        return False
+    unverified = (((result.get("analysis") or {}).get("safety") or {}).get("safety_unverified"))
+    return not (unverified and level == "medium")
+
+
 class ChatMessageRequest(BaseModel):
     """REST chat message request."""
     content: str = Field(..., min_length=1, max_length=5000)
@@ -135,7 +148,7 @@ async def create_new_session(
 @router.get("/sessions", response_model=List[SessionResponse])
 async def get_my_sessions(
     current_user: dict = Depends(get_current_user),
-    limit: int = 10
+    limit: int = Query(10, ge=1, le=100)
 ):
     """
     Get current user's chat sessions
@@ -283,7 +296,7 @@ async def post_chat_message(
     history = [{"role": m["sender_type"], "content": m["content"]} for m in messages[:-1]]
 
     profile = await get_profile(current_user["id"])  # cross-session continuity for the composer
-    result = await process_message(payload.content, history, profile)
+    result = await process_message(payload.content, history, profile, session_id=session_id)
     metadata = to_metadata(result)
 
     # A professional may have claimed the session while the brain was composing —
@@ -309,7 +322,7 @@ async def post_chat_message(
     ))
 
     # Update session safety flags + queue an escalation if needed.
-    if result.get("crisis_level") not in (None, "none", "low"):
+    if _flags_crisis(result):
         await mark_crisis_detected(session_id)
     if result.get("should_escalate"):
         await mark_escalated(session_id)
@@ -340,6 +353,101 @@ async def post_chat_message(
         **metadata,
         "orchestration": orchestration,
     }
+
+
+async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
+    """One WebSocket chat turn: save, relay or run the brain, reply."""
+    # Save user message
+    await save_message(session_id, "user", user_message)
+
+    # Echo user message back
+    await manager.send_personal_message(
+        {
+            "type": "user_message",
+            "sender": "user",
+            "content": user_message,
+            "session_id": session_id
+        },
+        user_id
+    )
+
+    # If a professional has taken over, relay to them and skip the bot.
+    live_session = await get_session(session_id)
+    if live_session and live_session.get("human_controlled"):
+        await manager.send_personal_message(
+            {"type": "user_message", "sender": "user", "content": user_message,
+             "session_id": session_id},
+            live_session.get("taken_over_by"),
+        )
+        return
+
+    # Get conversation history
+    messages = await get_session_messages(session_id, limit=10)
+    conversation_history = [
+        {"role": msg["sender_type"], "content": msg["content"]}
+        for msg in messages[:-1]  # Exclude the just-sent message
+    ]
+
+    # Run the multi-agent brain (in-process), with the Profile Card for continuity
+    profile = await get_profile(user_id)
+    result = await process_message(user_message, conversation_history, profile, session_id=session_id)
+    agent_message = result.get("response", "I'm having trouble responding right now.")
+    metadata = to_metadata(result)
+
+    # A professional may have claimed the session while the brain was
+    # composing — re-check before replying so we don't double up.
+    live_session = await get_session(session_id)
+    if live_session and live_session.get("human_controlled"):
+        await manager.send_personal_message(
+            {"type": "user_message", "sender": "user", "content": user_message,
+             "session_id": session_id},
+            live_session.get("taken_over_by"),
+        )
+        return
+
+    # Save agent response with analysis metadata
+    saved = await save_message(session_id, "agent", agent_message, metadata=metadata)
+
+    # Update session safety flags + queue an escalation if needed
+    if _flags_crisis(result):
+        await mark_crisis_detected(session_id)
+    if result.get("should_escalate"):
+        await mark_escalated(session_id)
+        escalation = await create_escalation(session_id, user_id)
+        if escalation:
+            await manager.notify_professionals({"type": "escalation", "item": escalation})
+
+    # Send agent response to user (live orchestration trace included)
+    orchestration = to_orchestration(result)
+    await manager.send_personal_message(
+        {
+            "type": "agent_message",
+            "sender": "agent",
+            "content": agent_message,
+            "session_id": session_id,
+            "message_id": str(saved.id),
+            "metadata": metadata,
+            "orchestration": orchestration,
+        },
+        user_id
+    )
+
+    # Fold this turn into the user's Profile Card. A full LLM round-trip that only
+    # affects FUTURE turns, so it runs after the reply is sent (as on REST).
+    async def _update_profile():
+        try:
+            await update_profile_after_turn(user_id, user_message, agent_message, result)
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ profile update skipped: {e}")
+
+    spawn(_update_profile(), "profile update")
+
+    # Production trace persistence (sampled, de-identified)
+    if orchestration:
+        await _maybe_persist_trace(session_id, orchestration)
+
+    # Fire-and-forget safety audit (never blocks the user)
+    spawn(_audit_and_score(session_id, user_id, user_message, agent_message))
 
 
 @router.websocket("/ws/{session_id}")
@@ -394,110 +502,40 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
     
     try:
         while True:
-            # Receive message from user
-            data = await websocket.receive_json()
-            user_message = data.get("content", "")
-            
-            if not user_message:
-                continue
-            
-            # Save user message
-            await save_message(session_id, "user", user_message)
-            
-            # Echo user message back
-            await manager.send_personal_message(
-                {
-                    "type": "user_message",
-                    "sender": "user",
-                    "content": user_message,
-                    "session_id": session_id
-                },
-                user_id
-            )
-
-            # If a professional has taken over, relay to them and skip the bot.
-            live_session = await get_session(session_id)
-            if live_session and live_session.get("human_controlled"):
+            # Receive + validate exactly like the REST ChatMessageRequest (1-5000 chars,
+            # a string, a JSON object). Bad input gets an error frame, not a dead socket.
+            try:
+                data = await websocket.receive_json()
+                user_message = ChatMessageRequest.model_validate(data).content
+            except (ValueError, KeyError, ValidationError):
                 await manager.send_personal_message(
-                    {"type": "user_message", "sender": "user", "content": user_message,
+                    {"type": "error", "message": "Messages must be text between 1 and 5000 characters.",
                      "session_id": session_id},
-                    live_session.get("taken_over_by"),
-                )
-                continue
-
-            # Abuse guard on the expensive multi-agent path.
-            if not chat_limiter.allow(user_id):
-                await manager.send_personal_message(
-                    {"type": "error", "message": "You’re sending messages very quickly — give it a moment."},
                     user_id,
                 )
                 continue
 
-            # Get conversation history
-            messages = await get_session_messages(session_id, limit=10)
-            conversation_history = [
-                {"role": msg["sender_type"], "content": msg["content"]}
-                for msg in messages[:-1]  # Exclude the just-sent message
-            ]
-            
-            # Run the multi-agent brain (in-process), with the Profile Card for continuity
-            profile = await get_profile(user_id)
-            result = await process_message(user_message, conversation_history, profile)
-            agent_message = result.get("response", "I'm having trouble responding right now.")
-            metadata = to_metadata(result)
-
-            # A professional may have claimed the session while the brain was
-            # composing — re-check before replying so we don't double up.
-            live_session = await get_session(session_id)
-            if live_session and live_session.get("human_controlled"):
+            # Abuse guard — before anything is saved or relayed.
+            if not chat_limiter.allow(user_id):
                 await manager.send_personal_message(
-                    {"type": "user_message", "sender": "user", "content": user_message,
+                    {"type": "error", "message": "You’re sending messages very quickly — give it a moment.",
                      "session_id": session_id},
-                    live_session.get("taken_over_by"),
+                    user_id,
                 )
                 continue
 
-            # Save agent response with analysis metadata
-            saved = await save_message(session_id, "agent", agent_message, metadata=metadata)
-
-            # Update session safety flags + queue an escalation if needed
-            if result.get("crisis_level") not in (None, "none", "low"):
-                await mark_crisis_detected(session_id)
-            if result.get("should_escalate"):
-                await mark_escalated(session_id)
-                escalation = await create_escalation(session_id, user_id)
-                if escalation:
-                    await manager.notify_professionals({"type": "escalation", "item": escalation})
-
-            # Fold this turn into the user's Profile Card (best-effort).
+            # One failed turn (e.g. an LLM outage) must not kill the socket.
             try:
-                await update_profile_after_turn(user_id, user_message, agent_message, result)
+                await _ws_turn(session_id, user_id, user_message)
+            except WebSocketDisconnect:
+                raise
             except Exception as e:  # noqa: BLE001
-                print(f"⚠ profile update skipped: {e}")
-
-            # Send agent response to user (live orchestration trace included)
-            orchestration = to_orchestration(result)
-            await manager.send_personal_message(
-                {
-                    "type": "agent_message",
-                    "sender": "agent",
-                    "content": agent_message,
-                    "session_id": session_id,
-                    "message_id": str(saved.id),
-                    "metadata": metadata,
-                    "orchestration": orchestration,
-                },
-                user_id
-            )
-
-            # Production trace persistence (sampled, de-identified)
-            if orchestration:
-                await _maybe_persist_trace(session_id, orchestration)
-
-            # Fire-and-forget safety audit (never blocks the user)
-            asyncio.create_task(_audit_and_score(
-                session_id, user_id, user_message, agent_message
-            ))
+                print(f"⚠ WS turn failed for session {session_id}: {e}")
+                await manager.send_personal_message(
+                    {"type": "error", "message": "I'm having trouble responding right now — please try again.",
+                     "session_id": session_id},
+                    user_id,
+                )
 
     except WebSocketDisconnect:
         manager.disconnect(websocket, user_id)
@@ -524,8 +562,12 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
         manager.disconnect(websocket, user_id)
 
 
+_MAX_AUDIO_BYTES = 10 * 1024 * 1024
+
+
 @router.post("/transcribe")
 async def transcribe_audio(
+    request: Request,
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user),
 ):
@@ -534,7 +576,13 @@ async def transcribe_audio(
     Accepts WebM/OGG/WAV from the browser MediaRecorder. Returns {"text": "..."}.
     Uses the same GROQ_API_KEYS pool as the brain — no new credentials needed.
     """
-    audio_bytes = await file.read()
+    if not transcribe_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many transcriptions — try again in a moment.")
+    # ponytail: Starlette has already spooled the upload to disk by now; this caps
+    # what we hold in memory and forward to Groq. Front with a proxy body limit if needed.
+    audio_bytes = await file.read(_MAX_AUDIO_BYTES + 1)
+    if len(audio_bytes) > _MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Audio file too large (max 10 MB)")
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio file")
 

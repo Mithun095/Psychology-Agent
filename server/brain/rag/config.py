@@ -5,6 +5,8 @@ Configures Pinecone vector database connection and index settings.
 """
 
 import os
+import threading
+import time
 from typing import Optional
 from functools import lru_cache
 
@@ -49,6 +51,18 @@ def get_rag_settings() -> RAGSettings:
 
 rag_settings = get_rag_settings()
 
+# Per-user long-term memories live in their own namespace so corpus retrieval (which
+# queries the default namespace) can never surface one user's memories to another.
+MEMORY_NAMESPACE = "memories"
+
+_warned: set = set()
+
+
+def _warn_once(msg: str) -> None:
+    if msg not in _warned:
+        _warned.add(msg)
+        print(msg)
+
 
 def get_pinecone_client():
     """
@@ -58,7 +72,7 @@ def get_pinecone_client():
         Pinecone client or None if not configured
     """
     if not rag_settings.pinecone_api_key:
-        print("⚠ Pinecone API key not configured. Set PINECONE_API_KEY in .env")
+        _warn_once("⚠ Pinecone API key not configured. Set PINECONE_API_KEY in .env")
         return None
     
     try:
@@ -67,20 +81,40 @@ def get_pinecone_client():
         pc = Pinecone(api_key=rag_settings.pinecone_api_key)
         return pc
     except ImportError:
-        print("⚠ pinecone not installed. Run: pip install pinecone")
+        _warn_once("⚠ pinecone not installed. Run: pip install pinecone")
         return None
     except Exception as e:
-        print(f"⚠ Error connecting to Pinecone: {e}")
+        _warn_once(f"⚠ Error connecting to Pinecone: {e}")
         return None
+
+
+_INDEX_RETRY_SECONDS = 300
+_index_cache = None
+_index_failed_at = 0.0
+_index_lock = threading.Lock()
 
 
 def get_or_create_index():
     """
-    Get or create the Pinecone index for mental health data.
-    
+    Shared, cached Pinecone index handle. A failure is cached for
+    _INDEX_RETRY_SECONDS so per-request callers don't re-hit Pinecone (and re-log).
+
     Returns:
         Pinecone index or None if not available
     """
+    global _index_cache, _index_failed_at
+    with _index_lock:
+        if _index_cache is not None:
+            return _index_cache
+        if time.time() - _index_failed_at < _INDEX_RETRY_SECONDS:
+            return None
+        _index_cache = _connect_index()
+        if _index_cache is None:
+            _index_failed_at = time.time()
+        return _index_cache
+
+
+def _connect_index():
     pc = get_pinecone_client()
     if not pc:
         return None
@@ -112,7 +146,7 @@ def get_or_create_index():
         return index
         
     except Exception as e:
-        print(f"⚠ Error with Pinecone index: {e}")
+        _warn_once(f"⚠ Error with Pinecone index: {e}")
         return None
 
 

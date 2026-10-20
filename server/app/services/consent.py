@@ -91,6 +91,11 @@ async def revoke_consent(owner_user_id: str, consent_id: str) -> dict:
     if not grant or grant.get("owner_user_id") != owner_user_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consent not found")
     await consents.update_one({"_id": oid}, {"$set": {"revoked": True}})
+    # Belt and braces: any token of theirs this professional redeemed is dead too.
+    await get_collection("share_tokens").update_many(
+        {"owner_user_id": owner_user_id, "redeemed_by": grant["professional_id"]},
+        {"$set": {"revoked": True}},
+    )
     return {"revoked": True, "consent_id": consent_id}
 
 
@@ -119,22 +124,48 @@ async def create_share_token(
 
 
 async def redeem_share_token(professional_id: str, token: str) -> dict:
-    """A professional redeems a token → creates a direct consent grant to them."""
+    """A professional redeems a token → creates a direct consent grant to them.
+
+    Single-use: the token is consumed atomically, so it can't re-grant access
+    after the user revokes the resulting consent.
+    """
     tokens = get_collection("share_tokens")
-    doc = await tokens.find_one({"token": token, "revoked": False})
+    now = datetime.utcnow()
+    doc = await tokens.find_one_and_update(
+        {"token": token, "revoked": False,
+         "$or": [{"expires_at": None}, {"expires_at": {"$gt": now}}]},
+        {"$set": {"revoked": True, "redeemed_by": professional_id, "redeemed_at": now}},
+    )
     if not doc:
+        stale = await tokens.find_one({"token": token, "revoked": False})
+        if stale:
+            raise HTTPException(status_code=status.HTTP_410_GONE, detail="Share token expired")
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid or revoked token")
-    if doc.get("expires_at") and doc["expires_at"] < datetime.utcnow():
-        raise HTTPException(status_code=status.HTTP_410_GONE, detail="Share token expired")
 
     # Carry the token's remaining lifetime onto the grant.
     ttl_hours = None
     if doc.get("expires_at"):
-        ttl_hours = max(1, int((doc["expires_at"] - datetime.utcnow()).total_seconds() // 3600) or 1)
+        ttl_hours = max(1, int((doc["expires_at"] - now).total_seconds() // 3600) or 1)
     return await grant_consent(
         doc["owner_user_id"], professional_id, scope=doc.get("scope"),
         ttl_hours=ttl_hours, source="token",
     )
+
+
+async def revoke_share_token(owner_user_id: str, token: str) -> dict:
+    """Revoke a token the user minted; if already redeemed, revoke that grant too."""
+    doc = await get_collection("share_tokens").find_one_and_update(
+        {"token": token, "owner_user_id": owner_user_id},
+        {"$set": {"revoked": True}},
+    )
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share token not found")
+    if doc.get("redeemed_by"):
+        await get_collection("consents").update_many(
+            {"owner_user_id": owner_user_id, "professional_id": doc["redeemed_by"], "source": "token"},
+            {"$set": {"revoked": True}},
+        )
+    return {"revoked": True}
 
 
 async def has_consent(owner_user_id: str, professional_id: str, resource: str) -> bool:

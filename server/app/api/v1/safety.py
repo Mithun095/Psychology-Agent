@@ -42,12 +42,14 @@ class CTRSOut(BaseModel):
 
 
 def _is_privileged(user: dict) -> bool:
-    return user.get("role") in ("admin", "professional")
+    # Self-registered professionals stay locked out until an admin verifies them.
+    role = user.get("role")
+    return role == "admin" or (role == "professional" and user.get("is_verified", False))
 
 
 @router.get("/violations", response_model=List[ViolationOut])
 async def get_violations(
-    limit: int = Query(default=50, le=200),
+    limit: int = Query(default=50, ge=1, le=200),
     current_user: dict = Depends(get_current_user),
 ):
     """Return the most recent safety violations. Admin/professional only."""

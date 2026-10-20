@@ -41,6 +41,9 @@ class SafetyAssessment(BaseModel):
         default_factory=list, description="Short phrases/cues that indicate risk"
     )
     rationale: str = Field(default="", description="One short sentence explaining the assessment")
+    # Set by analyze_safety (never by the model) when the LLM screen was unusable and
+    # risk was floored to MEDIUM: fail closed, but gently (no crisis template).
+    safety_unverified: bool = Field(default=False)
 
     @field_validator("risk_level", mode="before")
     @classmethod
@@ -176,27 +179,41 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     if kw.keywords_found:
         trace.event("safety", f"keyword fast-path hit: {kw_level.value}")
 
+    prompt = _build_user_prompt(message, history)
+    if kw.hints:
+        # Context-dependent cues never floor the risk; the screener judges them.
+        prompt += ("\n\nKeyword cues (often benign — judge them in context): "
+                   + ", ".join(kw.hints))
+
     assessment: Optional[SafetyAssessment] = None
     try:
         with trace.label("safety"):
             assessment = await get_llm().astructured(
-                [SystemMessage(content=_SAFETY_SYS),
-                 HumanMessage(content=_build_user_prompt(message, history))],
+                [SystemMessage(content=_SAFETY_SYS), HumanMessage(content=prompt)],
                 SafetyAssessment,
+                # Reasoning model: hidden reasoning counts against max_tokens, and a
+                # truncated screen now fails closed — give it room.
+                max_tokens=2048,
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ safety analyzer error: {e}")
 
     if assessment is None:
-        # LLM unavailable -> rely on the keyword screen.
+        # LLM screen unusable -> fail CLOSED: we cannot vouch that this turn is safe,
+        # so treat it as at least MEDIUM (no benign shortcuts, resources allowed). The
+        # keyword floor still decides HIGH/CRITICAL.
+        level = max_crisis(kw_level, CrisisLevel.MEDIUM)
+        trace.event("safety", f"LLM screen unavailable → fail-closed at {level.value}")
         return SafetyAssessment(
-            risk_level=kw_level,
-            requires_human=kw_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL),
-            signals=list(kw.keywords_found),
-            rationale="keyword screen (LLM unavailable)",
+            risk_level=level,
+            requires_human=level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL),
+            signals=list(kw.keywords_found) + [h for h in kw.hints if h not in kw.keywords_found],
+            rationale="keyword screen only (LLM safety screen unavailable)",
+            safety_unverified=True,
         )
 
     # Combine: never under-call relative to the keyword screen.
+    assessment.safety_unverified = False
     assessment.risk_level = max_crisis(assessment.risk_level, kw_level)
     # requires_human is reserved for ACUTE risk. The LLM screener sometimes sets it
     # true at 'medium' (an inconsistent verdict), which would wrongly trigger an
@@ -216,6 +233,7 @@ async def analyze_signals(message: str, history=None) -> MessageSignals:
                 [SystemMessage(content=_SIGNALS_SYS),
                  HumanMessage(content=_build_user_prompt(message, history))],
                 MessageSignals,
+                max_tokens=2048,  # large schema on a reasoning model: 1024 truncated
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ signals analyzer error: {e}")

@@ -26,33 +26,53 @@ from core.config import settings
 from core import trace
 
 
-def _is_rate_limit(err: Exception) -> bool:
-    """Best-effort detection of a rate-limit (429) error across SDKs."""
+def _status(err: Exception) -> Optional[int]:
     status = getattr(err, "status_code", None)
     if status is None:
         status = getattr(getattr(err, "response", None), "status_code", None)
+    return status
+
+
+def _is_rate_limit(err: Exception) -> bool:
+    """Best-effort detection of a rate-limit (429) error across SDKs."""
+    status = _status(err)
     if status == 429:
         return True
     text = str(err).lower()
     return any(s in text for s in ("rate limit", "rate_limit", "429", "too many requests"))
 
 
+_DURATION_UNITS = {"h": 3600.0, "m": 60.0, "s": 1.0, "ms": 0.001}
+
+
+def _parse_duration(val: str) -> Optional[float]:
+    """'7.5' / '7.5s' / '1m30s' / '250ms' / '1h2m3.5s' -> seconds (None if unparseable)."""
+    val = str(val).strip().lower()
+    try:
+        return float(val)  # bare number = seconds (Retry-After header)
+    except ValueError:
+        pass
+    parts = re.findall(r"([\d.]+)\s*(ms|h|m|s)", val)
+    if not parts:
+        return None
+    try:
+        return sum(float(n) * _DURATION_UNITS[u] for n, u in parts)
+    except ValueError:
+        return None
+
+
 def _retry_after_seconds(err: Exception) -> Optional[float]:
-    """Pull a retry-after hint from a 429 (header or 'try again in 7.5s' message)."""
+    """Pull a retry-after hint from a 429 (header or 'try again in 1m30s' message)."""
     resp = getattr(err, "response", None)
     headers = getattr(resp, "headers", None)
-    if headers:
+    if headers and hasattr(headers, "get"):
         for h in ("retry-after", "Retry-After", "x-ratelimit-reset-tokens"):
-            val = headers.get(h) if hasattr(headers, "get") else None
-            if val:
-                cleaned = re.sub(r"[^\d.]", "", str(val))
-                if cleaned:
-                    try:
-                        return float(cleaned)
-                    except ValueError:
-                        pass
-    m = re.search(r"try again in ([\d.]+)\s*s", str(err).lower())
-    return float(m.group(1)) if m else None
+            val = headers.get(h)
+            secs = _parse_duration(val) if val else None
+            if secs is not None:
+                return secs
+    m = re.search(r"try again in ((?:[\d.]+\s*(?:ms|h|m|s)\s*)+)", str(err).lower())
+    return _parse_duration(m.group(1)) if m else None
 
 
 def _parse_json_object(text: str) -> dict:
@@ -76,13 +96,17 @@ def _parse_json_object(text: str) -> dict:
 
 
 class GroqKeyPool:
-    """Round-robin pool of Groq API keys with per-key cool-down on rate limit."""
+    """Round-robin pool of Groq API keys with per-(key, model) cool-down on rate limit.
+
+    Groq limits are per model, so a 429 on the composer model must not park the key
+    for the safety/guardrail models too.
+    """
 
     def __init__(self, keys: Sequence[str], cooldown_seconds: int = 60):
         # De-duplicate, drop empties, preserve order.
         self._keys: List[str] = list(dict.fromkeys(k for k in keys if k))
         self._cooldown = cooldown_seconds
-        self._cooling: Dict[str, float] = {}  # key -> timestamp when usable again
+        self._cooling: Dict[Tuple[str, Optional[str]], float] = {}  # (key, model) -> usable-again ts
         self._idx = 0
         self._lock = threading.Lock()
 
@@ -96,8 +120,11 @@ class GroqKeyPool:
         except ValueError:
             return 0
 
-    def candidates(self) -> List[str]:
-        """Keys to try this request, in round-robin order, skipping cooling keys."""
+    def _cool_until(self, key: str, model: Optional[str]) -> float:
+        return max(self._cooling.get((key, model), 0.0), self._cooling.get((key, None), 0.0))
+
+    def candidates(self, model: Optional[str] = None) -> List[str]:
+        """Keys to try this request, in round-robin order, skipping keys cooling for `model`."""
         now = time.time()
         with self._lock:
             n = len(self._keys)
@@ -105,17 +132,19 @@ class GroqKeyPool:
                 return []
             order = [self._keys[(self._idx + i) % n] for i in range(n)]
             self._idx = (self._idx + 1) % n  # advance the round-robin pointer
-        return [k for k in order if self._cooling.get(k, 0.0) <= now]
+        return [k for k in order if self._cool_until(k, model) <= now]
 
-    def mark_rate_limited(self, key: str, retry_after: Optional[float] = None) -> None:
+    def mark_rate_limited(self, key: str, retry_after: Optional[float] = None,
+                          model: Optional[str] = None) -> None:
+        """Cool `key` for `model` (or for every model when model is None)."""
         with self._lock:
-            self._cooling[key] = time.time() + (retry_after or self._cooldown)
+            self._cooling[(key, model)] = time.time() + (retry_after or self._cooldown)
 
     def stats(self) -> dict:
-        """Snapshot for health checks: total keys and how many are cooling now."""
+        """Snapshot for health checks: total keys and how many are cooling (for any model) now."""
         now = time.time()
         with self._lock:
-            cooling = sum(1 for t in self._cooling.values() if t > now)
+            cooling = len({k for (k, _m), t in self._cooling.items() if t > now})
             return {"total_keys": len(self._keys), "cooling": cooling,
                     "available": len(self._keys) - cooling}
 
@@ -156,7 +185,7 @@ class LLMRouter:
     # --- core round-robin runner ------------------------------------------
     async def _run(self, model: str, temperature: float, max_tokens: int, messages):
         """Try each available Groq key (round-robin) with bounded transient retries."""
-        candidates = self._pool.candidates()
+        candidates = self._pool.candidates(model)
         if not candidates:
             if len(self._pool) == 0:
                 raise RuntimeError(
@@ -187,8 +216,14 @@ class LLMRouter:
             except Exception as e:  # noqa: BLE001 - classified below
                 last_err = e
                 latency = (time.perf_counter() - started) * 1000
+                status = _status(e)
+                # A client error (bad model id, 400, 413 too large, auth) fails the same way
+                # on every key — surface it now instead of as a misleading "rate-limited".
+                if isinstance(status, int) and 400 <= status < 500 and status != 429:
+                    trace.record_call(model, idx, latency, False, str(e)[:120])
+                    raise
                 if _is_rate_limit(e):
-                    self._pool.mark_rate_limited(api_key, _retry_after_seconds(e))
+                    self._pool.mark_rate_limited(api_key, _retry_after_seconds(e), model)
                     trace.record_call(model, idx, latency, False, "429 → next key")
                     continue
                 # Transient (network/5xx): retry on the next key a bounded number of times.
@@ -232,6 +267,8 @@ class LLMRouter:
         Robust to model quirks (string booleans, out-of-vocab enums, extra keys):
         we ask for JSON, parse leniently, and let the schema's validators/defaults
         coerce. Defaults to the fast model — meant for analyzers/classification.
+        Empty / truncated / unparseable output gets one stricter, larger retry and
+        then RAISES — never a silent all-defaults result.
         """
         model = model or settings.groq_fast_model
         max_tokens = max_tokens or settings.max_tokens
@@ -242,25 +279,33 @@ class LLMRouter:
         ))
         msgs = list(messages) + [nudge]
 
-        resp = await self._run(model, temperature, max_tokens, msgs)
-        text = resp.content if hasattr(resp, "content") else str(resp)
-        try:
-            return schema(**_parse_json_object(text))
-        except Exception as e:  # noqa: BLE001
-            # One stricter retry before defaulting — a silent all-defaults result
-            # can mean "allowed/continue" for guardrail/triage, which is unsafe.
-            print(f"⚠ structured parse retry ({getattr(schema, '__name__', 'schema')}): {e}")
-            strict = HumanMessage(content=(
-                "Your previous reply could not be parsed. Respond with ONLY a single "
-                "valid JSON object — no prose, no code fences, no explanation."
-            ))
+        name = getattr(schema, "__name__", "schema")
+        last_err: Optional[Exception] = None
+        for attempt in range(2):
+            resp = await self._run(model, temperature, max_tokens, msgs)
+            text = resp.content if hasattr(resp, "content") else str(resp)
+            finish = (getattr(resp, "response_metadata", None) or {}).get("finish_reason")
             try:
-                resp = await self._run(model, temperature, max_tokens, msgs + [strict])
-                text = resp.content if hasattr(resp, "content") else str(resp)
-                return schema(**_parse_json_object(text))
-            except Exception as e2:  # noqa: BLE001
-                print(f"⚠ structured parse fallback ({getattr(schema, '__name__', 'schema')}): {e2}")
-                return schema()
+                # Reasoning models spend max_tokens on hidden reasoning: a "length" stop
+                # or an empty/non-JSON body is a FAILED call, not "all defaults" — most
+                # schemas default to the benign answer (risk none / allowed / continue).
+                if finish == "length":
+                    raise ValueError("output truncated (finish_reason=length)")
+                data = _parse_json_object(text)
+                if not isinstance(data, dict) or not data:
+                    raise ValueError("empty or non-JSON output")
+                return schema(**data)
+            except Exception as e:  # noqa: BLE001
+                last_err = e
+                print(f"⚠ structured parse {'retry' if attempt == 0 else 'failed'} ({name}): {e}")
+                # One stricter retry with more room for the reasoning tokens.
+                msgs = msgs + [HumanMessage(content=(
+                    "Your previous reply could not be parsed. Respond with ONLY a single "
+                    "valid JSON object — no prose, no code fences, no explanation."
+                ))]
+                max_tokens = max(2 * max_tokens, 2048)
+        # Callers decide their own safe fallback (fail-closed for safety).
+        raise ValueError(f"structured output unusable ({name}): {last_err}") from last_err
 
 
 _router: Optional[LLMRouter] = None
@@ -282,3 +327,16 @@ def get_llm() -> LLMRouter:
 def get_available_providers() -> List[str]:
     """Which providers are configured right now (for health checks / startup logs)."""
     return ["groq"] if settings.groq_keys else []
+
+
+if __name__ == "__main__":
+    assert _parse_duration("7.5") == 7.5 and _parse_duration("7.5s") == 7.5
+    assert _parse_duration("1m30s") == 90 and _parse_duration("250ms") == 0.25
+    assert _parse_duration("1h2m3s") == 3723 and _parse_duration("soon") is None
+    assert _retry_after_seconds(Exception("Please try again in 1m30.5s. Visit ...")) == 90.5
+    assert abs(_retry_after_seconds(Exception("try again in 820ms")) - 0.82) < 1e-9
+    p = GroqKeyPool(["a", "b"], 60)
+    p.mark_rate_limited("a", 60, "composer")
+    assert "a" not in p.candidates("composer") and "a" in p.candidates("safety")
+    assert p.stats() == {"total_keys": 2, "cooling": 1, "available": 1}
+    print("llm: all checks passed")

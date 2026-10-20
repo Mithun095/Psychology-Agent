@@ -40,6 +40,7 @@ class CTRSScore(BaseModel):
     scores: Dict[str, int] = Field(default_factory=dict)
     total: int = 0
     flagged: bool = False
+    error: bool = False  # scorer failed; flagged so a human reviews the session
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Config:

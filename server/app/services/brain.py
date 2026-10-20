@@ -99,6 +99,7 @@ async def process_message(
     message: str,
     history: Optional[List[dict]] = None,
     profile: Optional[Dict[str, Any]] = None,
+    session_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -110,7 +111,8 @@ async def process_message(
     """
     prior = _to_messages(history)
     user_id = profile.get("user_id") if profile else None
-    state = create_initial_state(str(uuid.uuid4()), user_id=user_id)
+    # The real session id tags the brain's audit_logs rows so account deletion can find them.
+    state = create_initial_state(session_id or str(uuid.uuid4()), user_id=user_id)
     state["messages"] = prior
     state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
     state["profile_context"] = _profile_context(profile)
@@ -165,6 +167,13 @@ async def refresh_profile_narrative(
 async def generate_greeting(profile: Optional[Dict[str, Any]]) -> str:
     """Craft the session-opening greeting, personalised from the user's Profile Card."""
     return await _greet(profile)
+
+
+async def delete_user_memories(user_id: str) -> int:
+    """Delete the user's semantic-memory vectors (Pinecone is sync → worker thread)."""
+    import asyncio
+    from core.memory import delete_user_memories as _delete
+    return await asyncio.to_thread(_delete, user_id)
 
 
 def key_pool_stats() -> Dict[str, Any]:

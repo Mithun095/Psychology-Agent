@@ -122,7 +122,8 @@ Return a JSON object with these fields:
 def _analysis_brief(analysis: Analysis, turn_count: int) -> str:
     s, safety = analysis.signals, analysis.safety
     lines = [
-        f"Risk level: {safety.risk_level.value} (requires_human={safety.requires_human})",
+        f"Risk level: {safety.risk_level.value} (requires_human={safety.requires_human})"
+        + (" — LLM safety screen UNAVAILABLE, keyword screen only" if safety.safety_unverified else ""),
         f"Risk signals: {', '.join(safety.signals) or 'none'}",
         f"Mood: {s.mood} (valence {s.mood_valence}, tone {s.tone})",
         f"Intent: {s.intent}",
