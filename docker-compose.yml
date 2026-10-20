@@ -18,7 +18,7 @@ services:
     env_file:
       - .env                      # GROQ_API_KEYS, PINECONE_*, JWT_SECRET, ...
     environment:
-      - ENVIRONMENT=development
+      - ENVIRONMENT=${ENVIRONMENT:-development}   # set production in .env to enforce JWT_SECRET and drop --reload
       - DATABASE_URL=mongodb://mongo:27017/psychology   # overrides .env for in-container DNS
     # Live code sync enabled — works on native Linux Docker (no Docker Desktop File
     # Sharing restriction on this machine). uvicorn --reload picks up changes.
@@ -61,7 +61,9 @@ services:
     image: mongo:7
     container_name: psychology-mongo
     ports:
-      - "27018:27017"   # host 27018 -> container 27017 (host 27017 is used by native mongod)
+      # Loopback only: the DB has no auth and holds mental-health data, so it must
+      # never be reachable from the LAN. host 27018 -> container 27017.
+      - "127.0.0.1:27018:27017"
     volumes:
       - mongo-data:/data/db
     networks:

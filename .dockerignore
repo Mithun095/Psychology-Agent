@@ -6,8 +6,9 @@
 **/.venv/
 web/node_modules/
 web/.next/
-# Runtime data not needed in the image (PDFs/datasets are ingested to Pinecone separately)
-server/brain/data/
+# Raw downloads aren't needed; processed/ + PDFs build the local RAG corpus
+# (the Chroma+BM25 fallback when Pinecone isn't configured).
+server/brain/data/raw/
 # Secrets + local logs
 .env
 *.log
