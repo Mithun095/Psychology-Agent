@@ -7,6 +7,7 @@ Admin API — bootstrap the first admin and verify professionals.
 - GET  /professionals : list professional accounts (optionally only unverified).
 - POST /professionals/{user_id}/verify   : verify a professional.
 - POST /professionals/{user_id}/unverify : revoke verification.
+- GET  /skill-outcomes : read-only per-skill rating report (suggested vs self-selected).
 """
 
 from typing import Optional
@@ -22,6 +23,7 @@ from app.services.admin import (
     set_professional_verified,
     system_metrics,
 )
+from app.services.skills import skill_outcome_report
 
 router = APIRouter()
 
@@ -50,6 +52,12 @@ async def bootstrap(
 async def metrics(_admin: dict = Depends(require_admin)):
     """System metrics: user/session/escalation counts + LLM key-pool stats."""
     return await system_metrics()
+
+
+@router.get("/skill-outcomes")
+async def skill_outcomes(_admin: dict = Depends(require_admin)):
+    """Per-skill mean 'did this help?' rating with 95% CIs. Reporting only."""
+    return await skill_outcome_report()
 
 
 @router.get("/professionals")

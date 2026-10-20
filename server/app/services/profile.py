@@ -111,17 +111,20 @@ async def update_profile_after_turn(
             user_message,
             assistant_message,
             turn_summary,
+            current.get("facts", []),
         )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ profile narrative refresh skipped: {e}")
         narrative = {
             "rolling_summary": current.get("rolling_summary", ""),
             "key_facts": current.get("key_facts", []),
+            "facts": current.get("facts", []),
         }
 
     update = {
         "rolling_summary": narrative["rolling_summary"],
         "key_facts": narrative["key_facts"],
+        "facts": narrative["facts"],
         "current_risk": crisis,
         "mood_trend": mood_trend,
         "issue_categories": issue_categories,

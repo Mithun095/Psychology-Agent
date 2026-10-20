@@ -148,3 +148,6 @@ docker-working.txt
 coverage/
 .nyc_output/
 graphify-out/
+# Personal / local notes
+interview-prep.html
+docs/superpowers/specs/2026-09-01-kg-and-rl-feasibility.md

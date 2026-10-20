@@ -301,7 +301,7 @@ async def post_chat_message(
             "notice": "A professional is currently with you in this conversation.",
         }
 
-    await save_message(session_id, "agent", result["response"], metadata=metadata)
+    saved = await save_message(session_id, "agent", result["response"], metadata=metadata)
 
     # Fire-and-forget safety audit
     spawn(_audit_and_score(
@@ -336,6 +336,7 @@ async def post_chat_message(
     return {
         "session_id": session_id,
         "response": result["response"],
+        "message_id": str(saved.id),
         **metadata,
         "orchestration": orchestration,
     }
@@ -457,7 +458,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                 continue
 
             # Save agent response with analysis metadata
-            await save_message(session_id, "agent", agent_message, metadata=metadata)
+            saved = await save_message(session_id, "agent", agent_message, metadata=metadata)
 
             # Update session safety flags + queue an escalation if needed
             if result.get("crisis_level") not in (None, "none", "low"):
@@ -482,6 +483,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
                     "sender": "agent",
                     "content": agent_message,
                     "session_id": session_id,
+                    "message_id": str(saved.id),
                     "metadata": metadata,
                     "orchestration": orchestration,
                 },
