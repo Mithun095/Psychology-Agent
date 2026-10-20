@@ -22,6 +22,7 @@ export default function ProDashboard() {
   const [input, setInput] = useState('');
   const [redeem, setRedeem] = useState('');
   const [note, setNote] = useState('');
+  const [feedDown, setFeedDown] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const selRef = useRef<Selection>(null);
   selRef.current = sel;
@@ -46,8 +47,20 @@ export default function ProDashboard() {
   // Live feed: escalations + relayed user messages during a takeover.
   useEffect(() => {
     if (!verified) return;
-    const socket = new WebSocket(api.proWsUrl());
+    let stopped = false;
+    let attempts = 0;
+    let socket: WebSocket;
+    const connect = () => {
+    socket = new WebSocket(api.proWsUrl());
     wsRef.current = socket;
+    socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
+    // Reconnect with backoff so a network blip or laptop sleep doesn't silently stop the feed.
+    socket.onclose = () => {
+      if (stopped) return;
+      setFeedDown(true);
+      attempts += 1;
+      setTimeout(() => { if (!stopped) connect(); }, Math.min(1000 * attempts, 10000));
+    };
     socket.onmessage = (ev) => {
       let d: Record<string, unknown>; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
@@ -59,8 +72,10 @@ export default function ProDashboard() {
         }
       }
     };
-    return () => socket.close();
-  }, [verified]);
+    };
+    connect();
+    return () => { stopped = true; socket.close(); };
+  }, [verified, refresh]);
 
   const openEscalation = async (esc: Escalation) => {
     setSel({ kind: 'escalation', esc }); setClientProfile(null); setTranscript([]); setNote('');
@@ -116,6 +131,7 @@ export default function ProDashboard() {
 
   return (
     <Shell mainClassName="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+      {feedDown && <Banner tone="warm" className="mb-3">Live feed disconnected — reconnecting. New escalations may be delayed.</Banner>}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="eyebrow">Clinician dashboard</span>

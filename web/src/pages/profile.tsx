@@ -44,6 +44,7 @@ export default function ProfilePage() {
   const [regionDefault, setRegionDefault] = useState('india');
   const [savingRegion, setSavingRegion] = useState(false);
   const [showEma, setShowEma] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -53,7 +54,8 @@ export default function ProfilePage() {
       ]);
       setProfile(p); setConsents(c); setLogs(l); setJournal(j);
       setRegions(r.regions); setRegionDefault(r.default); setScreenerHistory(s.results);
-    } finally { setLoading(false); }
+    } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.'); }
+    finally { setLoading(false); }
   }, []);
 
   const saveRegion = async (region: string) => {
@@ -90,7 +92,10 @@ export default function ProfilePage() {
   const revoke = async (id: string) => { await api.revokeConsent(id); setConsents(c => c.filter(x => x.id !== id)); };
   const deleteAccount = async () => {
     if (!window.confirm('Permanently delete your account and all your data? This cannot be undone.')) return;
-    try { await api.deleteMyAccount(); } finally { logout(); router.push('/'); }
+    // Sign out only once the data is really gone — a failed delete must not look like success.
+    try { await api.deleteMyAccount(); }
+    catch (e) { window.alert(e instanceof Error ? `Could not delete your account: ${e.message}` : 'Could not delete your account.'); return; }
+    logout(); router.push('/');
   };
   const copy = () => { if (token) { navigator.clipboard.writeText(token.token); setCopied(true); setTimeout(() => setCopied(false), 1500); } };
 
@@ -98,6 +103,7 @@ export default function ProfilePage() {
 
   return (
     <Shell>
+      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
       <div className="mb-6">
         <span className="eyebrow">Your profile card</span>
         <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">What Aria understands so far</h1>

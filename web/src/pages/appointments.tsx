@@ -22,12 +22,14 @@ export default function AppointmentsPage() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     try {
       const [c, a] = await Promise.all([api.listClinicians(), api.myAppointments()]);
       setClinicians(c); setAppts(a); if (c[0] && !proId) setProId(c[0].id);
-    } finally { setLoading(false); }
+    } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.'); }
+    finally { setLoading(false); }
   }, [proId]);
 
   useEffect(() => { if (user) load(); }, [user, load]);
@@ -42,12 +44,16 @@ export default function AppointmentsPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not book'); }
     finally { setBusy(false); }
   };
-  const cancel = async (id: string) => { const a = await api.cancelAppointment(id); setAppts(p => p.map(x => x.id === id ? a : x)); };
+  const cancel = async (id: string) => {
+    try { const a = await api.cancelAppointment(id); setAppts(p => p.map(x => x.id === id ? a : x)); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not cancel'); }
+  };
 
   if (!user) return null;
 
   return (
     <Shell>
+      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
       <div className="mb-6">
         <span className="eyebrow">Sessions</span>
         <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Book time with a clinician</h1>

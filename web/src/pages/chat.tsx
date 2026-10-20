@@ -8,7 +8,7 @@ import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, getGreeting, getSkillModules, sendChatMessage, Trace } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, getHistory, getSkillModules, sendChatMessage, Trace } from '../lib/api';
 import type { DbtModule, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
@@ -21,6 +21,9 @@ interface Insight {
 
 const WELCOME = "Hey there! 🌿 I'm Aria — it's so nice to meet you. Think of me as someone in your corner, here to listen anytime, about anything at all. So tell me — how are you doing today? 💛";
 const uid = () => Math.random().toString(36).slice(2);
+// Same rule on the WebSocket and REST paths, so the hotline banner can't depend on transport.
+const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
+  Boolean(r.should_escalate) || ['high', 'critical'].includes(String(r.crisis_level));
 
 export default function ChatPage() {
   const { user, loading, startAnonymous } = useAuth();
@@ -89,6 +92,8 @@ export default function ChatPage() {
     socket.onmessage = (ev) => {
       let data: Record<string, unknown>;
       try { data = JSON.parse(ev.data); } catch { return; }
+      // The server fans out to every socket this user has open; ignore other tabs' sessions.
+      if (data.session_id && data.session_id !== sessionRef.current) return;
       const type = data.type as string;
       if (type === 'agent_message') {
         setThinking(false);
@@ -101,12 +106,15 @@ export default function ChatPage() {
         }]);
         setInsight(meta);
         setTrace(data.orchestration as Trace | undefined);
-        if (meta.should_escalate || ['high', 'critical'].includes(String(meta.crisis_level))) setEscalated(true);
+        if (isCrisis(meta)) setEscalated(true);
         // Expose to VoiceConversation for TTS (only speaks if voice mode is active)
         setAriaReply({ text: agentContent, id: msgId });
       } else if (type === 'professional_message') {
         setThinking(false); setHumanControlled(true);
-        setMessages(m => [...m, { id: uid(), sender: 'professional', content: String(data.content || '') }]);
+        const proId = uid();
+        const proContent = String(data.content || '');
+        setMessages(m => [...m, { id: proId, sender: 'professional', content: proContent }]);
+        setAriaReply({ text: proContent, id: proId });
       } else if (type === 'control') {
         // A clinician claimed (or released) the session — flip the banner and
         // stop the bot-typing indicator immediately.
@@ -117,7 +125,10 @@ export default function ChatPage() {
         // Server-side notice (e.g. rate limit): clear the spinner so the UI
         // doesn't hang, and surface the message as a system line.
         setThinking(false);
-        setMessages(m => [...m, { id: uid(), sender: 'agent', content: String(data.message || 'Something went wrong — please try again.') }]);
+        const errId = uid();
+        const errContent = String(data.message || 'Something went wrong — please try again.');
+        setMessages(m => [...m, { id: errId, sender: 'agent', content: errContent }]);
+        setAriaReply({ text: errContent, id: errId });
       }
       // user_message echoes are our own — already shown optimistically.
     };
@@ -133,6 +144,7 @@ export default function ChatPage() {
 
     (async () => {
       if (!user) { try { await startAnonymous('Guest'); } catch { if (!cancelled) setFatal('Could not start a private session.'); return; } }
+      if (cancelled) return; // a newer run owns the session (StrictMode double-mount)
       let sid: string;
       try { sid = (await createSession()).session_id; } catch { if (!cancelled) setFatal('Could not open a conversation.'); return; }
       if (cancelled) return;
@@ -179,34 +191,21 @@ export default function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const send = async () => {
-    const text = input.trim();
-    if (!text || thinking) return;
-    const socket = socketRef.current;
-
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      // Happy path: WebSocket is open.
-      setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
-      setInput('');
-      if (!humanControlled) setThinking(true);
-      socket.send(JSON.stringify({ content: text }));
-      return;
-    }
-
-    // Fallback: WebSocket not open (Brave shields or temporary disconnect).
-    // Send via REST and display the reply directly.
-    setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
-    setInput('');
+  // One path for typed and voice messages: WebSocket when open (waiting briefly if it
+  // is still connecting), REST otherwise, so a blocked socket never drops a message.
+  const sendRest = async (text: string) => {
     if (!humanControlled) setThinking(true);
-
-    // Also try to reconnect the socket for future messages.
-    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
-      reconnect();
-    }
-
     try {
       const reply = await sendChatMessage(text, sessionRef.current);
       setThinking(false);
+      if (reply.human_controlled) {
+        setHumanControlled(true);
+        if (reply.notice) {
+          const id = uid();
+          setMessages(m => [...m, { id, sender: 'agent', content: reply.notice! }]);
+          setAriaReply({ text: reply.notice, id });
+        }
+      }
       if (reply.response) {
         const msgId = uid();
         setMessages(m => [...m, {
@@ -221,48 +220,79 @@ export default function ChatPage() {
           clinical_categories: reply.clinical_categories,
         });
         if (reply.orchestration) setTrace(reply.orchestration);
-        if (reply.should_escalate) setEscalated(true);
-        if (reply.human_controlled) setHumanControlled(true);
+        if (isCrisis(reply)) setEscalated(true);
       }
     } catch {
       setThinking(false);
-      setMessages(m => [...m, { id: uid(), sender: 'agent', content: "Sorry, I couldn't reach the server. Please check your connection and try again." }]);
+      const id = uid();
+      const content = "Sorry, I couldn't reach the server. Please check your connection and try again.";
+      setMessages(m => [...m, { id, sender: 'agent', content }]);
+      setAriaReply({ text: content, id });
     }
+  };
+
+  const deliver = (text: string) => {
+    let socket = socketRef.current;
+    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
+      reconnect(); // for future messages; this one goes over REST
+      sendRest(text);
+      return;
+    }
+    if (socket.readyState === WebSocket.OPEN) {
+      if (!humanControlled) setThinking(true);
+      socket.send(JSON.stringify({ content: text }));
+      return;
+    }
+    // CONNECTING (page-load race): send on open, or fall back to REST if it fails.
+    const ref = socket;
+    const onOpen = () => { ref.removeEventListener('close', onClose); if (!humanControlled) setThinking(true); ref.send(JSON.stringify({ content: text })); };
+    const onClose = () => { ref.removeEventListener('open', onOpen); sendRest(text); };
+    ref.addEventListener('open', onOpen, { once: true });
+    ref.addEventListener('close', onClose, { once: true });
+  };
+  const deliverRef = useRef(deliver);
+  deliverRef.current = deliver;
+
+  const send = () => {
+    const text = input.trim();
+    if (!text || thinking) return;
+    setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
+    setInput('');
+    deliver(text);
   };
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
 
   // Voice transcript: always auto-send, mark as voice, queue auto-read of reply.
-  // Handles CONNECTING sockets by waiting for open (fixes race on page load).
   const onTranscript = useCallback((text: string) => {
-    // Show the user's message in the chat immediately (optimistic).
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text, isVoice: true }]);
     setInput('');
+    deliverRef.current(text);
+  }, []);
 
-    const doSend = (ws: WebSocket) => {
-      if (!humanControlled) setThinking(true);
-      ws.send(JSON.stringify({ content: text }));
+  // Clinician messages only arrive over the WebSocket; while it's down during a
+  // takeover, poll the transcript so a REST-only user still sees them.
+  const seenProRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!humanControlled || connected || !sessionRef.current) return;
+    const sid = sessionRef.current;
+    const poll = async () => {
+      try {
+        const { messages: hist } = await getHistory(sid);
+        const fresh = hist.filter(h => h.sender_type === 'professional' && !seenProRef.current.has(h.id));
+        if (!fresh.length) return;
+        fresh.forEach(h => seenProRef.current.add(h.id));
+        setMessages(m => {
+          const shown = new Set(m.filter(x => x.sender === 'professional').map(x => x.content));
+          const add = fresh.filter(h => !shown.has(h.content));
+          return add.length ? [...m, ...add.map(h => ({ id: uid(), sender: 'professional' as Sender, content: h.content }))] : m;
+        });
+      } catch { /* keep polling */ }
     };
-
-    let socket = socketRef.current;
-
-    // If closed/missing, trigger reconnect (openSocket stores new socket in ref immediately).
-    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
-      reconnect();
-      socket = socketRef.current;
-    }
-
-    if (!socket) return; // total failure — message already visible, user can reload
-
-    if (socket.readyState === WebSocket.OPEN) {
-      doSend(socket);
-    } else {
-      // CONNECTING: wait for open event then send (handles page-load race condition).
-      const ref = socket;
-      ref.addEventListener('open', () => doSend(ref), { once: true });
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [humanControlled]);
+    poll();
+    const t = setInterval(poll, 5000);
+    return () => clearInterval(t);
+  }, [humanControlled, connected]);
 
   const startSkill = async (m: Msg) => {
     if (!m.skill) return;
@@ -271,6 +301,9 @@ export default function ChatPage() {
       try { setSkillModules((await getSkillModules()).modules); } catch { setOpenSkill(null); }
     }
   };
+  const skillPanelRef = useRef<HTMLDivElement>(null);
+  const skillOpen = !!openSkill;
+  useEffect(() => { if (skillOpen) skillPanelRef.current?.focus(); }, [skillOpen]);
   useEffect(() => {
     if (!openSkill) return;
     const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setOpenSkill(null); };
@@ -288,9 +321,7 @@ export default function ChatPage() {
     }]);
   };
 
-  return (
-    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-6xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
-      {escalated && (
+  const crisisBanner = (
         <Banner tone="signal" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -301,7 +332,11 @@ export default function ChatPage() {
             <Button size="sm" variant="danger" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
           </div>
         </Banner>
-      )}
+  );
+
+  return (
+    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-6xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
+      {escalated && crisisBanner}
       {consultSuggested && !escalated && (
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -399,6 +434,7 @@ export default function ChatPage() {
                 onTranscript={onTranscript}
                 ariaReply={ariaReply}
                 disabled={!!fatal}
+                banner={escalated ? crisisBanner : null}
               />
               <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
             </div>
@@ -447,7 +483,7 @@ export default function ChatPage() {
       {openSkill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={openSkill.skill.title}>
           <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setOpenSkill(null)} />
-          <div className="relative max-h-full w-full max-w-xl overflow-y-auto animate-rise">
+          <div ref={skillPanelRef} tabIndex={-1} className="relative max-h-full w-full max-w-xl overflow-y-auto animate-rise focus:outline-none">
             {openModule && openSkillDef ? (
               <SkillExercise
                 skill={openSkillDef}

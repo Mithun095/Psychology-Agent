@@ -9,7 +9,7 @@
  * Uses MediaRecorder + amplitude-based VAD — no SpeechRecognition API, so Brave-safe.
  * echoCancellation: true prevents TTS output from re-triggering VAD.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Spinner } from './ui';
 import { getToken } from '../lib/api';
 
@@ -44,7 +44,10 @@ interface Props {
   onTranscript: (text: string) => void;
   ariaReply: AriaReply | null;   // parent sets this when Aria sends a new message
   disabled?: boolean;
+  banner?: ReactNode;            // shown over the voice overlay (e.g. crisis hotlines)
 }
+
+const WAIT_TIMEOUT_MS = 90_000;  // no reply this long → back to listening
 
 /* ── Helper ─────────────────────────────────────────────────────────────────── */
 function bestMime(): string {
@@ -55,7 +58,7 @@ function bestMime(): string {
 }
 
 /* ── Component ─────────────────────────────────────────────────────────────── */
-export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) {
+export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }: Props) {
   const [cvs, setCvs]         = useState<CVS>('idle');
   const [bars, setBars]       = useState<number[]>(Array(BAR_COUNT).fill(0));
   const [ttsError, setTtsError] = useState(false);
@@ -166,6 +169,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       });
       if (res.ok) {
         const { text } = (await res.json()) as { text: string };
+        if (cvsRef.current !== 'processing') return; // closed while transcribing
         const trimmed = text?.trim();
         if (trimmed) {
           setC('waiting');
@@ -174,6 +178,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
         }
       }
     } catch { /* network error — fall through to ready */ }
+    if (cvsRef.current !== 'processing') return;
     setC('ready'); // empty / error → keep listening
   }, [onTranscript]);
 
@@ -289,6 +294,13 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
     startVADRef.current?.();
   }, [cvs]);
 
+  /* ── never strand the user on "thinking" if no reply ever arrives ──────── */
+  useEffect(() => {
+    if (cvs !== 'waiting') return;
+    const t = setTimeout(() => { if (cvsRef.current === 'waiting') setC('ready'); }, WAIT_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [cvs]);
+
   /* ── handle Aria's reply: speak it ─────────────────────────────────────── */
   useEffect(() => {
     if (!ariaReply || cvsRef.current === 'idle') return;
@@ -399,6 +411,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled }: Props) 
       aria-modal="true"
       aria-label="Voice conversation with Aria"
     >
+      {banner && <div className="absolute inset-x-4 top-20 z-10 mx-auto max-w-2xl">{banner}</div>}
       {/* ── Top bar ── */}
       <div className="flex w-full items-center justify-between px-6 pt-8">
         <div className="flex items-center gap-2.5">

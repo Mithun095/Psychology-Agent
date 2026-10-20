@@ -23,7 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cached = api.getStoredUser();
     if (cached) setUser(cached);
     if (api.getToken()) {
-      api.fetchMe().then(setUser).catch(() => api.clearToken()).finally(() => setLoading(false));
+      api.fetchMe().then(setUser).catch((e) => {
+        // Only a rejected token signs the user out; a network blip must not wipe a
+        // guest's only credential.
+        if (e instanceof api.ApiError && e.status === 401) { api.logout(); setUser(null); }
+      }).finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
@@ -40,6 +44,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const refresh = useCallback(async () => { try { setUser(await api.fetchMe()); } catch { /* ignore */ } }, []);
   const logout = useCallback(() => { api.logout(); setUser(null); }, []);
+
+  // Any request rejected with 401 mid-session (expired token) signs out cleanly.
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null);
+    window.addEventListener(api.UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(api.UNAUTHORIZED_EVENT, onUnauthorized);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, startAnonymous, refresh, logout }}>
@@ -58,12 +69,14 @@ export function useAuth(): AuthState {
 export function useRequireAuth(allowed?: Role[]) {
   const auth = useAuth();
   const router = useRouter();
+  const permitted = !!auth.user && (!allowed || allowed.includes(auth.user.role));
   useEffect(() => {
     if (auth.loading) return;
     if (!auth.user) { router.replace(`/login?next=${encodeURIComponent(router.asPath)}`); return; }
-    if (allowed && !allowed.includes(auth.user.role)) { router.replace('/chat'); }
-  }, [auth.loading, auth.user, allowed, router]);
-  return auth;
+    if (!permitted) { router.replace('/chat'); }
+  }, [auth.loading, auth.user, permitted, router]);
+  // Pages gate on `user`, so a wrong-role user never renders the page or fires its API calls.
+  return { ...auth, user: permitted ? auth.user : null };
 }
 
 /** Where a user should land after auth, based on role. */

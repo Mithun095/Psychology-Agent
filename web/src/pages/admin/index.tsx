@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../../components/Shell';
-import { Button, Card, Chip, Spinner, Avatar, cx } from '../../components/ui';
+import { Banner, Button, Card, Chip, Spinner, Avatar, cx } from '../../components/ui';
 import { useRequireAuth } from '../../lib/auth';
 import * as api from '../../lib/api';
 import { User, SystemMetrics } from '../../lib/api';
@@ -23,13 +23,16 @@ export default function AdminDashboard() {
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const verified = filter === 'all' ? undefined : filter === 'verified';
       setPros(await api.adminListProfessionals(verified));
-    } finally { setLoading(false); }
+      setLoadError('');
+    } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.'); }
+    finally { setLoading(false); }
   }, [filter]);
 
   useEffect(() => { if (user) load(); }, [user, load]);
@@ -38,6 +41,7 @@ export default function AdminDashboard() {
   const setVerified = async (p: User, verify: boolean) => {
     setBusyId(p.id);
     try { await api.adminVerify(p.id, verify); await load(); }
+    catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not update verification'); }
     finally { setBusyId(''); }
   };
 
@@ -46,6 +50,7 @@ export default function AdminDashboard() {
 
   return (
     <Shell>
+      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
       <div className="mb-6">
         <span className="eyebrow">Admin</span>
         <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Clinician verification</h1>

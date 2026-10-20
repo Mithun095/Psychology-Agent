@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Banner, Spinner, Input, Label } from './ui';
 import * as api from '../lib/api';
 import { Clinician } from '../lib/api';
@@ -35,6 +35,9 @@ export function ConsultModal({ open, onClose, onBooked }: Props) {
     return () => { cancelled = true; };
   }, [open]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
+
   if (!open) return null;
 
   const book = async () => {
@@ -53,9 +56,10 @@ export function ConsultModal({ open, onClose, onBooked }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Talk to a real consultant"
+      onKeyDown={e => { if (e.key === 'Escape' && !busy) onClose(); }}>
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div className="card relative z-10 w-full max-w-md p-6 animate-rise">
+      <div ref={panelRef} tabIndex={-1} className="card relative z-10 w-full max-w-md p-6 animate-rise focus:outline-none">
         <div className="flex items-start justify-between gap-4">
           <div>
             <span className="eyebrow">A little extra support</span>

@@ -19,7 +19,9 @@ export default function LoginPage() {
     try {
       const u = await login(username.trim(), password);
       const next = router.query.next as string | undefined;
-      router.push(next || homeForRole(u.role));
+      // Same-origin paths only — never bounce a fresh login to another site.
+      const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : undefined;
+      router.push(safe || homeForRole(u.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign in');
       setBusy('');
