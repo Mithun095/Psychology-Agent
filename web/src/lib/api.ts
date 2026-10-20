@@ -55,6 +55,7 @@ export interface ChatReply {
   is_sarcastic?: boolean;
   clinical_categories?: string[];
   suggested_skill?: SuggestedSkill | null;
+  message_id?: string;
   orchestration?: Trace;
   human_controlled?: boolean;
   notice?: string;
@@ -335,13 +336,13 @@ export interface DbtModule {
 }
 export interface SkillPractice {
   id?: string; user_id?: string; module_id: string; skill_id: string;
-  rating?: number | null; completed_at?: string;
+  rating?: number | null; message_id?: string | null; completed_at?: string;
 }
 export function getSkillModules(): Promise<{ modules: DbtModule[] }> {
   return request('/api/v1/skills/modules');
 }
-export function logSkillPractice(moduleId: string, skillId: string, rating?: number): Promise<SkillPractice> {
-  return request('/api/v1/skills/practice', { method: 'POST', body: { module_id: moduleId, skill_id: skillId, rating } });
+export function logSkillPractice(moduleId: string, skillId: string, rating?: number, messageId?: string): Promise<SkillPractice> {
+  return request('/api/v1/skills/practice', { method: 'POST', body: { module_id: moduleId, skill_id: skillId, rating, message_id: messageId } });
 }
 export function getSkillHistory(): Promise<{ practices: SkillPractice[] }> {
   return request('/api/v1/skills/history');

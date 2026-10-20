@@ -19,6 +19,7 @@ class LogPracticePayload(BaseModel):
     module_id: str
     skill_id: str
     rating: Optional[int] = Field(default=None, ge=1, le=5)
+    message_id: Optional[str] = Field(default=None, max_length=64, description="Agent message that suggested this skill, if any")
 
 
 @router.get("/modules")
@@ -32,7 +33,7 @@ async def practice(payload: LogPracticePayload, current_user: dict = Depends(get
     """Log a completed skill practice, with an optional 1-5 effectiveness rating."""
     if not is_valid_skill(payload.module_id, payload.skill_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown module_id/skill_id")
-    return await log_practice(current_user["id"], payload.module_id, payload.skill_id, payload.rating)
+    return await log_practice(current_user["id"], payload.module_id, payload.skill_id, payload.rating, payload.message_id)
 
 
 @router.get("/history")

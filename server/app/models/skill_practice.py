@@ -22,6 +22,8 @@ class SkillPracticeModel(BaseModel):
     module_id: str
     skill_id: str
     rating: Optional[int] = Field(default=None, ge=1, le=5, description="Optional 1-5 'did this help?' rating")
+    # Agent message whose suggested_skill led here; None = picked from the library.
+    message_id: Optional[str] = None
     completed_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Config:
