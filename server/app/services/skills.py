@@ -111,7 +111,7 @@ async def skill_outcome_report() -> dict:
     rows = []
     for p in practices:
         mid = p.get("message_id")
-        if mid not in suggested:
+        if mid not in suggested or suggested[mid] is None:
             source = "self_selected"
         elif suggested[mid] == p["skill_id"]:
             source = "after_suggestion"
