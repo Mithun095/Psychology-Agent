@@ -1,7 +1,7 @@
 """Appointments service — book sessions with verified clinicians; confirm/decline."""
 
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 
 from bson import ObjectId
 from fastapi import HTTPException, status
@@ -50,7 +50,8 @@ async def list_clinicians() -> List[dict]:
     ]
 
 
-async def book(user_id: str, professional_id: str, preferred_date: datetime, note: str = "") -> dict:
+async def book(user_id: str, professional_id: str, preferred_date: datetime, note: str = "",
+               session_id: Optional[str] = None) -> dict:
     users = get_collection("users")
     try:
         prof = await users.find_one({"_id": ObjectId(professional_id)})
@@ -60,14 +61,26 @@ async def book(user_id: str, professional_id: str, preferred_date: datetime, not
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clinician not found or not verified")
 
     appts = get_collection("appointments")
-    appt = AppointmentModel(user_id=user_id, professional_id=professional_id, preferred_date=preferred_date, note=note.strip()[:500])
+    appt = AppointmentModel(user_id=user_id, professional_id=professional_id, preferred_date=preferred_date,
+                            note=note.strip()[:500], session_id=session_id)
     res = await appts.insert_one(appt.model_dump(by_alias=True))
+
+    # The doctor's summary takes an LLM round-trip; write it in the background so the
+    # booking confirms instantly (the clinician's list shows it once ready).
+    from app.services.referral import attach_brief
+    from core.background import spawn
+    reason = "The member asked to book a session with a consultant."
+    if note.strip():
+        reason += f' Their note: "{note.strip()[:300]}"'
+    spawn(attach_brief("appointments", str(res.inserted_id), user_id, session_id, reason), "referral brief")
     return (await _enrich([_clean(await appts.find_one({"_id": res.inserted_id}))]))[0]
 
 
 async def list_for_member(user_id: str) -> List[dict]:
     cursor = get_collection("appointments").find({"user_id": user_id}).sort("preferred_date", -1)
-    return await _enrich([_clean(a) for a in await cursor.to_list(length=200)])
+    # The referral brief is written for the clinician; members see their own chat instead.
+    return await _enrich([{k: v for k, v in _clean(a).items() if k != "brief"}
+                          for a in await cursor.to_list(length=200)])
 
 
 async def list_for_professional(professional_id: str) -> List[dict]:

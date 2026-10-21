@@ -6,6 +6,7 @@ declines. Both sides see their list. Lightweight scheduling for the demo.
 """
 
 from datetime import datetime
+from typing import Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -20,6 +21,7 @@ class BookRequest(BaseModel):
     professional_id: str
     preferred_date: datetime
     note: str = Field(default="", max_length=500)
+    session_id: Optional[str] = Field(default=None, max_length=100)  # chat to summarise for the clinician
 
 
 @router.get("/clinicians")
@@ -31,7 +33,8 @@ async def clinicians(_user: dict = Depends(get_current_user)):
 @router.post("/")
 async def book(payload: BookRequest, current_user: dict = Depends(get_current_user)):
     """Request a session with a verified clinician."""
-    return await svc.book(current_user["id"], payload.professional_id, payload.preferred_date, payload.note)
+    return await svc.book(current_user["id"], payload.professional_id, payload.preferred_date,
+                          payload.note, payload.session_id)
 
 
 @router.get("/")

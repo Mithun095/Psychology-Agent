@@ -8,6 +8,8 @@ interface Props {
   onClose: () => void;
   /** Called after a session is booked and the profile is shared with the clinician. */
   onBooked: (clinicianName: string) => void;
+  /** The chat to summarise for the clinician (their referral brief). */
+  sessionId?: string | null;
 }
 
 /**
@@ -15,7 +17,7 @@ interface Props {
  * session, and — so their context follows them — auto-grants that clinician consent
  * to view the user's profile summary. Surfaced when distress has persisted.
  */
-export function ConsultModal({ open, onClose, onBooked }: Props) {
+export function ConsultModal({ open, onClose, onBooked, sessionId }: Props) {
   const [clinicians, setClinicians] = useState<Clinician[]>([]);
   const [loading, setLoading] = useState(true);
   const [proId, setProId] = useState('');
@@ -45,7 +47,8 @@ export function ConsultModal({ open, onClose, onBooked }: Props) {
     if (!proId || !when) { setError('Please pick a consultant and a time.'); return; }
     setBusy(true);
     try {
-      await api.bookAppointment({ professional_id: proId, preferred_date: new Date(when).toISOString(), note });
+      await api.bookAppointment({ professional_id: proId, preferred_date: new Date(when).toISOString(), note,
+        session_id: sessionId || undefined });
       // Share context so the consultant can pick up where you left off.
       try { await api.grantConsent({ professional_id: proId }); } catch { /* booking still succeeded */ }
       const name = clinicians.find(c => c.id === proId)?.display_name || 'your consultant';

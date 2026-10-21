@@ -330,6 +330,15 @@ cd web && npm install && npm run dev   # http://localhost:3000
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
 
+- **Patient summary for the doctor (2026-10).** Every handoff to a clinician carries a short
+  referral brief (`core/referral.py`): **Background** (Profile Card history), **This
+  conversation** (today's chat), **Why a consultation**, **Risk & safety** (level, ideation
+  mentions in the window, plan or not). Written in the background on booking (the chat
+  session is passed from the booking modal; only the member's own session is summarised)
+  and on every escalation create/raise, then pushed live to the clinician dashboard, where
+  it shows on session requests and on escalations before taking over. Factual and
+  non-diagnostic by prompt: never upgrades urgency, never mistakes Aria for a clinician,
+  never infers gender. Hidden from the member's own appointment list.
 - **Graduated suicidal-ideation care (2026-10).** A single keyword no longer triggers the
   crisis template + hotline banner + escalation. Active ideation without a plan ("I want to
   die") is met in conversation: mention 1 → Aria stays calm, asks what's happening and whether

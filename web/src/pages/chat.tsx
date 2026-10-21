@@ -493,7 +493,7 @@ export default function ChatPage() {
         </aside>
       </div>
 
-      <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} />
+      <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} sessionId={sessionRef.current} />
       {openSkill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={openSkill.skill.title}>
           <div className="absolute inset-0 bg-scrim/50 backdrop-blur-sm" onClick={() => setOpenSkill(null)} />
