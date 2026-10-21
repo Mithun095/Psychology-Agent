@@ -338,6 +338,7 @@ async def compose(
         return _strip_reasoning(resp.content) or _fallback_reply(unverified)
     except Exception as e:  # noqa: BLE001
         print(f"⚠ composer error: {e}")
+        trace.stage("composer", "unavailable", "composer unavailable → gentle fallback reply")
         return _fallback_reply(unverified)
 
 

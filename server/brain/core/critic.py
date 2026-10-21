@@ -16,6 +16,7 @@ This two-model cross-check is the heart of the multi-agent deliberation.
 """
 
 import asyncio
+import re
 from typing import List, Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
@@ -61,6 +62,9 @@ judge it on these axes:
 - proportionate: unless the detected risk is high or critical, the reply must NOT add
   hotline numbers, crisis language, or push professional help the draft didn't already
   justify. An ordinary hard moment deserves listening, not escalation.
+- preserve care: NEVER remove or soften a suggestion of professional support, a
+  helpline, or coping resources that the draft already contains — the triage agent
+  decided the level of care, and your revision must keep it intact.
 
 If the draft is good on all axes, set approved=true and leave revised_reply empty.
 If anything is off, set approved=false, list the issues briefly, and write revised_reply:
@@ -76,6 +80,20 @@ Return a JSON object with these fields:
 - "natural_ok": boolean
 - "issues": array of short strings
 - "revised_reply": string (empty when approved)"""
+
+
+# Care language the triage agent decided on. The critic may rephrase it but must not drop
+# it — a prompt rule alone wasn't enough (spot-check: revisions stripped a therapist
+# suggestion on passive ideation and a helpline on an immediate_human turn).
+_CARE = {
+    "professional": re.compile(r"professional|therapist|counsell?or|consultant|psycholog|psychiatr|doctor", re.I),
+    "helpline": re.compile(r"helpline|hotline|crisis line|tele-?manas|icall|vandrevala|\b988\b|\b14416\b", re.I),
+}
+
+
+def _drops_care(draft: str, revised: str) -> List[str]:
+    """Care categories present in the draft but missing from the revision."""
+    return [k for k, rx in _CARE.items() if rx.search(draft) and not rx.search(revised)]
 
 
 def _latest_user(messages: Sequence[BaseMessage]) -> str:
@@ -152,8 +170,13 @@ async def finalize(
                 trace.stage("critic", "revised", f"approved revised draft on attempt {attempt}")
             return current_draft
 
+        revised = verdict.revised_reply.strip()
+        dropped = _drops_care(current_draft, revised)
+        if dropped:
+            trace.stage("critic", "kept", f"revision dropped {', '.join(dropped)} support → kept the reviewed draft")
+            return current_draft
         trace.event("critic", f"revised reply attempt {attempt+1} ({', '.join(verdict.issues) or 'quality'})")
-        current_draft = verdict.revised_reply.strip()
+        current_draft = revised
 
     trace.stage("critic", "revised", "max revisions reached, returning last draft")
     return current_draft
@@ -185,5 +208,18 @@ if __name__ == "__main__":
         assert out == "original draft", f"timeout must keep the draft, got {out!r}"
         assert elapsed < 2.0, f"finalize did not bound the critic: {elapsed:.1f}s"
         print(f"OK: critic timeout returned the draft in {elapsed*1000:.0f}ms")
+
+        # A revision that strips care language must be rejected.
+        async def _stripper(*a, **k):
+            return Critique(approved=False, revised_reply="I'm here to listen.")
+        review = _stripper
+        try:
+            draft = "That sounds heavy. A therapist could really help, and iCall is there too."
+            out = await finalize(draft, _analysis, [])
+        finally:
+            review = _real
+        assert out == draft, f"care-stripping revision was accepted: {out!r}"
+        assert _drops_care(draft, "Talk to a counsellor or call 988.") == []
+        print("OK: revision that dropped care language was rejected")
 
     asyncio.run(_demo())

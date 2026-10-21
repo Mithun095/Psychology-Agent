@@ -21,6 +21,7 @@ const STATUS: Record<string, { look: Look; caption: string }> = {
   fast: { look: 'ran', caption: 'fast model' },
   approved: { look: 'ran', caption: 'approved' },
   revised: { look: 'ran', caption: 'revised reply' },
+  kept: { look: 'ran', caption: 'kept draft' },
   deterministic: { look: 'rule', caption: 'rules-based' },
   floor: { look: 'rule', caption: 'safety floor' },
   template: { look: 'rule', caption: 'crisis template' },
