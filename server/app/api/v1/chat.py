@@ -390,7 +390,16 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
 
     # Run the multi-agent brain (in-process), with the Profile Card for continuity
     profile = await get_profile(user_id)
-    result = await process_message(user_message, conversation_history, profile, session_id=session_id)
+
+    # Live orchestration status: light up each agent in the UI as it runs, so the
+    # wait reads as visible work instead of a frozen spinner.
+    def _progress(update: dict) -> None:
+        spawn(manager.send_personal_message(
+            {"type": "agent_progress", "session_id": session_id, **update}, user_id,
+        ), "agent progress")
+
+    result = await process_message(user_message, conversation_history, profile,
+                                   session_id=session_id, on_progress=_progress)
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
 

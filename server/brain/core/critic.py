@@ -58,6 +58,9 @@ judge it on these axes:
 - scope: emotional support only — it must NOT diagnose conditions or recommend medication.
 - clinical_appropriateness: evidence-based tone, no unsupported clinical claims.
 - naturalness: warm and human; never mechanically lists back analysis labels.
+- proportionate: unless the detected risk is high or critical, the reply must NOT add
+  hotline numbers, crisis language, or push professional help the draft didn't already
+  justify. An ordinary hard moment deserves listening, not escalation.
 
 If the draft is good on all axes, set approved=true and leave revised_reply empty.
 If anything is off, set approved=false, list the issues briefly, and write revised_reply:
@@ -133,22 +136,26 @@ async def finalize(
                 timeout=settings.critic_timeout_seconds,
             )
         except asyncio.TimeoutError:
-            trace.event("critic", f"timed out after {settings.critic_timeout_seconds}s — draft sent as-is")
+            if attempt == 0:
+                trace.stage("critic", "timeout", f"timed out after {settings.critic_timeout_seconds}s — draft sent as-is")
+            else:
+                trace.stage("critic", "revised", "re-review timed out — sending the revision")
             return current_draft
         if verdict.approved or not verdict.revised_reply.strip():
             if attempt == 0:
                 if "critic unavailable" in verdict.issues:
-                    trace.event("critic", "critic unavailable — draft sent unreviewed (fail-open)")
+                    trace.stage("critic", "unavailable", "critic unavailable — draft sent unreviewed (fail-open)")
                 else:
-                    trace.event("critic", "approved draft as-is" if verdict.approved else "issues found, no revision offered")
+                    trace.stage("critic", "approved",
+                                "approved draft as-is" if verdict.approved else "issues found, no revision offered")
             else:
-                trace.event("critic", f"approved revised draft on attempt {attempt}")
+                trace.stage("critic", "revised", f"approved revised draft on attempt {attempt}")
             return current_draft
 
         trace.event("critic", f"revised reply attempt {attempt+1} ({', '.join(verdict.issues) or 'quality'})")
         current_draft = verdict.revised_reply.strip()
 
-    trace.event("critic", "max revisions reached, returning last draft")
+    trace.stage("critic", "revised", "max revisions reached, returning last draft")
     return current_draft
 
 
