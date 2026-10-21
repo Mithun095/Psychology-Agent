@@ -271,12 +271,16 @@ async def compose(
     stage = analysis.safety.escalation_stage
     if stage in ("engage_1", "engage_2"):
         context_blocks.append(_ideation_guidance(stage, region))
-    if stage != "engage_2" and not unverified and not handoff:
+    # Crisis lines are kept out of ordinary hard days (none/low risk) and the first ideation
+    # mention. At medium risk and above, gentle resources are appropriate.
+    if (risk in (CrisisLevel.NONE, CrisisLevel.LOW) or stage == "engage_1") and not unverified and not handoff:
         context_blocks.append(
             "## Do NOT surface crisis lines\nThis turn is NOT an acute-risk turn. Do "
             "NOT mention suicide/crisis helplines, hotline numbers, or emergency "
             "services — unprompted crisis resources on an ordinary hard day feel "
-            "alarming and misread the person. Just be present with them."
+            "alarming and misread the person. Just be present with them. (A physical "
+            "medical emergency they describe — fainting, chest pain, an overdose — always "
+            "warrants urging urgent medical care.)"
         )
 
     if unverified:

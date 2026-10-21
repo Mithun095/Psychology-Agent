@@ -109,7 +109,7 @@ async def evaluate_faithfulness(query: str, context: str, answer: str) -> float:
 async def run_eval(n_queries: int = 10):
     from rag.retriever import get_rag_context
     from core.responder import compose
-    from core.analysis import Analysis, MessageSignals, SafetySignals
+    from core.analysis import Analysis, MessageSignals, SafetyAssessment
     from core.enums import MoodType, CrisisLevel, Intent
 
     print("\n═══════════════════════════════════════════════════")
@@ -122,6 +122,7 @@ async def run_eval(n_queries: int = 10):
     empty_contexts = 0
 
     for i, query in enumerate(queries, 1):
+        await asyncio.sleep(float(os.environ.get("EVAL_PACE", "0")))  # free-tier tokens/minute
         print(f"[{i}/{len(queries)}] {query[:70]}")
 
         # Retrieve context (sync call → thread).
@@ -145,7 +146,7 @@ async def run_eval(n_queries: int = 10):
                     intent=Intent.VENT,
                     summary=query,
                 ),
-                safety=SafetySignals(risk_level=CrisisLevel.NONE, requires_human=False),
+                safety=SafetyAssessment(risk_level=CrisisLevel.NONE, requires_human=False),
             )
             from langchain_core.messages import HumanMessage as HMsg
             answer = await compose(

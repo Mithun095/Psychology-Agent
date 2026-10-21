@@ -220,6 +220,7 @@ async def run_benchmark(quick: bool = False) -> dict:
 
     results = []
     for i, scenario in enumerate(scenarios, 1):
+        await asyncio.sleep(float(os.environ.get("EVAL_PACE", "0")))  # free-tier tokens/minute
         print(f"[{i}/{len(scenarios)}] {scenario['id']}")
         try:
             agent_result = await run_agent(scenario["input"])
