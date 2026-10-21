@@ -22,8 +22,10 @@ interface Insight {
 const WELCOME = "Hey there! 🌿 I'm Aria — it's so nice to meet you. Think of me as someone in your corner, here to listen anytime, about anything at all. So tell me — how are you doing today? 💛";
 const uid = () => Math.random().toString(36).slice(2);
 // Same rule on the WebSocket and REST paths, so the hotline banner can't depend on transport.
+// Only a real escalation (imminent danger, or repeated suicidal thoughts) brings up the
+// hotline banner; an earlier mention is met in the conversation itself.
 const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
-  Boolean(r.should_escalate) || ['high', 'critical'].includes(String(r.crisis_level));
+  Boolean(r.should_escalate) || String(r.crisis_level) === 'critical';
 
 export default function ChatPage() {
   const { user, loading, startAnonymous } = useAuth();

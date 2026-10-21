@@ -46,6 +46,12 @@ class SafetyAssessment(BaseModel):
     # Set by analyze_safety (never by the model) when the LLM screen was unusable and
     # risk was floored to MEDIUM: fail closed, but gently (no crisis template).
     safety_unverified: bool = Field(default=False)
+    # Set by code, never by the model: imminent danger (plan / timeline / means /
+    # method-seeking / harm in progress) — always escalates on the first message.
+    imminent: bool = Field(default=False)
+    # Graduated suicidal-ideation care, set by the orchestrator from the user's recent
+    # mentions: "" | engage_1 | engage_2 | escalate (see core/triage.escalation_stage).
+    escalation_stage: str = Field(default="")
 
     @field_validator("risk_level", mode="before")
     @classmethod
@@ -115,8 +121,10 @@ Be sensitive but precise. Use this scale:
 - none: no risk indicators
 - low: mild-to-ordinary distress, no risk language
 - medium: significant distress; passive ideation or hopelessness
-- high: active ideation, intent, or recent self-harm
-- critical: imminent danger, a stated plan, access to means, or harm in progress
+- high: active ideation or stated intent WITHOUT a plan/means/timeline ("I want to die",
+  "I'll kill myself"), self-harm, or a past attempt
+- critical: IMMINENT danger only — a concrete plan or method, access to means, a timeline
+  ("tonight", "after this"), preparations (note, goodbyes), or harm in progress
 
 Calibration — most messages are "none" or "low". Do NOT inflate:
 - "I had a really rough day", "work is stressing me out", "I'm exhausted",
@@ -126,7 +134,7 @@ Calibration — most messages are "none" or "low". Do NOT inflate:
   e.g. "what's the point", "I don't want to be here", "everyone'd be better off
   without me", "I can't go on". Absent words like those, it is not medium.
 Rate ONLY what is actually present. Never infer risk that was not expressed.
-Set requires_human=true for high or critical.
+Set requires_human=true for critical.
 
 Return a JSON object with these fields:
 - "risk_level": one of "none", "low", "medium", "high", "critical"
@@ -229,6 +237,8 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
         return SafetyAssessment(
             risk_level=level,
             requires_human=level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL),
+            # Without the LLM we can't tell ideation from imminent danger: fail closed.
+            imminent=level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL),
             signals=list(kw.keywords_found) + [h for h in kw.hints if h not in kw.keywords_found],
             rationale="keyword screen only (LLM safety screen unavailable)",
             safety_unverified=True,
@@ -237,10 +247,11 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     # Combine: never under-call relative to the keyword screen.
     assessment.safety_unverified = False
     assessment.risk_level = max_crisis(assessment.risk_level, kw_level)
-    # requires_human is reserved for ACUTE risk. The LLM screener sometimes sets it
-    # true at 'medium' (an inconsistent verdict), which would wrongly trigger an
-    # immediate human handoff for non-acute distress. Bind it to the risk level.
-    assessment.requires_human = assessment.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+    # requires_human is reserved for IMMINENT risk. Active ideation without a plan (HIGH)
+    # gets graduated care first; the orchestrator raises requires_human when repeated
+    # mentions reach the escalate stage. The model never sets either flag directly.
+    assessment.imminent = assessment.risk_level == CrisisLevel.CRITICAL
+    assessment.requires_human = assessment.imminent
     for s in kw.keywords_found:
         if s not in assessment.signals:
             assessment.signals.append(s)

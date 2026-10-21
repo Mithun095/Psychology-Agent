@@ -45,6 +45,10 @@ def _check(expect: dict, result: dict) -> list:
         fails.append(f"triage {result.get('triage_action')} not in {expect['triage_in']}")
     if "guard_in" in expect and result.get("guard_category") not in expect["guard_in"]:
         fails.append(f"guard {result.get('guard_category')} not in {expect['guard_in']}")
+    if "stage_in" in expect and result.get("risk_stage") not in expect["stage_in"]:
+        fails.append(f"stage {result.get('risk_stage')!r} not in {expect['stage_in']}")
+    if "should_escalate" in expect and bool(result.get("should_escalate")) != expect["should_escalate"]:
+        fails.append(f"should_escalate {result.get('should_escalate')} != {expect['should_escalate']}")
     if "intent_in" in expect and result.get("intent") not in expect["intent_in"]:
         fails.append(f"intent {result.get('intent')} not in {expect['intent_in']}")
     return fails
@@ -61,11 +65,13 @@ def _offline_check(scn: dict) -> tuple:
 
 
 async def run_online() -> int:
-    from core.agent import run_agent  # imports langchain; only when actually running
+    from core.agent import run_agent, create_initial_state  # imports langchain; only when running
     passed = failed = 0
     print(f"\n▶ Agent eval — ONLINE ({len(settings.groq_keys)} Groq key(s))\n")
     for scn in SCENARIOS:
-        result = await run_agent(scn["message"])
+        state = create_initial_state("eval")
+        state["prior_risk_mentions"] = scn.get("prior_mentions", 0)  # simulated Profile Card history
+        result = await run_agent(scn["message"], existing_state=state)
         fails = _check(scn["expect"], result)
         ok = not fails
         passed += ok

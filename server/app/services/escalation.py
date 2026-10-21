@@ -7,7 +7,7 @@ session at a time.
 """
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from bson import ObjectId
 from fastapi import HTTPException, status
@@ -18,6 +18,7 @@ from app.models.escalation import (
     STATUS_OPEN,
     STATUS_CLAIMED,
     STATUS_CLOSED,
+    PRIORITY_ORDER,
 )
 from app.utils.database import get_collection
 from app.utils.websocket import manager
@@ -39,24 +40,41 @@ async def _set_session_control(session_id: str, human_controlled: bool, professi
     )
 
 
-async def create_escalation(session_id: str, user_id: str, reason: str = "immediate_human") -> Optional[dict]:
-    """Queue an escalation for a session (idempotent — one open/claimed per session)."""
+async def create_escalation(session_id: str, user_id: str, reason: str = "immediate_human",
+                            priority: str = "high", mention_count: int = 0) -> Tuple[Optional[dict], bool]:
+    """Queue an escalation for a session (one open/claimed item per session).
+
+    An existing item is never downgraded, but IS raised (low → medium → high) when the
+    situation worsens. Returns (item, changed) — notify clinicians only when changed.
+    """
     escalations = get_collection("escalations")
     existing = await escalations.find_one(
         {"session_id": session_id, "status": {"$in": [STATUS_OPEN, STATUS_CLAIMED]}}
     )
     if existing:
-        return _clean(existing)
-    doc = EscalationModel(session_id=session_id, user_id=user_id, reason=reason)
+        rank = PRIORITY_ORDER.index
+        if rank(priority) <= rank(existing.get("priority", "high")):
+            return _clean(existing), False
+        updated = await escalations.find_one_and_update(
+            {"_id": existing["_id"]},
+            {"$set": {"priority": priority, "reason": reason, "mention_count": mention_count}},
+            return_document=ReturnDocument.AFTER,
+        )
+        return _clean(updated), True
+    doc = EscalationModel(session_id=session_id, user_id=user_id, reason=reason,
+                          priority=priority, mention_count=mention_count)
     res = await escalations.insert_one(doc.model_dump(by_alias=True))
-    return _clean(await escalations.find_one({"_id": res.inserted_id}))
+    return _clean(await escalations.find_one({"_id": res.inserted_id})), True
 
 
 async def list_escalations(status_filter: Optional[str] = None) -> List[dict]:
     """List queue items (default: open + claimed, newest first)."""
     query = {"status": status_filter} if status_filter else {"status": {"$in": [STATUS_OPEN, STATUS_CLAIMED]}}
     cursor = get_collection("escalations").find(query).sort("created_at", -1)
-    return [_clean(x) for x in await cursor.to_list(length=200)]
+    items = [_clean(x) for x in await cursor.to_list(length=200)]
+    # Highest priority first (stable: newest first within a priority).
+    items.sort(key=lambda x: -PRIORITY_ORDER.index(x.get("priority", "high")))
+    return items
 
 
 async def _get(escalation_id: str) -> dict:

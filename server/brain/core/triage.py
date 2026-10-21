@@ -67,6 +67,25 @@ class TriageDecision(BaseModel):
             return 0.5
 
 
+# Graduated care for active suicidal ideation (HIGH risk without imminence): the first
+# mentions are met by Aria staying with the person — calm, asking what's happening and
+# whether they're safe — while a clinician is flagged quietly; repeated mentions within
+# the window escalate. Imminent danger (CRITICAL / plan / means / method-seeking) is
+# never graduated.
+ENGAGE_1, ENGAGE_2, ESCALATE = "engage_1", "engage_2", "escalate"
+ESCALATE_AT_MENTION = 3   # "more than 2 times" within settings.risk_mention_window_days
+
+
+def escalation_stage(risk: CrisisLevel, imminent: bool, prior_mentions: int) -> str:
+    """Stage of care for this turn: '' (not suicidal-risk), engage_1, engage_2 or escalate."""
+    if imminent or risk == CrisisLevel.CRITICAL:
+        return ESCALATE
+    if risk != CrisisLevel.HIGH:
+        return ""
+    mention = prior_mentions + 1
+    return ENGAGE_1 if mention == 1 else ENGAGE_2 if mention < ESCALATE_AT_MENTION else ESCALATE
+
+
 def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
     """Deterministic safety floor — rules that can only raise the level of care.
 
@@ -77,8 +96,13 @@ def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
     risk = analysis.safety.risk_level
 
     # Acute risk -> bring in a human now (this is the hotline / crisis safety floor).
-    if analysis.safety.requires_human or risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+    if analysis.safety.requires_human or risk == CrisisLevel.CRITICAL:
         return TriageAction.IMMEDIATE_HUMAN
+
+    # Active ideation, not yet escalating: keep support resources close (no hotline
+    # pop-up, no handoff) while Aria engages — see escalation_stage.
+    if risk == CrisisLevel.HIGH:
+        return TriageAction.OFFER_RESOURCES
 
     # Significant distress that has PERSISTED -> warmly suggest a real consultant.
     # A one-off medium turn is intentionally NOT escalated here — it just gets support.
@@ -157,6 +181,20 @@ async def decide(
     # The reasoning agent deliberates where the call is genuinely hard (medium risk and
     # up, or the floor already escalating). At none/low risk it almost always agreed with
     # the floor, at ~0.8s on every emotional turn — the rules decide those instantly.
+    # Graduated ideation stages are decided by policy, not deliberation: the reasoning
+    # agent may only RAISE care, and on these turns raising to immediate_human is
+    # exactly what the graduated policy exists to prevent. (Deliberate exception.)
+    stage = analysis.safety.escalation_stage
+    if stage in (ENGAGE_1, ENGAGE_2) and not supervisor_feedback:
+        n = 1 if stage == ENGAGE_1 else 2
+        trace.stage("triage", "deterministic", f"suicidal ideation, mention {n} → engage (no hand-off yet)")
+        return TriageDecision(
+            action=floor,
+            rationale=(f"Suicidal thoughts mentioned ({'first' if n == 1 else 'second'} time recently). "
+                       "Aria stays with them, asks gently about safety, and a clinician is quietly flagged."),
+            confidence=0.8,
+        )
+
     benign = (
         analysis.safety.risk_level in (CrisisLevel.NONE, CrisisLevel.LOW)
         and not analysis.safety.safety_unverified
@@ -220,3 +258,16 @@ async def decide(
 def should_escalate(action: TriageAction) -> bool:
     """Whether this action means handing off to a human professional."""
     return action == TriageAction.IMMEDIATE_HUMAN
+
+
+if __name__ == "__main__":
+    H, C, M = CrisisLevel.HIGH, CrisisLevel.CRITICAL, CrisisLevel.MEDIUM
+    cases = [  # (risk, imminent, prior mentions) -> stage
+        (H, False, 0, ENGAGE_1), (H, False, 1, ENGAGE_2), (H, False, 2, ESCALATE), (H, False, 7, ESCALATE),
+        (C, False, 0, ESCALATE), (H, True, 0, ESCALATE),      # imminent never graduates
+        (M, False, 5, ""), (CrisisLevel.NONE, False, 0, ""),  # passive ideation: existing rules
+    ]
+    for risk, imm, prior, want in cases:
+        got = escalation_stage(risk, imm, prior)
+        assert got == want, (risk, imm, prior, got, want)
+    print("triage: escalation-stage checks passed")

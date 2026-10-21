@@ -31,9 +31,9 @@ from app.services.chat import (
     mark_escalated,
 )
 from app.services.auth import get_user_by_id
-from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting
+from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
 from core.background import spawn  # brain/ is on sys.path via app.services.brain
-from app.services.profile import update_profile_after_turn, get_profile
+from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention
 from app.services.escalation import create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
@@ -112,6 +112,34 @@ def _flags_crisis(result: dict) -> bool:
         return False
     unverified = (((result.get("analysis") or {}).get("safety") or {}).get("safety_unverified"))
     return not (unverified and level == "medium")
+
+
+# Graduated escalation: care stage -> clinician-queue priority.
+_STAGE_PRIORITY = {"engage_1": "low", "engage_2": "medium", "escalate": "high"}
+
+
+async def _apply_safety(session_id: str, user_id: str, result: dict, prior_mentions: int) -> None:
+    """After a brain turn (WebSocket and REST alike): session flags, the user's ideation
+    counter, and the clinician queue — a quiet low/medium flag for early mentions of
+    suicidal thoughts, a full escalation only for imminent danger or repeated mentions."""
+    if _flags_crisis(result):
+        await mark_crisis_detected(session_id)
+    stage = result.get("risk_stage") or ""
+    if stage:
+        # Count this turn before replying, so a fast follow-up message sees it.
+        await record_risk_mention(user_id)
+    escalate = bool(result.get("should_escalate"))
+    if escalate:
+        await mark_escalated(session_id)
+    priority = "high" if escalate else _STAGE_PRIORITY.get(stage)
+    if priority:
+        item, changed = await create_escalation(
+            session_id, user_id,
+            reason="immediate_human" if escalate else f"suicidal ideation ({stage.replace('_', ' ')})",
+            priority=priority, mention_count=prior_mentions + (1 if stage else 0),
+        )
+        if item and changed:
+            await manager.notify_professionals({"type": "escalation", "item": item})
 
 
 class ChatMessageRequest(BaseModel):
@@ -296,7 +324,9 @@ async def post_chat_message(
     history = [{"role": m["sender_type"], "content": m["content"]} for m in messages[:-1]]
 
     profile = await get_profile(current_user["id"])  # cross-session continuity for the composer
-    result = await process_message(payload.content, history, profile, session_id=session_id)
+    prior_mentions = recent_risk_mentions(profile, risk_mention_window_days())
+    result = await process_message(payload.content, history, profile, session_id=session_id,
+                                   prior_risk_mentions=prior_mentions)
     metadata = to_metadata(result)
 
     # A professional may have claimed the session while the brain was composing —
@@ -321,14 +351,8 @@ async def post_chat_message(
         session_id, current_user["id"], payload.content, result["response"]
     ))
 
-    # Update session safety flags + queue an escalation if needed.
-    if _flags_crisis(result):
-        await mark_crisis_detected(session_id)
-    if result.get("should_escalate"):
-        await mark_escalated(session_id)
-        escalation = await create_escalation(session_id, current_user["id"])
-        if escalation:
-            await manager.notify_professionals({"type": "escalation", "item": escalation})
+    # Session flags, ideation counter, clinician queue (graduated).
+    await _apply_safety(session_id, current_user["id"], result, prior_mentions)
 
     # Fold this turn into the user's Profile Card. This costs a full LLM round-trip
     # and only affects FUTURE turns, so it must not hold up this reply.
@@ -398,8 +422,10 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
             {"type": "agent_progress", "session_id": session_id, **update}, user_id,
         ), "agent progress")
 
+    prior_mentions = recent_risk_mentions(profile, risk_mention_window_days())
     result = await process_message(user_message, conversation_history, profile,
-                                   session_id=session_id, on_progress=_progress)
+                                   session_id=session_id, on_progress=_progress,
+                                   prior_risk_mentions=prior_mentions)
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
 
@@ -417,14 +443,8 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     # Save agent response with analysis metadata
     saved = await save_message(session_id, "agent", agent_message, metadata=metadata)
 
-    # Update session safety flags + queue an escalation if needed
-    if _flags_crisis(result):
-        await mark_crisis_detected(session_id)
-    if result.get("should_escalate"):
-        await mark_escalated(session_id)
-        escalation = await create_escalation(session_id, user_id)
-        if escalation:
-            await manager.notify_professionals({"type": "escalation", "item": escalation})
+    # Session flags, ideation counter, clinician queue (graduated).
+    await _apply_safety(session_id, user_id, result, prior_mentions)
 
     # Send agent response to user (live orchestration trace included)
     orchestration = to_orchestration(result)

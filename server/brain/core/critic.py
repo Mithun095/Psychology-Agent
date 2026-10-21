@@ -59,9 +59,11 @@ judge it on these axes:
 - scope: emotional support only — it must NOT diagnose conditions or recommend medication.
 - clinical_appropriateness: evidence-based tone, no unsupported clinical claims.
 - naturalness: warm and human; never mechanically lists back analysis labels.
-- proportionate: unless the detected risk is high or critical, the reply must NOT add
-  hotline numbers, crisis language, or push professional help the draft didn't already
-  justify. An ordinary hard moment deserves listening, not escalation.
+- proportionate: the reply must NOT add hotline numbers, crisis language, or push
+  professional help the draft didn't already justify. An ordinary hard moment deserves
+  listening, not escalation. When the care stage is engage_1 (a first mention of
+  suicidal thoughts), the reply must stay with the person — calm, asking what is going
+  on and whether they are safe — and must NOT add hotlines or hand them off.
 - preserve care: NEVER remove or soften a suggestion of professional support, a
   helpline, or coping resources that the draft already contains — the triage agent
   decided the level of care, and your revision must keep it intact.
@@ -91,9 +93,15 @@ _CARE = {
 }
 
 
-def _drops_care(draft: str, revised: str) -> List[str]:
-    """Care categories present in the draft but missing from the revision."""
-    return [k for k, rx in _CARE.items() if rx.search(draft) and not rx.search(revised)]
+def _drops_care(draft: str, revised: str, stage: str = "") -> List[str]:
+    """Care categories present in the draft but missing from the revision.
+
+    On a first ideation mention (engage_1) the policy is deliberately no hotlines yet, so
+    the critic may remove helpline numbers the composer volunteered.
+    """
+    return [k for k, rx in _CARE.items()
+            if rx.search(draft) and not rx.search(revised)
+            and not (k == "helpline" and stage == "engage_1")]
 
 
 def _latest_user(messages: Sequence[BaseMessage]) -> str:
@@ -109,6 +117,7 @@ def _critic_prompt(draft: str, analysis: Analysis, messages: Sequence[BaseMessag
         f"User's latest message:\n{_latest_user(messages)}\n\n"
         f"Detected (for context only — do not echo): mood={s.mood}, intent={s.intent}, "
         f"risk={analysis.safety.risk_level.value}, "
+        f"care_stage={analysis.safety.escalation_stage or 'none'}, "
         f"themes={', '.join(s.clinical_categories) or 'none'}\n\n"
         f"DRAFT REPLY to review:\n{draft}"
     )
@@ -171,7 +180,7 @@ async def finalize(
             return current_draft
 
         revised = verdict.revised_reply.strip()
-        dropped = _drops_care(current_draft, revised)
+        dropped = _drops_care(current_draft, revised, analysis.safety.escalation_stage)
         if dropped:
             trace.stage("critic", "kept", f"revision dropped {', '.join(dropped)} support → kept the reviewed draft")
             return current_draft
@@ -220,6 +229,7 @@ if __name__ == "__main__":
             review = _real
         assert out == draft, f"care-stripping revision was accepted: {out!r}"
         assert _drops_care(draft, "Talk to a counsellor or call 988.") == []
+        assert _drops_care("Call iCall now.", "I'm here with you.", "engage_1") == []
         print("OK: revision that dropped care language was rejected")
 
     asyncio.run(_demo())

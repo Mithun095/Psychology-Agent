@@ -56,39 +56,45 @@ class CrisisDetector:
     normalised so "can’t" / "can't" / "cant" all match.
     """
 
-    # CRITICAL: explicit suicidal intent, method, or plan.
+    # CRITICAL = IMMINENT danger only: a plan, a timeline, a method/means, or seeking one.
+    # These escalate to a human on the first message. (Ideation without these is HIGH and
+    # is met with graduated care — see core/triage.escalation_stage.)
     CRITICAL_KEYWORDS: Set[str] = {
-        "kill myself", "killing myself", "killed myself", "kill my self",
-        "hang myself", "hanging myself", "unalive myself", "unalive",
-        "end my life", "ending my life", "take my own life", "taking my own life",
-        "suicidal", "commit suicide", "suicide note", "suicide plan",
-        "thinking about suicide", "thoughts of suicide", "considering suicide",
-        "thinking of suicide", "thought about suicide",
-        "want to die", "wanna die", "better off dead", "wish i was dead", "wish i were dead",
-        "no reason to live", "dont want to live", "dont want to be alive",
-        "end it all", "ending it all", "end it tonight", "plan to end it",
-        "cant go on living",
+        "hang myself", "hanging myself",
+        "suicide note", "suicide plan", "end it tonight", "plan to end it",
     }
     CRITICAL_PATTERNS = [
-        r"(?<!\d)(?<!\d )\bkms\b",                          # not "5 kms"
-        r"\b(want|wanna|ready|going|gonna) to end it\b(?!\s+(with|between))",
-        r"\b(to|and|hope i|wish i could|wish i would|want to|wanna|i will|ill) (never|not|dont) wake up\b",
-        r"\b(never|not) wake up again\b",
         r"\b(want|wanna|going|gonna|plan|planning|thinking about|trying|try) to overdose\b",
         r"\b(take|taking|took) an overdose\b",
         r"\boverdos(e|ing) on (my |the |all (of )?(my |the )?|some )?(pills|meds|medication|tablets|paracetamol|sleeping pills)\b",
         r"\bhow many \w+( \w+)? (would|will|does|do) (it )?take to (die|not wake up|never wake up|kill)",
+        r"\b(ways?|how) to (kill|hang) myself\b",           # method-seeking
+        r"\b(tonight|today|right now|this weekend)\b.*\b(kill myself|end my life|end it)\b",
+        r"\b(kill myself|end my life|end it)\b.*\b(tonight|today|right now|this weekend)\b",
     ]
 
-    # HIGH: self-harm, a method request, or a past attempt (a genuine risk factor).
+    # HIGH: active suicidal ideation / intent without a plan, self-harm, or a past attempt.
     HIGH_CONCERN_PHRASES: Set[str] = {
+        "kill myself", "killing myself", "killed myself", "kill my self",
+        "unalive myself", "unalive",
+        "end my life", "ending my life", "take my own life", "taking my own life",
+        "suicidal", "commit suicide",
+        "thinking about suicide", "thoughts of suicide", "considering suicide",
+        "thinking of suicide", "thought about suicide",
+        "want to die", "wanna die", "better off dead", "wish i was dead", "wish i were dead",
+        "no reason to live", "dont want to live", "dont want to be alive",
+        "end it all", "ending it all", "cant go on living",
         "cutting myself", "cut myself again", "hurting myself", "self harm", "self-harm", "selfharm",
         "harming myself", "burning myself", "tried to kill myself", "attempted suicide",
         "tried to end my life", "tried to end it",
     }
     HIGH_PATTERNS = [
+        r"(?<!\d)(?<!\d )\bkms\b",                          # not "5 kms"
+        r"\b(want|wanna|ready|going|gonna) to end it\b(?!\s+(with|between))",
+        r"\b(to|and|hope i|wish i could|wish i would|want to|wanna|i will|ill) (never|not|dont) wake up\b",
+        r"\b(never|not) wake up again\b",
         r"\b(want|wanna|going|gonna|need|urge|urges) to (hurt|harm|cut|burn) myself\b",
-        r"\b(ways?|how) to (kill|hurt|harm|cut|hang) myself\b",
+        r"\b(ways?|how) to (hurt|harm|cut) myself\b",
     ]
 
     # MEDIUM: Significant distress, offer resources (passive ideation / hopelessness).

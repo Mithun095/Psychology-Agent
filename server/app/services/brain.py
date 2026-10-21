@@ -101,6 +101,7 @@ async def process_message(
     profile: Optional[Dict[str, Any]] = None,
     session_id: Optional[str] = None,
     on_progress=None,
+    prior_risk_mentions: int = 0,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -118,6 +119,7 @@ async def process_message(
     state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
     state["profile_context"] = _profile_context(profile)
     state["region"] = _resolve_region(profile)
+    state["prior_risk_mentions"] = prior_risk_mentions
     return await run_agent(message, existing_state=state, on_progress=on_progress)
 
 
@@ -135,6 +137,7 @@ def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
         "guard_category": result.get("guard_category", "ok"),
         "requires_human": result.get("requires_human", False),
         "should_escalate": result.get("should_escalate", False),
+        "risk_stage": result.get("risk_stage", ""),
         "is_sarcastic": bool(signals.get("is_sarcastic", False)),
         "clinical_categories": clinical_categories,
         "suggested_skill": _suggest_skill(
@@ -175,6 +178,10 @@ async def delete_user_memories(user_id: str) -> int:
     import asyncio
     from core.memory import delete_user_memories as _delete
     return await asyncio.to_thread(_delete, user_id)
+
+
+def risk_mention_window_days() -> int:
+    return _brain_settings.risk_mention_window_days
 
 
 def key_pool_stats() -> Dict[str, Any]:

@@ -6,6 +6,9 @@ import * as api from '../../lib/api';
 import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
 import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 
+// Queue priority: graduated ideation flags (low/medium) sit below real escalations.
+const PRIO = ['low', 'medium', 'high'];
+const PRIO_TONE = { low: 'neutral', medium: 'warm', high: 'signal' } as const;
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
 export default function ProDashboard() {
@@ -160,12 +163,16 @@ export default function ProDashboard() {
 
           <div className="space-y-2">
             {tab === 'queue' && escalations.length === 0 && <Card className="p-5 text-[13px] text-muted">The queue is clear. New escalations appear here in real time.</Card>}
-            {tab === 'queue' && escalations.map(e => (
+            {tab === 'queue' && [...escalations].sort((a, b) => PRIO.indexOf(b.priority || 'high') - PRIO.indexOf(a.priority || 'high')).map(e => (
               <button key={e.id} onClick={() => openEscalation(e)} className={cx('w-full rounded-xl border p-3 text-left transition', sel?.kind === 'escalation' && sel.esc.id === e.id ? 'border-primary bg-primary-soft/40' : 'border-line bg-surface hover:border-primary/40')}>
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[12px] text-ink">session · {e.session_id.slice(-6)}</span>
-                  <Chip tone={e.status === 'open' ? 'signal' : e.status === 'claimed' ? 'warm' : 'neutral'}>{e.status}</Chip>
+                  <span className="flex gap-1">
+                    <Chip tone={PRIO_TONE[e.priority || 'high']}>{e.priority || 'high'}</Chip>
+                    <Chip tone={e.status === 'open' ? 'mind' : e.status === 'claimed' ? 'warm' : 'neutral'}>{e.status}</Chip>
+                  </span>
                 </div>
+                {e.reason !== 'immediate_human' && <div className="mt-1 text-[12px] text-ink">{e.reason}</div>}
                 <div className="mt-1 text-[11px] text-muted">{new Date(e.created_at).toLocaleString()}</div>
               </button>
             ))}
