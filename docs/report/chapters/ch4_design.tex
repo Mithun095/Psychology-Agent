@@ -1,0 +1,110 @@
+\chapter{System Design}
+
+\section{System Architecture}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{diagrams/d_layers.pdf}
+\caption{Layered system architecture}\label{fig:layers}
+\end{figure}
+The system follows a four layer architecture, shown in Fig.~\ref{fig:layers}.
+
+\noindent\textbf{1. Presentation Layer}
+\begin{itemize}
+\item \textbf{Member web app:} chat with the companion, view the profile card, take screener check-ins, build a safety plan and practise coping skills, in a light or dark theme.
+\item \textbf{Voice interface:} speech is transcribed and replies can be spoken aloud, with delivery adjusted to the member's mood.
+\item \textbf{Clinician dashboard:} a priority queue of flagged conversations with referral briefs, live takeover of a conversation and appointment handling.
+\end{itemize}
+\noindent\textbf{2. Application Layer}
+\begin{itemize}
+\item \textbf{Authentication and roles:} anonymous and registered members, verified clinicians and administrators, with role based access.
+\item \textbf{REST and WebSocket API:} carries chat turns, streams live agent progress and applies rate limits.
+\item \textbf{Consent and audit:} clinicians see a member's data only with consent or a time limited share code, and every access is logged.
+\end{itemize}
+\noindent\textbf{3. Intelligence Layer}
+\begin{itemize}
+\item \textbf{Multi-agent orchestration graph:} four modules process every turn in order, as described in Section~\ref{sec:modules}.
+\end{itemize}
+\noindent\textbf{4. Data and Infrastructure Layer}
+\begin{itemize}
+\item \textbf{Multi-key inference pool:} spreads model calls across several keys and fails over instantly on rate limits.
+\item \textbf{Database:} stores users, sessions, messages with their analysis, profile cards, escalations, appointments, consents and audit logs.
+\item \textbf{Vector store:} holds the counselling corpus as 384 dimensional embeddings for retrieval.
+\end{itemize}
+
+\section{Multi-Agent Module Architecture}\label{sec:modules}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/fig_architecture.pdf}
+\caption{Multi-agent module architecture}\label{fig:modules}
+\end{figure}
+Fig.~\ref{fig:modules} shows the four modules of the intelligence layer.
+\begin{itemize}
+\item \textbf{Module 1, Parallel Analysis:} a microsecond keyword safety net, a safety screener, a signals analyser (mood, sarcasm, themes, intent) and a scope guardrail run concurrently on each message.
+\item \textbf{Module 2, Triage Engine:} a deterministic safety floor, the graduated escalation policy and a triage reasoning agent decide one of four care actions: continue, offer resources, suggest a professional or immediate human handoff.
+\item \textbf{Module 3, Composition and Review:} hybrid retrieval supplies counselling passages, the response composer writes the reply and the reply critic approves or revises it.
+\item \textbf{Module 4, Clinician Handoff:} the consent gate, the priority escalation queue and the referral brief connect the member to a clinician.
+\end{itemize}
+
+\section{Data Flow Diagram}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{diagrams/d_dfd.pdf}
+\caption{Data flow diagram (level 1)}\label{fig:dfd}
+\end{figure}
+The data flow diagram in Fig.~\ref{fig:dfd} shows how a message becomes a reply or a handoff.
+\begin{enumerate}[label=\arabic*.]
+\item \textbf{Analyse message (1.0):} the member's message is screened by the analysis agents, which send prompts to the inference service and produce risk and signal estimates.
+\item \textbf{Decide level of care (2.0):} the triage process combines these estimates into a care action, or raises an escalation.
+\item \textbf{Compose and review reply (3.0):} the composer reads the member's history and mention count from the profile cards (D2) and counselling passages from the vector store (D3), and the reviewed reply is stored with the conversation (D1) and returned to the member.
+\item \textbf{Hand off to clinician (4.0):} escalations are recorded (D4) and the clinician receives an alert with a referral brief; any access to member data is checked against consent.
+\end{enumerate}
+
+\section{Workflow of a Conversation Turn}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{diagrams/d_workflow.pdf}
+\caption{Workflow of one conversation turn}\label{fig:workflow}
+\end{figure}
+Fig.~\ref{fig:workflow} shows the decisions taken for each message. A plain greeting takes a fast path with a single model call. Every other message is analysed in parallel; imminent danger or a third mention of suicidal ideation leads directly to the fixed crisis reply and a high priority escalation, while a first or second mention leads to gentle engagement and a quiet flag. All other turns pass through triage, grounded composition and critic review before the reply and the agent trace are returned.
+
+\section{Use Case Diagram}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{diagrams/d_usecase.pdf}
+\caption{Use case diagram}\label{fig:usecase}
+\end{figure}
+Fig.~\ref{fig:usecase} shows the three actors. Members chat, manage their profile card, take check-ins, build a safety plan, practise skills, book consultations and share data with consent. Clinicians review the priority queue, read referral briefs, take over live conversations and confirm appointments. Administrators verify clinicians and monitor the safety audit.
+
+\section{Sequence Diagram}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{diagrams/d_sequence.pdf}
+\caption{Sequence diagram of a conversation turn}\label{fig:sequence}
+\end{figure}
+Fig.~\ref{fig:sequence} shows the interaction between components during one turn. The server saves the message, loads the profile and runs the agent graph, which streams live progress to the interface as each agent starts and finishes. The reply and its analysis are saved, and when the turn is flagged the server creates or raises a queue item, alerts clinicians and attaches the referral brief. The profile card is updated in the background after the reply has been sent.
+
+\section{Graduated Escalation State Diagram}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{diagrams/d_states.pdf}
+\caption{Graduated escalation of suicidal ideation}\label{fig:states}
+\end{figure}
+Fig.~\ref{fig:states} shows how the response to suicidal ideation is graduated. Mentions are counted per member over a rolling window of seven days. The first mention leads to gentle engagement without helplines and a low priority flag, the second adds one gentle mention of support and raises the priority to medium, and the third escalates fully. Imminent danger, meaning a plan, a means, a timeline or a request for a method, escalates immediately from any state.
+
+\section{Database Design}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{diagrams/d_database.pdf}
+\caption[Database design]{Database design (main collections). Every per-member collection references users.}\label{fig:db}
+\end{figure}
+The document database, shown in Fig.~\ref{fig:db}, stores users, their sessions and messages, with each agent message carrying its analysis (mood, risk level, risk stage and triage action). Profile cards hold the rolling summary, key facts, risk history and the timestamps of ideation mentions. Escalations and appointments carry the referral brief, consents record who may access a member's data, and access logs record every such access.
+
+\section{Summary}
+The design separates presentation, application, intelligence and data concerns into clear layers, and divides the intelligence layer into four modules with distinct responsibilities. Key design decisions include:
+\begin{itemize}
+\item Deterministic safety rules that models can strengthen but never weaken.
+\item Parallel analysis and a fast path for greetings to keep replies quick.
+\item Grounded composition with a second agent review of every reply.
+\item Graduated escalation with a priority queue and referral briefs for clinicians.
+\item Consent based data sharing with a complete audit trail.
+\end{itemize}

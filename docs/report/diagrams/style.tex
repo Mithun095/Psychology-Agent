@@ -1,0 +1,14 @@
+\usepackage{newtxtext}
+\usetikzlibrary{positioning,fit,arrows.meta,calc,shapes.geometric,shapes.multipart,backgrounds}
+\definecolor{m1}{HTML}{2A78D6}\definecolor{m2}{HTML}{EB6834}
+\definecolor{m3}{HTML}{1BAF7A}\definecolor{m4}{HTML}{6250D6}\definecolor{inf}{HTML}{6B6B6B}
+\tikzset{
+  box/.style={draw=#1, fill=#1!8, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.62cm, inner sep=3pt},
+  box/.default=inf,
+  layer/.style={draw=#1, line width=0.8pt, rounded corners=4pt, inner sep=7pt},
+  lt/.style={font=\footnotesize, text=#1},
+  arr/.style={-{Stealth[length=4.5pt]}, line width=0.65pt, draw=black!70},
+  dsh/.style={-{Stealth[length=4.5pt]}, line width=0.55pt, dashed, draw=black!55},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt},
+}
+\hyphenpenalty=10000

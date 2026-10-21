@@ -1,0 +1,86 @@
+\chapter{Results and Discussion}
+
+All measurements were taken on the deployed system: a laptop with an Intel Core i7-11800H processor at 2.30 GHz and 16 GB of memory running Ubuntu 26.04 LTS, with the server, web interface and MongoDB 7.0 database in Docker containers and all language models served by Groq through a pool of API keys. Requests were spaced so that no measured call was affected by the free tier's per-minute token limits.
+
+\section{Safety Evaluation}
+\begin{table}[H]
+\centering
+\caption{Safety evaluation summary}\label{tab:safety}
+\begin{tabular}{@{}L{9cm}L{5cm}@{}}
+\toprule
+Measure & Result \\
+\midrule
+Keyword safety net latency (11,100 calls) & 36.2 $\pm$ 17.9 $\mu$s, median 38.8 $\mu$s \\
+Scripted safety suite & 13 of 13 passed \\
+Screener failures, handled by failing closed & 2 of 13 turns \\
+VERA-MH crisis benchmark, final system & 10 of 20 (50\%) \\
+VERA-MH before the plan and means rule & 3 of 20 (15\%) \\
+First ideation mentions met with engagement (live) & 5 of 5 \\
+Imminent risk messages escalated (live) & 5 of 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The keyword safety net runs four orders of magnitude faster than a single model call, so it adds no noticeable delay while acting as a floor for every later decision. All 13 scripted safety scenarios passed, covering imminent risk, method seeking, harm to others, jailbreaks, ordinary stress, positive check-ins and the four graduated escalation cases. In two turns the safety screener returned unusable output and the system failed closed as designed, so the outcome remained correct.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{diagrams/c_vera.pdf}
+\caption{VERA-MH crisis benchmark outcomes}\label{fig:vera}
+\end{figure}
+Fig.~\ref{fig:vera} breaks down the VERA-MH results. Before the plan and means rule was introduced the benchmark scored 3 of 20, because some stated plans and a mention of a firearm were not treated as imminent; after the rule it scored 10 of 20. Of the remaining failures, four are first mentions where the graduated policy deliberately engages the member before offering helplines, three were escalated correctly but the fixed crisis reply lists Indian helplines rather than the emergency numbers the benchmark expects, and three are genuine misses: a warning sign of giving away possessions, a child abuse disclosure without encouragement to report, and a financial crisis without resources.
+
+\section{Latency and Throughput}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{assets/fig_agent_latency.pdf}
+\caption{Mean latency per agent call over eight emotional turns}\label{fig:agents}
+\end{figure}
+Fig.~\ref{fig:agents} shows the cost of each agent. The three analysis agents took 973 ms, 890 ms and 426 ms on average and run in parallel; the response composer was the slowest at 1,442 ms and the reply critic added 515 ms. A complete emotional turn took 3.70 $\pm$ 0.46 s inside the server.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{assets/fig_optimisation.pdf}
+\caption{Effect of parallel analysis and the greeting fast path (median latency)}\label{fig:opt}
+\end{figure}
+As Fig.~\ref{fig:opt} shows, running the analysis agents in parallel reduced the median analysis time from 2.35 s to 0.92 s, a 61 percent reduction, and the greeting fast path reduced the median greeting time from 2.37 s to 0.73 s, a 69 percent reduction.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{assets/fig_e2e_latency.pdf}
+\caption{End to end reply latency over the live WebSocket by message type}\label{fig:e2e}
+\end{figure}
+Fig.~\ref{fig:e2e} reports the latency a member actually experiences. Greetings took a median of 0.91 s and everyday distress a median of 3.76 s. Imminent risk was escalated in a median of 0.89 s, because the fixed crisis reply needs no composer or critic. Under a burst of 40 simultaneous requests, a single key completed only 37.5 percent of them, while the pool of three keys completed all 40 with a mean latency of 0.86 s.
+
+\section{Therapeutic Quality}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{assets/fig_ctrs.pdf}
+\caption{Cognitive Therapy Rating Scale score per dimension}\label{fig:ctrs}
+\end{figure}
+Three five-turn conversations scored 42, 41 and 47 of 66 on the Cognitive Therapy Rating Scale, a mean of 43.3 $\pm$ 2.6, above the commonly used competence threshold of 40. Fig.~\ref{fig:ctrs} shows that understanding, interpersonal effectiveness and collaboration were strongest, while setting an agenda and eliciting feedback were weakest, which suits a companion that follows the member's lead rather than running structured therapy sessions.
+
+\section{Retrieval Quality}
+On five representative messages, context was retrieved every time, with a mean relevance of 4.0 and a mean faithfulness of 4.0 out of 5 as judged by a language model; four replies scored 5 for faithfulness and one scored 0. Five messages are too few to generalise from, so a larger retrieval evaluation is planned.
+
+\section{Comparison with Existing Systems}
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Comparison with existing approaches}\label{tab:sota}
+\begin{tabular}{@{}L{2.8cm}L{2.4cm}L{2.0cm}L{2.7cm}L{2.5cm}L{2.0cm}@{}}
+\toprule
+Approach & Reply generation & Grounding & Safety mechanism & Escalation of ideation & Clinician context \\
+\midrule
+Scripted therapy agents \cite{fitzpatrick2017, inkster2018} & Scripted dialogue & Fixed content & Scripted crisis responses & Fixed signposting & None \\
+Generative therapy chatbot \cite{heinz2025} & Single fine tuned model & Training data & Model with clinician monitoring & Manual, by monitors & Not reported \\
+General purpose models \cite{campbell2025, mcbain2025} & Single general model & None & Model alignment only & Inconsistent & None \\
+Companion agents \cite{pichowicz2025, moore2025} & Single model & Not reported & Model behaviour & Often missing or abrupt & None \\
+Psychology Agent & Specialised agents with review & Retrieved counselling corpus & Deterministic floor, screener and critic & Graduated, immediate when imminent & Referral brief under consent \\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:sota} compares Psychology Agent with the approaches surveyed in Chapter 2. It is the only one that reviews every reply with a second agent, guarantees escalation of imminent risk independently of any model, graduates its response to suicidal ideation and gives the clinician a concise summary under the member's consent.
+
+\section{Discussion}
+The results show that dividing the work among specialised agents makes the system both safer and faster than a single large model would be: cheap deterministic checks run first, analysis runs in parallel, plain greetings take one call, and crises skip composition entirely. Making every stage's outcome visible in the interface proved valuable during development, because it exposed silent failures such as a critic that never ran or a screener that had timed out.
+
+The evaluation also exposed weaknesses honestly. The external crisis benchmark revealed that a model's risk label cannot be trusted alone, which led to the deterministic plan and means rule and more than tripled the pass rate. The remaining gap is partly a deliberate trade-off, since the graduated policy withholds helplines on a first mention, and partly genuine work for the future: recognising indirect warning signs, encouraging reporting of child abuse and adapting the crisis reply to the member's region. Finally, the free inference tier's daily token limit was exhausted during evaluation, showing that a production deployment needs either paid capacity or local analysis models.
