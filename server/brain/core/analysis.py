@@ -239,6 +239,7 @@ async def analyze_signals(message: str, history=None) -> MessageSignals:
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ signals analyzer error: {e}")
+        trace.stage("signals", "unavailable", "signals analyzer unavailable → neutral defaults")
         return MessageSignals()
 
 

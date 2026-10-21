@@ -162,7 +162,7 @@ async def decide(
     if (not settings.enable_llm_triage or benign) and not supervisor_feedback:
         trace.stage("triage", "deterministic",
                     "benign turn → deterministic triage (skipped LLM for speed)" if benign else "LLM triage disabled")
-        return TriageDecision(action=floor, rationale="Deterministic triage.", confidence=0.6)
+        return TriageDecision(action=floor, rationale="No risk signals — an ordinary conversation, so Aria just keeps listening.", confidence=0.6)
 
     try:
         with trace.label("triage"):
@@ -199,7 +199,7 @@ async def decide(
     except Exception as e:  # noqa: BLE001
         print(f"⚠ triage agent error: {e}")
         trace.stage("triage", "fallback", "triage agent unavailable → deterministic floor")
-        return TriageDecision(action=floor, rationale="Deterministic triage (LLM unavailable).", confidence=0.6)
+        return TriageDecision(action=floor, rationale="Decided by Aria's built-in safety rules (the triage agent was unavailable).", confidence=0.6)
 
     # Clamp: the reasoning agent may raise care, never lower it below the floor.
     final = _max_action(floor, decision.action)
