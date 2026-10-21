@@ -8,6 +8,7 @@
 
 | Feature | Effort | Notes |
 |---|---|---|
+| Token streaming of the reply | M | Deliberately not done: every composed reply is now critic-reviewed, and streaming an unreviewed draft is the wrong trade for a mental-health product. Revisit as "stream after critic approval", or stream only on the benign fast path where the critic is skipped. |
 | PII de-identification before LLM calls | L | Detect/tokenise PII/PHI before any prompt leaves the process; re-identify on return; log only de-identified text. Deferred for speed, but required for HIPAA posture. |
 | Encryption-at-rest + data-retention policy | M | MongoDB Atlas / field-level encryption for transcripts and profiles; explicit auto-purge windows. Infrastructure change, not in codebase. |
 | Citation-enforced grounding | M | Composer must cite which retrieved passage supports each clinical claim; surface citations in UI and trace. Reduces hallucination risk. |
