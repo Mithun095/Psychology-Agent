@@ -1,0 +1,26 @@
+\documentclass[tikz,border=4pt]{standalone}\input{style}
+\tikzset{uc/.style={ellipse, draw=m1, fill=m1!6, font=\footnotesize, align=center, minimum width=3.6cm, minimum height=0.75cm, inner sep=1pt},
+ actor/.pic={\draw[line width=0.7pt] (0,0) circle (0.18) (0,-0.18)--(0,-0.75) (-0.32,-0.38)--(0.32,-0.38) (0,-0.75)--(-0.25,-1.1) (0,-0.75)--(0.25,-1.1);}}
+\begin{document}\begin{tikzpicture}
+\pic at (0,-1.4) {actor}; \node[font=\footnotesize] (am) at (0,-2.75) {Member};
+\pic at (11.6,-1.4) {actor}; \node[font=\footnotesize] (ac) at (11.6,-2.75) {Clinician};
+\pic at (11.6,-6.4) {actor}; \node[font=\footnotesize] (aa) at (11.6,-7.75) {Admin};
+\node[uc] (u1) at (4,0.6) {Chat by text or voice};
+\node[uc] (u2) at (4,-0.5) {View own profile card};
+\node[uc] (u3) at (4,-1.6) {Take a screener check-in};
+\node[uc] (u4) at (4,-2.7) {Build a safety plan};
+\node[uc] (u5) at (4,-3.8) {Practise a coping skill};
+\node[uc] (u6) at (4,-4.9) {Book a consultation};
+\node[uc] (u7) at (4,-6.0) {Share data with consent};
+\node[uc] (c1) at (7.8,0.0) {Review priority queue};
+\node[uc] (c2) at (7.8,-1.1) {Read referral brief};
+\node[uc] (c3) at (7.8,-2.2) {Take over a live chat};
+\node[uc] (c4) at (7.8,-3.3) {Confirm appointments};
+\node[uc] (a1) at (7.8,-6.0) {Verify clinicians};
+\node[uc] (a2) at (7.8,-7.1) {Monitor safety audit};
+\node[draw=black!50, rounded corners=4pt, fit=(u1)(u7)(c1)(a2), inner sep=8pt, label={[font=\footnotesize]above:Psychology Agent}] {};
+\foreach \u in {u1,u2,u3,u4,u5,u6,u7} \draw[black!60] (0.35,-1.6) -- (\u.west);
+\foreach \u in {c1,c2,c3,c4} \draw[black!60] (11.25,-1.6) -- (\u.east);
+\foreach \u in {a1,a2} \draw[black!60] (11.25,-6.6) -- (\u.east);
+\draw[dsh] (u6.east) -- ++(0.9,0) |- node[lbl, pos=0.3, right, font=\tiny]{includes brief} (c2.west);
+\end{tikzpicture}\end{document}

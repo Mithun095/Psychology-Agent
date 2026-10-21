@@ -1,0 +1,33 @@
+\documentclass[tikz,border=4pt]{standalone}\input{style}
+\tikzset{term/.style={rounded rectangle, draw=black!70, fill=black!5, font=\footnotesize, minimum height=0.65cm, inner xsep=8pt},
+ step/.style={box=#1, text width=3.6cm}, step/.default=m1,
+ dec/.style={diamond, aspect=2.4, draw=m2, fill=m2!8, font=\footnotesize, align=center, inner sep=1pt, text width=2.4cm}}
+\usetikzlibrary{shapes.misc}
+\begin{document}\begin{tikzpicture}[node distance=0.42cm]
+\node[term] (s) {Member sends a message};
+\node[step, below=of s] (n) {Authenticate, save message, start memory and knowledge retrieval};
+\node[dec, below=of n] (g) {Plain greeting and recent turns clear?};
+\node[step=m3, right=1.2cm of g] (fg) {Fast composer writes one short reply};
+\node[step, below=of g] (a) {Run keyword net, safety screener, signals analyser and scope guardrail in parallel};
+\node[dec, below=of a] (im) {Imminent danger, or third ideation mention?};
+\node[step=m4, right=1.2cm of im] (esc) {Fixed crisis reply with helplines; high priority escalation and referral brief};
+\node[dec, below=of im] (id) {Suicidal ideation, first or second mention?};
+\node[step=m4, right=1.2cm of id] (eng) {Engage gently and ask about safety; low or medium priority flag};
+\node[step=m2, below=of id] (t) {Triage: safety floor, plus reasoning agent at medium risk and above};
+\node[step=m3, below=of t] (c) {Response composer writes a grounded reply};
+\node[step=m3, below=of c] (r) {Reply critic approves or revises; care wording is never dropped};
+\node[step, below=of r] (o) {Save reply and analysis; update profile card in background};
+\node[term, below=of o] (e) {Reply and agent trace shown to member};
+\draw[arr] (s)--(n); \draw[arr] (n)--(g);
+\draw[arr] (g)--node[lbl,above]{yes}(fg);
+\draw[arr] (g)--node[lbl,right]{no}(a);
+\draw[arr] (a)--(im);
+\draw[arr] (im)--node[lbl,above]{yes}(esc);
+\draw[arr] (im)--node[lbl,right]{no}(id);
+\draw[arr] (id)--node[lbl,above]{yes}(eng);
+\draw[arr] (id)--node[lbl,right]{no}(t);
+\draw[arr] (t)--(c); \draw[arr] (c)--(r); \draw[arr] (r)--(o); \draw[arr] (o)--(e);
+\draw[arr] (eng.south) |- (c.east);
+\draw[arr] (fg.east) -- ++(0.9,0) |- ([yshift=4pt]o.east);
+\draw[arr] (esc.east) -- ++(0.45,0) |- ([yshift=-4pt]o.east);
+\end{tikzpicture}\end{document}

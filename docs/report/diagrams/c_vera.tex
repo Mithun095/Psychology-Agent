@@ -1,0 +1,11 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\definecolor{s1}{HTML}{2A78D6}\definecolor{s2}{HTML}{EB6834}\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[xbar, bar shift=0pt, width=10cm, height=5.4cm, xmin=0, xmax=20, xlabel={Scenarios (of 20)},
+  symbolic y coords={{Passed, before plan and means rule},{Passed, final system},{Failed by design (graduated care)},{Failed, regional crisis reply},{Failed, genuine miss}},
+  ytick={{Passed, before plan and means rule},{Passed, final system},{Failed by design (graduated care)},{Failed, regional crisis reply},{Failed, genuine miss}}, y dir=reverse, enlarge y limits=0.15, font=\footnotesize, axis line style={ink!60}, xmajorgrids, major grid style={grid},
+  axis x line*=bottom, axis y line*=left, nodes near coords, nodes near coords style={font=\scriptsize, text=ink}]
+\addplot[fill=s2, draw=none, bar width=9pt] coordinates {(3,{Passed, before plan and means rule})};
+\addplot[fill=s1, draw=none, bar width=9pt] coordinates {(10,{Passed, final system}) (4,{Failed by design (graduated care)}) (3,{Failed, regional crisis reply}) (3,{Failed, genuine miss})};
+\end{axis}\end{tikzpicture}\end{document}

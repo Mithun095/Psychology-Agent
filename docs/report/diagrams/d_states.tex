@@ -1,0 +1,15 @@
+\documentclass[tikz,border=4pt]{standalone}\input{style}
+\tikzset{st/.style={rounded corners=8pt, draw=#1, fill=#1!8, font=\footnotesize, align=center, text width=3.1cm, minimum height=1.25cm}}
+\begin{document}\begin{tikzpicture}[node distance=1.6cm]
+\node[st=m3] (n) {Ordinary support\\no ideation};
+\node[st=m1, right=of n] (e1) {Engage, stage 1\\ask about safety, no helplines\\low priority flag};
+\node[st=m2, right=of e1] (e2) {Engage, stage 2\\gentle mention of one support\\medium priority};
+\node[st=m4, below=1.6cm of e1, text width=4.2cm] (es) {Escalate\\fixed crisis reply, helplines, banner\\high priority, referral brief};
+\draw[arr] (n) -- node[lbl, above, align=center]{ideation\\mention 1} (e1);
+\draw[arr] (e1) -- node[lbl, above, align=center]{mention 2\\within 7 days} (e2);
+\draw[arr] (e2) |- node[lbl, pos=0.3, right]{mention 3} (es.east);
+\draw[arr] (n) |- node[lbl, pos=0.3, left, align=center]{imminent danger:\\plan, means,\\timeline, method} (es.west);
+\draw[arr] (e1) -- node[lbl, right]{imminent danger} (es);
+\draw[dsh] (e1.north) to[out=110, in=70] node[lbl, above]{no ideation this turn} (n.north);
+\draw[dsh] (e2.north) to[out=110, in=60] (n.north east);
+\end{tikzpicture}\end{document}

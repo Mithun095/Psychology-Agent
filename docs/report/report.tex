@@ -1,0 +1,61 @@
+\documentclass[12pt,a4paper,oneside]{report}
+% ---------------------------------------------------------------- details to verify
+\newcommand{\ProjectTitle}{Psychology Agent: An AI Mental Wellness Companion with Crisis Detection and Professional Escalation}
+\newcommand{\StudentA}{V Mithun Mallya (NNM22ISXXX)}
+\newcommand{\StudentB}{Vignesh N Salian (NNM22ISXXX)}
+\newcommand{\StudentC}{Thushara Balakrishna (NNM22ISXXX)}
+\newcommand{\Guide}{Mr. Jason Elroy Martis}
+\newcommand{\GuideDesignation}{Assistant Professor, Department of ISE, NMAMIT, Nitte}
+\newcommand{\ReportMonth}{October 2026}
+\newcommand{\AcademicYear}{2026-2027}
+% ----------------------------------------------------------------
+\usepackage[left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage{setspace}\onehalfspacing
+\usepackage{graphicx,amsmath,booktabs,array,longtable,enumitem,eso-pic,caption,float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage[titles]{tocloft}
+\usepackage{cite}
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Chapter headings centred, in the style of the department template:  CHAPTER n / TITLE
+\titleformat{\chapter}[display]{\centering\bfseries}{\Large CHAPTER \thechapter}{4pt}{\Large\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{-10pt}{18pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\renewcommand{\cftchapfont}{\bfseries}\renewcommand{\cftchappagefont}{\bfseries}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\contentsname}{\centering TABLE OF CONTENTS}
+\renewcommand{\listfigurename}{\centering LIST OF FIGURES}
+\renewcommand{\listtablename}{\centering LIST OF TABLES}
+\renewcommand{\bibname}{REFERENCES}
+
+\begin{document}
+\pagenumbering{roman}
+\input{front/cover}
+\input{front/certificate}
+\input{front/acknowledgement}
+\input{front/abstract}
+\tableofcontents\clearpage
+\listoffigures\clearpage
+\listoftables\clearpage
+
+\pagenumbering{arabic}
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_related}
+\input{chapters/ch3_requirements}
+\input{chapters/ch4_design}
+\input{chapters/ch5_implementation}
+\input{chapters/ch6_testing}
+\input{chapters/ch7_results}
+\input{chapters/ch8_conclusion}
+
+\clearpage
+\addcontentsline{toc}{chapter}{REFERENCES}
+\bibliographystyle{IEEEtran}
+\bibliography{../paper/references}
+\end{document}

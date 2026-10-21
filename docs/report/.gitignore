@@ -1,0 +1,13 @@
+*.aux
+*.log
+*.toc
+*.lof
+*.lot
+*.out
+*.bbl
+*.blg
+pv/
+diagrams/pv_*.png
+diagrams/*.aux
+diagrams/*.log
+report.pdf
