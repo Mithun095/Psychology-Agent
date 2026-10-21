@@ -235,7 +235,7 @@ export default function ProDashboard() {
                         <div className={cx('max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed',
                           m.sender_type === 'user' && 'bg-canvas text-ink',
                           m.sender_type === 'agent' && 'border border-line bg-surface text-muted',
-                          m.sender_type === 'professional' && 'bg-primary text-white')}>
+                          m.sender_type === 'professional' && 'bg-primary text-on-primary')}>
                           {m.sender_type === 'agent' && <div className="mb-0.5 text-[10px] uppercase tracking-wide text-muted">Aria</div>}
                           {m.content}
                         </div>

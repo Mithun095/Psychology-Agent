@@ -2,19 +2,112 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Themes: colour tokens as bare RGB channels so Tailwind opacity modifiers
+   (bg-ink/5, border-mind/30) keep working. data-theme is set before paint by
+   the script in _document.tsx; "auto" follows prefers-color-scheme.
+   Token meanings are strict: signal = crisis only, warm = human handoff,
+   mind = the thinking agents. Every pair here was checked for WCAG AA. */
 @layer base {
+  :root, [data-theme='sage'] {
+    --canvas: 237 242 239;
+    --surface: 255 255 255;
+    --ink: 19 35 30;
+    --muted: 79 98 91;
+    --line: 211 222 216;
+    --primary: 20 121 106;
+    --primary-soft: 220 239 234;
+    --primary-deep: 13 90 79;
+    --on-primary: 255 255 255;
+    --mind: 94 79 198;
+    --mind-soft: 236 234 251;
+    --warm: 156 93 27;
+    --warm-soft: 251 238 223;
+    --warm-deep: 107 63 18;
+    --signal: 177 68 56;
+    --signal-soft: 251 234 231;
+    --scrim: 19 35 30;
+    --accent: 199 240 229;
+    color-scheme: light;
+  }
+  [data-theme='dawn'] {
+    --canvas: 246 241 234;
+    --surface: 255 253 250;
+    --ink: 42 33 28;
+    --muted: 106 90 80;
+    --line: 230 220 208;
+    --primary: 47 107 122;
+    --primary-soft: 223 236 239;
+    --primary-deep: 31 78 90;
+    --on-primary: 255 255 255;
+    --mind: 115 84 181;
+    --mind-soft: 239 233 248;
+    --warm: 147 83 26;
+    --warm-soft: 247 232 214;
+    --warm-deep: 101 56 18;
+    --signal: 166 61 51;
+    --signal-soft: 246 225 221;
+    --scrim: 42 33 28;
+    --accent: 212 236 241;
+    color-scheme: light;
+  }
+  [data-theme='night'] {
+    --canvas: 15 23 21;
+    --surface: 23 34 31;
+    --ink: 227 235 231;
+    --muted: 154 172 165;
+    --line: 42 56 51;
+    --primary: 111 203 183;
+    --primary-soft: 23 58 51;
+    --primary-deep: 168 227 213;
+    --on-primary: 11 31 26;
+    --mind: 169 157 240;
+    --mind-soft: 38 34 69;
+    --warm: 227 168 103;
+    --warm-soft: 58 42 24;
+    --warm-deep: 240 200 148;
+    --signal: 240 138 126;
+    --signal-soft: 61 31 28;
+    --scrim: 0 0 0;
+    --accent: 11 31 26;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-theme='auto'] {
+      --canvas: 15 23 21;
+      --surface: 23 34 31;
+      --ink: 227 235 231;
+      --muted: 154 172 165;
+      --line: 42 56 51;
+      --primary: 111 203 183;
+      --primary-soft: 23 58 51;
+      --primary-deep: 168 227 213;
+      --on-primary: 11 31 26;
+      --mind: 169 157 240;
+      --mind-soft: 38 34 69;
+      --warm: 227 168 103;
+      --warm-soft: 58 42 24;
+      --warm-deep: 240 200 148;
+      --signal: 240 138 126;
+      --signal-soft: 61 31 28;
+      --scrim: 0 0 0;
+      --accent: 11 31 26;
+      color-scheme: dark;
+    }
+  }
+
   * { box-sizing: border-box; }
   html, body, #__next { min-height: 100%; }
   body {
     @apply bg-canvas text-ink font-sans antialiased;
     font-feature-settings: 'cv02', 'cv11', 'ss01';
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
-  ::selection { background: rgba(106, 91, 208, 0.18); }
+  ::selection { background: rgb(var(--mind) / 0.22); }
 
   /* Visible keyboard focus everywhere. */
   :focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(20, 121, 106, 0.30);
+    box-shadow: 0 0 0 3px rgb(var(--primary) / 0.35);
     border-radius: 0.5rem;
   }
 }
@@ -33,13 +126,13 @@
   /* Soft ambient wash behind hero / auth screens. */
   .ambient {
     background:
-      radial-gradient(60% 50% at 18% 12%, rgba(20, 121, 106, 0.10), transparent 70%),
-      radial-gradient(55% 45% at 88% 8%, rgba(106, 91, 208, 0.10), transparent 70%),
-      radial-gradient(70% 60% at 75% 95%, rgba(190, 116, 38, 0.06), transparent 70%);
+      radial-gradient(60% 50% at 18% 12%, rgb(var(--primary) / 0.10), transparent 70%),
+      radial-gradient(55% 45% at 88% 8%, rgb(var(--mind) / 0.10), transparent 70%),
+      radial-gradient(70% 60% at 75% 95%, rgb(var(--warm) / 0.06), transparent 70%);
   }
   .scroll-soft::-webkit-scrollbar { width: 10px; height: 10px; }
-  .scroll-soft::-webkit-scrollbar-thumb { background: #CBD8D2; border-radius: 9999px; border: 3px solid transparent; background-clip: content-box; }
-  .scroll-soft::-webkit-scrollbar-thumb:hover { background: #AEC1BA; background-clip: content-box; }
+  .scroll-soft::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 9999px; border: 3px solid transparent; background-clip: content-box; }
+  .scroll-soft::-webkit-scrollbar-thumb:hover { background: rgb(var(--muted) / 0.5); background-clip: content-box; }
 }
 
 @media (prefers-reduced-motion: reduce) {

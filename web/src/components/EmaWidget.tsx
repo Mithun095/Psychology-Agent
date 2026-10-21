@@ -59,7 +59,7 @@ export function EmaWidget({ onComplete }: { onComplete: () => void }) {
           <button 
             key={val}
             onClick={() => setScore(val)}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-[14px] font-medium transition-colors ${score === val ? 'bg-primary text-white border-primary' : 'bg-surface hover:bg-surface-hover text-ink border border-line'}`}
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-[14px] font-medium transition-colors ${score === val ? 'bg-primary text-on-primary border-primary' : 'bg-surface hover:bg-ink/5 text-ink border border-line'}`}
           >
             {val}
           </button>

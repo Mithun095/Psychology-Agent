@@ -7,20 +7,23 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Calm clinical palette — a breathable sage-tinted light world.
-        canvas: '#EDF2EF',
-        surface: '#FFFFFF',
-        ink: '#13231E',
-        muted: '#5E6E68',
-        line: '#DCE6E1',
+        // Theme tokens live in globals.css (sage / dawn / night).
+        canvas: 'rgb(var(--canvas) / <alpha-value>)',
+        surface: 'rgb(var(--surface) / <alpha-value>)',
+        ink: 'rgb(var(--ink) / <alpha-value>)',
+        muted: 'rgb(var(--muted) / <alpha-value>)',
+        line: 'rgb(var(--line) / <alpha-value>)',
+        scrim: 'rgb(var(--scrim) / <alpha-value>)',
+        accent: 'rgb(var(--accent) / <alpha-value>)',
         // Trust / actions
-        primary: { DEFAULT: '#14796A', soft: '#D7EAE4', deep: '#0E5A4F' },
+        primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', soft: 'rgb(var(--primary-soft) / <alpha-value>)', deep: 'rgb(var(--primary-deep) / <alpha-value>)' },
+        'on-primary': 'rgb(var(--on-primary) / <alpha-value>)',
         // The thinking agents (cognition) — the orchestration accent
-        mind: { DEFAULT: '#6A5BD0', soft: '#E7E3F8' },
+        mind: { DEFAULT: 'rgb(var(--mind) / <alpha-value>)', soft: 'rgb(var(--mind-soft) / <alpha-value>)' },
         // Human handoff
-        warm: { DEFAULT: '#BE7426', soft: '#F6E9D6' },
+        warm: { DEFAULT: 'rgb(var(--warm) / <alpha-value>)', soft: 'rgb(var(--warm-soft) / <alpha-value>)', deep: 'rgb(var(--warm-deep) / <alpha-value>)' },
         // Crisis only
-        signal: { DEFAULT: '#B14438', soft: '#F6E2DE' },
+        signal: { DEFAULT: 'rgb(var(--signal) / <alpha-value>)', soft: 'rgb(var(--signal-soft) / <alpha-value>)' },
       },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
@@ -33,9 +36,9 @@ module.exports = {
         '3xl': '1.75rem',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(19,35,30,0.04), 0 8px 24px -12px rgba(19,35,30,0.12)',
-        lift: '0 2px 4px rgba(19,35,30,0.06), 0 18px 40px -16px rgba(19,35,30,0.20)',
-        focus: '0 0 0 3px rgba(20,121,106,0.25)',
+        card: '0 1px 2px rgb(var(--scrim) / 0.04), 0 8px 24px -12px rgb(var(--scrim) / 0.14)',
+        lift: '0 2px 4px rgb(var(--scrim) / 0.06), 0 18px 40px -16px rgb(var(--scrim) / 0.24)',
+        focus: '0 0 0 3px rgb(var(--primary) / 0.3)',
       },
       keyframes: {
         rise: { '0%': { opacity: '0', transform: 'translateY(8px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },

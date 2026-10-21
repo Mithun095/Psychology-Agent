@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react';
 import { Shell } from '../components/Shell';
 import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
-import { AgentOrchestra } from '../components/AgentOrchestra';
+import { AgentOrchestra, liveLabel } from '../components/AgentOrchestra';
 import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
@@ -9,7 +9,7 @@ import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
 import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, getHistory, getSkillModules, sendChatMessage, Trace } from '../lib/api';
-import type { DbtModule, SuggestedSkill } from '../lib/api';
+import type { DbtModule, LiveStages, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 // serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
@@ -35,6 +35,8 @@ export default function ChatPage() {
   const [reconnecting, setReconnecting] = useState(false);
   const [fatal, setFatal] = useState('');
   const [trace, setTrace] = useState<Trace | undefined>();
+  // Per-agent status streamed over the socket while the current turn runs.
+  const [live, setLive] = useState<LiveStages>({});
   const [insight, setInsight] = useState<Insight>({});
   const [escalated, setEscalated] = useState(false);
   const [humanControlled, setHumanControlled] = useState(false);
@@ -95,7 +97,11 @@ export default function ChatPage() {
       // The server fans out to every socket this user has open; ignore other tabs' sessions.
       if (data.session_id && data.session_id !== sessionRef.current) return;
       const type = data.type as string;
-      if (type === 'agent_message') {
+      if (type === 'agent_progress') {
+        const agent = String(data.agent || ''), status = String(data.status || '');
+        // A late "done" must not overwrite a richer outcome (e.g. critic: revised).
+        if (agent) setLive(l => (status === 'done' && l[agent] && l[agent] !== 'running') ? l : { ...l, [agent]: status });
+      } else if (type === 'agent_message') {
         setThinking(false);
         const agentContent = String(data.content || '');
         const msgId = uid();
@@ -232,6 +238,7 @@ export default function ChatPage() {
   };
 
   const deliver = (text: string) => {
+    setTrace(undefined); setLive({});
     let socket = socketRef.current;
     if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
       reconnect(); // for future messages; this one goes over REST
@@ -366,16 +373,16 @@ export default function ChatPage() {
           <div className="scroll-soft flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite" aria-atomic="false">
             {messages.map(m => (
               <div key={m.id} className={cx('flex animate-rise', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
-                <div className={cx('max-w-[82%] rounded-2xl px-4 py-3 text-[14px] leading-relaxed',
-                  m.sender === 'user' && 'bg-primary text-white rounded-br-md',
+                <div className={cx('max-w-[82%] rounded-2xl px-4 py-3 text-[15px] leading-[1.65]',
+                  m.sender === 'user' && 'bg-primary text-on-primary rounded-br-md',
                   m.sender === 'agent' && 'card rounded-bl-md',
-                  m.sender === 'professional' && 'rounded-bl-md border border-warm/30 bg-warm-soft text-[#5e3a10]')}>
+                  m.sender === 'professional' && 'rounded-bl-md border border-warm/30 bg-warm-soft text-warm-deep')}>
                   {m.sender === 'professional' && <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm">Clinician</div>}
                   {m.sender === 'user'
                     ? (
                       <p className="whitespace-pre-wrap">
                         {m.isVoice && (
-                          <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-white/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider align-middle">
+                          <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-on-primary/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider align-middle">
                             <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/></svg>
                             voice
                           </span>
@@ -409,7 +416,12 @@ export default function ChatPage() {
             ))}
             {(thinking || (greetingLoading && !fatal)) && (
               <div className="flex justify-start animate-rise">
-                <div className="card rounded-2xl rounded-bl-md px-4 py-3"><TypingDots /></div>
+                <div className="card flex items-center gap-3 rounded-2xl rounded-bl-md px-4 py-3">
+                  <TypingDots />
+                  {thinking && liveLabel(live) && (
+                    <span key={liveLabel(live)} className="animate-rise text-[13px] text-muted">{liveLabel(live)}</span>
+                  )}
+                </div>
               </div>
             )}
             <div ref={endRef} />
@@ -417,7 +429,7 @@ export default function ChatPage() {
 
           {/* Composer */}
           <div className="mt-3">
-            <div className="card flex items-end gap-2 p-2">
+            <div className="card flex items-end gap-2 p-2 transition-shadow focus-within:border-primary/50 focus-within:shadow-focus">
               <textarea
                 aria-label="Message text"
                 value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
@@ -428,7 +440,7 @@ export default function ChatPage() {
                     : (reconnecting ? 'Reconnecting…' : 'Connecting…')
                 }
                 disabled={!!fatal}
-                className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink placeholder:text-muted/60 focus:outline-none"
+                className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] text-ink placeholder:text-muted/70 focus:outline-none focus-visible:shadow-none"
               />
               <VoiceConversation
                 onTranscript={onTranscript}
@@ -446,7 +458,7 @@ export default function ChatPage() {
 
         {/* Insight rail */}
         <aside className="hidden min-h-0 flex-col gap-4 overflow-y-auto lg:flex">
-          <AgentOrchestra trace={trace} thinking={thinking} />
+          <AgentOrchestra trace={trace} live={live} thinking={thinking} />
           <div className="card p-4">
             <span className="eyebrow">This conversation</span>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -482,7 +494,7 @@ export default function ChatPage() {
       <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} />
       {openSkill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={openSkill.skill.title}>
-          <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setOpenSkill(null)} />
+          <div className="absolute inset-0 bg-scrim/50 backdrop-blur-sm" onClick={() => setOpenSkill(null)} />
           <div ref={skillPanelRef} tabIndex={-1} className="relative max-h-full w-full max-w-xl overflow-y-auto animate-rise focus:outline-none">
             {openModule && openSkillDef ? (
               <SkillExercise

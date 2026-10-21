@@ -58,7 +58,7 @@ export function ConsultModal({ open, onClose, onBooked }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Talk to a real consultant"
       onKeyDown={e => { if (e.key === 'Escape' && !busy) onClose(); }}>
-      <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
+      <div className="absolute inset-0 bg-scrim/50 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
       <div ref={panelRef} tabIndex={-1} className="card relative z-10 w-full max-w-md p-6 animate-rise focus:outline-none">
         <div className="flex items-start justify-between gap-4">
           <div>

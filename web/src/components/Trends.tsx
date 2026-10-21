@@ -58,11 +58,11 @@ export function ScreenerTrend({ results }: { results: ScreenerResult[] }) {
             </div>
             <div className="relative border-b border-line pb-1">
               <svg viewBox={`0 -10 ${width} ${height + 20}`} className="w-full h-16 overflow-visible" preserveAspectRatio="none">
-                <polyline points={pts} fill="none" stroke="#6A5BD0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points={pts} fill="none" className="stroke-mind" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 {timeline.map((r, i) => {
                   const x = (i / (timeline.length - 1)) * width;
                   const y = height - (r.score / maxScore) * height;
-                  return <circle key={i} cx={x} cy={y} r="3" fill="var(--color-surface)" stroke="#6A5BD0" strokeWidth="2" />;
+                  return <circle key={i} cx={x} cy={y} r="3" className="fill-surface stroke-mind" strokeWidth="2" />;
                 })}
               </svg>
               {/* Tooltips/labels roughly aligned */}
