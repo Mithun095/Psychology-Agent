@@ -12,6 +12,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Spinner } from './ui';
 import { getToken } from '../lib/api';
+import { speak, stopSpeaking } from '../lib/tts';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -38,7 +39,7 @@ const LABEL: Record<CVS, string> = {
 };
 
 /* ── Props ─────────────────────────────────────────────────────────────────── */
-export interface AriaReply { text: string; id: string }
+export interface AriaReply { text: string; id: string; mood?: string }
 
 interface Props {
   onTranscript: (text: string) => void;
@@ -104,53 +105,17 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     ctxRef.current?.close().catch(() => {});
     ctxRef.current = null;
     analyserRef.current = null;
-    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    stopSpeaking();
     chunksRef.current = [];
     setBars(Array(BAR_COUNT).fill(0));
   }, []);
 
   /* ── TTS: speak Aria's reply ────────────────────────────────────────────── */
-  const speakAria = useCallback((text: string) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) {
-      setTtsError(true);
-      setC('ready');
-      return;
-    }
-    window.speechSynthesis.cancel();
-
-    const clean = text.replace(/[#*`_~\[\]>]/g, '').replace(/\n+/g, ' ').slice(0, 2500);
-    const u = new SpeechSynthesisUtterance(clean);
-    u.rate  = 1.1;
-    u.pitch = 1.0;
-
+  const speakAria = useCallback((text: string, mood?: string) => {
     // Guard: only transition to 'ready' if still in 'aria'.
-    // The interrupt handler may have already called setC('ready') before onend fires.
-    const done = () => {
-      if (cvsRef.current === 'aria') setC('ready');
-    };
-    u.onend   = done;
-    u.onerror = (e) => {
-      if (e.error !== 'interrupted') setTtsError(true);
-      done();
-    };
-
-    // In Brave (and some Chrome profiles), getVoices() returns [] on the first call.
-    // Calling speak() immediately causes a silent failure. Wait for voices to load.
-    let spoken = false;
-    const doSpeak = () => {
-      if (spoken) return;
-      spoken = true;
-      window.speechSynthesis.speak(u);
-    };
-
-    const voices = window.speechSynthesis.getVoices();
-    if (voices.length > 0) {
-      doSpeak();
-    } else {
-      window.speechSynthesis.addEventListener('voiceschanged', doSpeak, { once: true });
-      // Fallback: try anyway after 600ms even if voiceschanged never fires.
-      setTimeout(doSpeak, 600);
-    }
+    // The interrupt handler may have already called setC('ready') before this resolves.
+    const done = () => { if (cvsRef.current === 'aria') setC('ready'); };
+    speak(text, mood).then(done).catch(() => { setTtsError(true); done(); });
   }, []);
 
   /* ── transcription → send ───────────────────────────────────────────────── */
@@ -230,7 +195,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
           // Cancel TTS first (this fires speakAria's onerror with 'interrupted').
           // We set cvsRef to 'ready' immediately so speakAria's done() guard skips double-set.
           setC('ready');            // cvsRef = 'ready' synchronously before cancel fires callbacks
-          window.speechSynthesis?.cancel();
+          stopSpeaking();
           cancelAnimationFrame(animRef.current);
           mr = null; localChunks = [];
           // useEffect([cvs]) will restart VAD for the new 'ready' cycle
@@ -308,7 +273,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     lastAriaIdRef.current = ariaReply.id;
     if (cvsRef.current === 'waiting' || cvsRef.current === 'aria') {
       setC('aria');
-      speakAria(ariaReply.text);
+      speakAria(ariaReply.text, ariaReply.mood);
     }
   }, [ariaReply, speakAria]);
 

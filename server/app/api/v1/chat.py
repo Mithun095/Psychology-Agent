@@ -10,7 +10,7 @@ import random
 from datetime import datetime
 
 import httpx
-from fastapi import APIRouter, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
+from fastapi import APIRouter, File, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
 from typing import List, Optional
 from pydantic import BaseModel, Field, ValidationError
 
@@ -37,7 +37,7 @@ from app.services.profile import update_profile_after_turn, get_profile
 from app.services.escalation import create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
-from app.utils.ratelimit import chat_limiter, transcribe_limiter, client_ip
+from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter, client_ip
 
 
 router = APIRouter()
@@ -625,6 +625,71 @@ async def transcribe_audio(
                 continue
 
     raise HTTPException(status_code=503, detail="Transcription failed — all Groq keys busy or erroring")
+
+
+# Orpheus vocal direction per detected mood: the reply is delivered the way a caring
+# person would say it — gentle when they're low, calm when they're anxious or angry,
+# brighter when they're doing well.
+_TTS_DIRECTION = {
+    "sad": "[warm] [gently]", "lonely": "[warm] [gently]", "overwhelmed": "[warm] [gently]",
+    "anxious": "[calm] [softly]", "angry": "[calm]", "confused": "[calm] [friendly]",
+    "happy": "[cheerful]", "hopeful": "[warm] [cheerful]", "content": "[friendly]",
+}
+_TTS_MODEL = "canopylabs/orpheus-v1-english"
+_TTS_MAX_CHARS = 200  # Orpheus input cap
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=_TTS_MAX_CHARS)
+    mood: Optional[str] = None
+
+
+@router.post("/speak")
+async def speak_text(
+    body: SpeakRequest,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    """Expressive TTS for one sentence-chunk of Aria's reply (Groq Orpheus, WAV).
+
+    The client splits a reply into <=200-char chunks and plays them in order; on any
+    error here it falls back to the browser's own voice.
+    """
+    if not speak_limiter.allow(client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many speech requests — try again in a moment.")
+    keys_raw = os.environ.get("GROQ_API_KEYS") or os.environ.get("GROQ_API_KEY") or ""
+    keys = [k.strip() for k in keys_raw.split(",") if k.strip()]
+    if not keys:
+        raise HTTPException(status_code=503, detail="Speech is not configured (no GROQ_API_KEY)")
+    random.shuffle(keys)  # spread chunks of one reply across the pool
+
+    direction = _TTS_DIRECTION.get((body.mood or "").lower(), "[friendly]")
+    payload = {
+        "model": _TTS_MODEL,
+        "voice": os.environ.get("TTS_VOICE", "hannah"),
+        # Directions count toward the cap; trim the text rather than lose the delivery.
+        "input": f"{direction} {body.text}"[:_TTS_MAX_CHARS],
+        "response_format": "wav",
+    }
+    last = 503
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        for key in keys:
+            try:
+                resp = await client.post(
+                    "https://api.groq.com/openai/v1/audio/speech",
+                    headers={"Authorization": f"Bearer {key}"}, json=payload,
+                )
+            except httpx.HTTPError as e:
+                print(f"⚠ tts error with key: {e}")
+                continue
+            if resp.status_code == 200:
+                return Response(content=resp.content, media_type="audio/wav")
+            last = resp.status_code
+            if resp.status_code != 429:
+                # e.g. model_terms_required: the same for every key on that account
+                print(f"⚠ tts {resp.status_code}: {resp.text[:160]}")
+    # 501 tells the client expressive TTS isn't available, so it stops asking this visit.
+    raise HTTPException(status_code=503 if last == 429 else 501, detail="Expressive voice unavailable")
 
 
 @router.get("/test")
