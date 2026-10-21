@@ -70,7 +70,7 @@ deliberate with genuine diversity, not one model talking to itself.
 | **Guardrail** | keeps the bot in scope; blocks self-harm-methods / harm-to-others / jailbreak | `openai/gpt-oss-safeguard-20b` |
 | **Triage** | fuses signals → level of care, **deterministic safety floor** + reasoning | `openai/gpt-oss-20b` |
 | **Composer** | the main "thinking" responder; RAG-grounded, phase-aware | `openai/gpt-oss-120b` |
-| **Critic** | reviews the draft on safety/empathy/scope, one-shot revise | `qwen/qwen3.8-27b` |
+| **Critic** | reviews **every composed reply** on safety/empathy/scope/proportionality, one-shot revise (~0.5s; skips only crisis templates, safe redirects and benign smalltalk) | `qwen/qwen3.8-27b` |
 
 All models are swappable via `.env` (see below). Crisis replies are **deterministic
 templates** — never composed or critiqued by an LLM, so escalation is guaranteed.
@@ -85,8 +85,13 @@ floor. The model's verdict is clamped so it can argue for *more* care, never les
 
 Every request produces a **trace** recording which agent made each LLM call, which
 model and which Groq key it used, latency, and outcome — plus milestones (keyword
-fast-path, triage clamp, critic revision). It is returned **live** on the API so a
-UI can visualise the agents collaborating (it is not persisted, to keep the DB lean).
+fast-path, triage clamp, critic revision). It also carries `stages` — how each pipeline
+stage resolved (`critic: approved|revised|skipped|timeout`, `triage: llm|deterministic|
+floor|fallback`, `composer: llm|fast|template|redirect`), so a UI can tell "ran", "skipped
+by design" and "degraded" apart. While a turn runs, the WebSocket streams
+`agent_progress` events (`{agent, status}`) as each agent starts and finishes, so the chat
+lights up live instead of showing a frozen spinner. The trace is returned on the API (it is
+not persisted, to keep the DB lean).
 
 Example (from a real run):
 
@@ -282,8 +287,12 @@ cd server/brain && python eval/run_eval.py        # full run needs a Groq key
 
 ## 🎨 The interface (clean clinical UI)
 
-A calm, role-aware Next.js app — light sage-tinted palette, Bricolage Grotesque /
-Inter / IBM Plex Mono, responsive and keyboard-accessible. Pages by role:
+A calm, role-aware Next.js app — Bricolage Grotesque / Inter / IBM Plex Mono, responsive
+and keyboard-accessible. **Themes:** Sage (default), Dawn (warm sand), Night (dark, for
+late-night use) and Auto (follows the device), picked from the header and remembered per
+browser. Colours are RGB-channel CSS variables in `web/src/styles/globals.css`; every
+text/background pair is WCAG-AA checked, and colour meaning is strict (signal red = crisis
+only, warm = human handoff, violet = the thinking agents). Pages by role:
 
 | Page | Who | What |
 |------|-----|------|
@@ -321,6 +330,13 @@ cd web && npm install && npm run dev   # http://localhost:3000
 ---
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
+
+- **UI refinement + live orchestration (2026-10).** Theme system (Sage/Dawn/Night/Auto,
+  AA-checked); the agent orchestra now shows each stage's real outcome and updates live
+  over the socket; the critic reviews every composed reply instead of only medium-risk
+  turns (it previously looked idle on most messages). Latency: `reasoning_effort=low` for
+  triage + signals (triage was truncating and losing ~4.5s), instant key failover instead
+  of the SDK sleeping through 20s `retry-after`s, guard bounded at 5s, critic at 4s.
 
 - **Groq-only LLM core.** Removed the Gemini/Google fallback and Ollama entirely.
   New `server/brain/core/llm.py` with a hardened round-robin **`GroqKeyPool`** (up to ~10

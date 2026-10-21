@@ -100,6 +100,7 @@ async def process_message(
     history: Optional[List[dict]] = None,
     profile: Optional[Dict[str, Any]] = None,
     session_id: Optional[str] = None,
+    on_progress=None,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -117,7 +118,7 @@ async def process_message(
     state["turn_count"] = sum(1 for m in prior if isinstance(m, HumanMessage))
     state["profile_context"] = _profile_context(profile)
     state["region"] = _resolve_region(profile)
-    return await run_agent(message, existing_state=state)
+    return await run_agent(message, existing_state=state, on_progress=on_progress)
 
 
 def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:

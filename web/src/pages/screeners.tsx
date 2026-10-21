@@ -26,14 +26,14 @@ function ScoreRing({ score, max, severity }: { score: number; max: number; sever
   const r = 54, c = 2 * Math.PI * r;
   const p = pct(score, max);
   const offset = c - (p / 100) * c;
-  const color = severity === 'severe' || severity === 'moderately severe' || severity === 'high' ? '#B14438'
-    : severity === 'moderate' ? '#BE7426'
-    : severity === 'mild' || severity === 'low' ? '#6A5BD0' : '#14796A';
+  const color = severity === 'severe' || severity === 'moderately severe' || severity === 'high' ? 'rgb(var(--signal))'
+    : severity === 'moderate' ? 'rgb(var(--warm))'
+    : severity === 'mild' || severity === 'low' ? 'rgb(var(--mind))' : 'rgb(var(--primary))';
   return (
     <div className="relative mx-auto h-36 w-36">
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#DCE6E1" strokeWidth="10" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke={color} strokeWidth="10"
+        <circle cx="60" cy="60" r={r} fill="none" className="stroke-line" strokeWidth="10" />
+        <circle cx="60" cy="60" r={r} fill="none" style={{ stroke: color }} strokeWidth="10"
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={offset}
           className="transition-[stroke-dashoffset] duration-700 ease-out" />
       </svg>

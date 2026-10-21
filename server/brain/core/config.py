@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     groq_simple_model: str = "openai/gpt-oss-20b"       # composer for clearly-benign turns (faster)
     groq_triage_model: str = "openai/gpt-oss-20b"       # triage / escalation reasoning
     groq_critic_model: str = "qwen/qwen3.8-27b"         # reply critic (qwen3.6-27b was retired: 404)
+    # Groq reasoning_effort for the classification-style triage + signals calls. At the
+    # default ("medium") gpt-oss-20b burned its whole token budget thinking on distress
+    # turns (finish_reason=length twice → ~4.5s lost, then the deterministic fallback).
+    # "low" answers the same JSON in ~1/4 the tokens. Safety/guard/composer untouched.
+    analyzer_reasoning_effort: Optional[str] = "low"
     # Safety / scope guardrail.
     groq_guard_model: str = "openai/gpt-oss-safeguard-20b"
 
@@ -91,7 +96,10 @@ class Settings(BaseSettings):
     # nothing but the bound.
     # Bounds ONE review call; the loop runs at most critic_max_revisions + 1 of them,
     # so the worst case is 2 x this value.
-    critic_timeout_seconds: float = 8.0
+    # Re-measured on qwen3.8-27b: ~0.5s per review (2026-10), so 4s is a generous bound.
+    critic_timeout_seconds: float = 4.0
+    # The guardrail fails open by design; never let a slow/rate-limited guard hold a turn.
+    guard_timeout_seconds: float = 5.0
     critic_max_revisions: int = 1            # one revise pass (matches the documented design)
 
     # --- Agent generation defaults ----------------------------------------

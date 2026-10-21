@@ -187,6 +187,8 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
         ):
             # Unsafe / jailbreak (non-crisis): safe, supportive redirect.
             reply = guardrails.redirect_message(guard_category)
+            trace.stage("composer", "redirect", f"{guard_category.value} → fixed safe redirect")
+            trace.stage("critic", "skipped", "fixed redirect — nothing to review")
         else:
             action = TriageAction(state.get("triage_action", TriageAction.CONTINUE.value))
 
@@ -204,8 +206,13 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 and analysis.signals.intent in SIMPLE_INTENTS
             )
             compose_model = settings.groq_simple_model if simple_turn else None
-            if simple_turn:
-                trace.event("composer", "benign turn → fast composer model")
+            crisis = risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+            if crisis:
+                trace.stage("composer", "template", "acute risk → deterministic crisis template")
+            elif simple_turn:
+                trace.stage("composer", "fast", "benign turn → fast composer model")
+            else:
+                trace.stage("composer", "llm")
 
             reply = await compose(
                 analysis, messages, turn_count,
@@ -216,17 +223,14 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 model=compose_model,
                 user_id=state.get("user_id"),
             )
-            # Reply Critic: a second thinking model reviews/revises the draft. It adds a
-            # full reasoning round-trip, so we reserve it for turns where the extra
-            # safety/quality check actually earns its latency — elevated distress, a
-            # flagged message, or a care recommendation. Ordinary supportive turns skip
-            # it. (Crisis replies are deterministic templates — never critiqued.)
-            needs_review = (
-                risk == CrisisLevel.MEDIUM
-                or not state.get("guard_allowed", True)
-                or action in (TriageAction.SUGGEST_PROFESSIONAL, TriageAction.IMMEDIATE_HUMAN)
-            )
-            if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL) and needs_review:
+            # Reply Critic: a second thinking model reviews/revises every composed
+            # reply (~0.5s on Groq). Only two kinds of turn skip it: crisis replies
+            # (a fixed, vetted template) and clearly-benign smalltalk on the fast path.
+            if crisis:
+                trace.stage("critic", "skipped", "crisis template is fixed — not critiqued")
+            elif simple_turn:
+                trace.stage("critic", "skipped", "benign smalltalk — review not needed")
+            else:
                 reply = await critic.finalize(reply, analysis, messages)
 
     return {
@@ -340,8 +344,13 @@ async def run_agent(
     message: str,
     session_id: Optional[str] = None,
     existing_state: Optional[AgentState] = None,
+    on_progress=None,
 ) -> Dict[str, Any]:
-    """Run the multi-agent pipeline for one user message."""
+    """Run the multi-agent pipeline for one user message.
+
+    `on_progress(update)` (optional, sync) is called as each agent starts/finishes,
+    e.g. to push live orchestration status over a WebSocket.
+    """
     agent = get_agent()
     request_id = str(uuid.uuid4())
     
@@ -352,7 +361,8 @@ async def run_agent(
         session_id = session_id or str(uuid.uuid4())
         state = create_initial_state(session_id)
         
-    t = trace.new_trace(session_id=session_id, request_id=request_id)  # request-scoped trace
+    t = trace.new_trace(session_id=session_id, request_id=request_id,
+                        on_progress=on_progress)  # request-scoped trace
 
     state["messages"] = list(state.get("messages", [])) + [HumanMessage(content=message)]
 

@@ -6,12 +6,12 @@ function cx(...parts: (string | false | undefined | null)[]) { return parts.filt
 type Variant = 'primary' | 'soft' | 'ghost' | 'outline' | 'danger' | 'warm';
 type Size = 'sm' | 'md' | 'lg';
 const BTN: Record<Variant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-deep shadow-card',
+  primary: 'bg-primary text-on-primary hover:opacity-90 shadow-card',
   soft: 'bg-primary-soft text-primary-deep hover:bg-primary-soft/70',
   ghost: 'text-ink hover:bg-ink/5',
   outline: 'border border-line text-ink hover:border-primary hover:text-primary bg-surface',
-  danger: 'bg-signal text-white hover:opacity-90',
-  warm: 'bg-warm text-white hover:opacity-90',
+  danger: 'bg-signal text-on-primary hover:opacity-90',
+  warm: 'bg-warm text-on-primary hover:opacity-90',
 };
 const BTN_SIZE: Record<Size, string> = {
   sm: 'h-9 px-3 text-[13px] rounded-lg',
@@ -52,7 +52,7 @@ type BannerTone = 'info' | 'signal' | 'warm' | 'success';
 const BANNER: Record<BannerTone, string> = {
   info: 'bg-mind-soft/60 border-mind/20 text-ink',
   signal: 'bg-signal-soft border-signal/30 text-signal',
-  warm: 'bg-warm-soft border-warm/30 text-[#7a4a14]',
+  warm: 'bg-warm-soft border-warm/30 text-warm-deep',
   success: 'bg-primary-soft border-primary/30 text-primary-deep',
 };
 export function Banner({ tone = 'info', className, children }: { tone?: BannerTone; className?: string; children: ReactNode }) {

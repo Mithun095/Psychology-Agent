@@ -36,7 +36,12 @@ export interface Trace {
   models: string[];
   steps: TraceStep[];
   events: { agent: string; detail: string }[];
+  // How each stage resolved (critic: approved | revised | skipped | timeout ...).
+  stages?: Record<string, string>;
 }
+
+// Live per-agent status pushed over the chat socket while a turn runs.
+export type LiveStages = Record<string, string>;
 
 export interface SuggestedSkill { id: string; module_id: string; title: string }
 

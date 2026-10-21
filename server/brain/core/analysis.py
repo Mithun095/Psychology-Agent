@@ -17,6 +17,7 @@ from typing import List, Optional, Sequence
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
+from core.config import settings
 from core.enums import MoodType, CrisisLevel, Intent, max_crisis
 from core.llm import get_llm
 from core import trace
@@ -203,7 +204,7 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
         # so treat it as at least MEDIUM (no benign shortcuts, resources allowed). The
         # keyword floor still decides HIGH/CRITICAL.
         level = max_crisis(kw_level, CrisisLevel.MEDIUM)
-        trace.event("safety", f"LLM screen unavailable → fail-closed at {level.value}")
+        trace.stage("safety", "unavailable", f"LLM screen unavailable → fail-closed at {level.value}")
         return SafetyAssessment(
             risk_level=level,
             requires_human=level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL),
@@ -234,9 +235,11 @@ async def analyze_signals(message: str, history=None) -> MessageSignals:
                  HumanMessage(content=_build_user_prompt(message, history))],
                 MessageSignals,
                 max_tokens=2048,  # large schema on a reasoning model: 1024 truncated
+                reasoning_effort=settings.analyzer_reasoning_effort,
             )
     except Exception as e:  # noqa: BLE001
         print(f"⚠ signals analyzer error: {e}")
+        trace.stage("signals", "unavailable", "signals analyzer unavailable → neutral defaults")
         return MessageSignals()
 
 

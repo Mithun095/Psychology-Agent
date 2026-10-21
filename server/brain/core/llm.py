@@ -157,7 +157,7 @@ class LLMRouter:
         # Set by the active request via use_trace(); see core.trace.
         self._trace = None
         # Reuse ChatGroq clients (and their HTTP clients) across calls.
-        self._clients: Dict[Tuple[str, str, float, int], object] = {}
+        self._clients: Dict[Tuple[str, str, float, int, Optional[str]], object] = {}
         self._clients_lock = threading.Lock()
 
     @property
@@ -165,8 +165,13 @@ class LLMRouter:
         return self._pool
 
     # --- provider builder --------------------------------------------------
-    def _groq(self, api_key: str, model: str, temperature: float, max_tokens: int):
-        cache_key = (api_key, model, temperature, max_tokens)
+    def _groq(self, api_key: str, model: str, temperature: float, max_tokens: int,
+              reasoning_effort: Optional[str] = None):
+        # Only the gpt-oss family is live-tested with reasoning_effort; any other model
+        # would 400, which on the safety path means fail-closed every turn.
+        if not model.startswith("openai/gpt-oss"):
+            reasoning_effort = None
+        cache_key = (api_key, model, temperature, max_tokens, reasoning_effort)
         client = self._clients.get(cache_key)
         if client is None:
             from langchain_groq import ChatGroq
@@ -176,6 +181,11 @@ class LLMRouter:
                 model=model,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                reasoning_effort=reasoning_effort,
+                # The SDK's own retry sleeps through a 429's retry-after (20s seen on the
+                # guard model) before the pool ever sees it. With spare keys, failing over
+                # is instant; with one key there is nothing to fail over to, so let it wait.
+                max_retries=0 if len(self._pool) > 1 else 2,
             )
             with self._clients_lock:
                 self._clients.setdefault(cache_key, client)
@@ -183,7 +193,8 @@ class LLMRouter:
         return client
 
     # --- core round-robin runner ------------------------------------------
-    async def _run(self, model: str, temperature: float, max_tokens: int, messages):
+    async def _run(self, model: str, temperature: float, max_tokens: int, messages,
+                   reasoning_effort: Optional[str] = None):
         """Try each available Groq key (round-robin) with bounded transient retries."""
         candidates = self._pool.candidates(model)
         if not candidates:
@@ -202,7 +213,7 @@ class LLMRouter:
             idx = self._pool.index_of(api_key)
             started = time.perf_counter()
             try:
-                model_obj = self._groq(api_key, model, temperature, max_tokens)
+                model_obj = self._groq(api_key, model, temperature, max_tokens, reasoning_effort)
                 resp = await model_obj.ainvoke(messages)
                 latency = (time.perf_counter() - started) * 1000
                 trace.record_call(model, idx, latency, True)
@@ -261,6 +272,7 @@ class LLMRouter:
         model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
     ):
         """Structured (Pydantic) output via JSON + lenient parsing.
 
@@ -282,7 +294,7 @@ class LLMRouter:
         name = getattr(schema, "__name__", "schema")
         last_err: Optional[Exception] = None
         for attempt in range(2):
-            resp = await self._run(model, temperature, max_tokens, msgs)
+            resp = await self._run(model, temperature, max_tokens, msgs, reasoning_effort)
             text = resp.content if hasattr(resp, "content") else str(resp)
             finish = (getattr(resp, "response_metadata", None) or {}).get("finish_reason")
             try:

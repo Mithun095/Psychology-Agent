@@ -148,7 +148,7 @@ export default function ProfilePage() {
                 {MOODS.map(m => (
                   <button key={m} onClick={() => setPickMood(m)}
                     className={cx('rounded-full px-3 py-1.5 text-[12px] font-medium capitalize transition',
-                      pickMood === m ? 'bg-primary text-white' : 'bg-ink/5 text-muted hover:bg-ink/10')}>
+                      pickMood === m ? 'bg-primary text-on-primary' : 'bg-ink/5 text-muted hover:bg-ink/10')}>
                     {m}
                   </button>
                 ))}

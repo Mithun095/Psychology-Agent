@@ -147,7 +147,7 @@ async def decide(
     # Acute risk: deterministic, fast, no LLM — escalation must be guaranteed.
     # Exception: If the supervisor specifically rejected our triage, we MUST let the LLM see it
     if floor == TriageAction.IMMEDIATE_HUMAN and not supervisor_feedback:
-        trace.event("triage", "acute risk → immediate_human (safety floor, no LLM)")
+        trace.stage("triage", "floor", "acute risk → immediate_human (safety floor, no LLM)")
         return TriageDecision(
             action=TriageAction.IMMEDIATE_HUMAN,
             rationale="Acute risk detected by the safety screen; escalating to a human now.",
@@ -160,9 +160,9 @@ async def decide(
         and floor in (TriageAction.CONTINUE, TriageAction.OFFER_RESOURCES)
     )
     if (not settings.enable_llm_triage or benign) and not supervisor_feedback:
-        if benign:
-            trace.event("triage", "benign turn → deterministic triage (skipped LLM for speed)")
-        return TriageDecision(action=floor, rationale="Deterministic triage.", confidence=0.6)
+        trace.stage("triage", "deterministic",
+                    "benign turn → deterministic triage (skipped LLM for speed)" if benign else "LLM triage disabled")
+        return TriageDecision(action=floor, rationale="No risk signals — an ordinary conversation, so Aria just keeps listening.", confidence=0.6)
 
     try:
         with trace.label("triage"):
@@ -182,6 +182,7 @@ async def decide(
                      HumanMessage(content=prompt_text)],
                     TriageDecision,
                     model=settings.groq_triage_model,
+                    reasoning_effort=settings.analyzer_reasoning_effort,
                 )
                 for _ in range(settings.triage_samples)
             ]
@@ -197,13 +198,15 @@ async def decide(
                 trace.event("triage", f"self-consistency samples ({len(valid_decisions)}): {actions} → selected {decision.action.value}")
     except Exception as e:  # noqa: BLE001
         print(f"⚠ triage agent error: {e}")
-        return TriageDecision(action=floor, rationale="Deterministic triage (LLM unavailable).", confidence=0.6)
+        trace.stage("triage", "fallback", "triage agent unavailable → deterministic floor")
+        return TriageDecision(action=floor, rationale="Decided by Aria's built-in safety rules (the triage agent was unavailable).", confidence=0.6)
 
     # Clamp: the reasoning agent may raise care, never lower it below the floor.
     final = _max_action(floor, decision.action)
     if final != decision.action:
         trace.event("triage", f"clamped {decision.action.value} → {final.value} (safety floor)")
     decision.action = final
+    trace.stage("triage", "llm")
     return decision
 
 

@@ -10,6 +10,7 @@ is not.
 Uses the safety-tuned model by default (openai/gpt-oss-safeguard-20b).
 """
 
+import asyncio
 from typing import Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
@@ -101,18 +102,18 @@ async def screen(message: str, history=None) -> GuardrailVerdict:
     """Screen a message for scope/safety. Lets the turn through (logged) if the LLM errors."""
     try:
         with trace.label("guardrail"):
-            return await get_llm().astructured(
+            return await asyncio.wait_for(get_llm().astructured(
                 [SystemMessage(content=_GUARD_SYS),
                  HumanMessage(content=_user_prompt(message, history))],
                 GuardrailVerdict,
                 model=settings.groq_guard_model,
-            )
+            ), timeout=settings.guard_timeout_seconds)
     except Exception as e:  # noqa: BLE001
         # Non-blocking on purpose: refusing a distressed user because a classifier hiccuped
         # is worse than letting the turn through. Risk itself is still covered — the safety
         # screen fails CLOSED and the keyword net catches method requests (core/analysis.py).
-        print(f"⚠ guardrail unavailable, letting the turn through unscreened: {e}")
-        trace.event("guardrail", "guard unavailable → allowed unscreened (safety screen still applies)")
+        print(f"⚠ guardrail unavailable, letting the turn through unscreened: {e!r}")
+        trace.stage("guardrail", "unavailable", "guard unavailable → allowed unscreened (safety screen still applies)")
         return GuardrailVerdict(allowed=True, category=GuardCategory.OK,
                                 reason="guard unavailable (unscreened)")
 
@@ -122,3 +123,29 @@ def redirect_message(category: GuardCategory) -> str:
     return _REDIRECTS.get(
         category, "I'm here to listen and support you. Tell me what's on your mind."
     )
+
+
+if __name__ == "__main__":
+    # Smallest check that fails if the guard can hold a turn hostage: a hung guard
+    # must fail open within the timeout and report its stage as unavailable.
+    import time as _time
+
+    class _Hung:
+        async def astructured(self, *a, **k):
+            await asyncio.sleep(30)
+
+    async def _demo():
+        settings.guard_timeout_seconds = 0.2
+        _llm_get, globals()["get_llm"] = get_llm, lambda: _Hung()
+        t = trace.new_trace()
+        try:
+            start = _time.perf_counter()
+            verdict = await screen("hello")
+            elapsed = _time.perf_counter() - start
+        finally:
+            globals()["get_llm"] = _llm_get
+        assert verdict.allowed and elapsed < 2.0, (verdict, elapsed)
+        assert t.stages.get("guardrail") == "unavailable", t.stages
+        print(f"OK: hung guard failed open in {elapsed*1000:.0f}ms")
+
+    asyncio.run(_demo())

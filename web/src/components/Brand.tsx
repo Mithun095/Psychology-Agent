@@ -4,23 +4,23 @@ import Link from 'next/link';
 export function Mark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#14796A" />
+      <rect width="32" height="32" rx="9" className="fill-primary" />
       {/* converging links */}
-      <g stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.1">
+      <g className="stroke-on-primary" strokeOpacity="0.55" strokeWidth="1.1">
         <line x1="9" y1="9" x2="16" y2="20" />
         <line x1="23" y1="9" x2="16" y2="20" />
         <line x1="9" y1="18" x2="16" y2="20" />
         <line x1="23" y1="18" x2="16" y2="20" />
       </g>
       {/* agent nodes */}
-      <g fill="#FFFFFF">
+      <g className="fill-on-primary">
         <circle cx="9" cy="9" r="2" fillOpacity="0.9" />
         <circle cx="23" cy="9" r="2" fillOpacity="0.9" />
         <circle cx="9" cy="18" r="1.7" fillOpacity="0.7" />
         <circle cx="23" cy="18" r="1.7" fillOpacity="0.7" />
       </g>
       {/* the synthesized reply */}
-      <circle cx="16" cy="21" r="3.4" fill="#C7F0E5" />
+      <circle cx="16" cy="21" r="3.4" className="fill-accent" />
     </svg>
   );
 }
