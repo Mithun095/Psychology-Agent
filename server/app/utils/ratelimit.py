@@ -45,6 +45,8 @@ chat_limiter = SlidingWindowLimiter(max_events=30, window_seconds=60.0)
 # and voice transcription (a paid Groq call per request).
 signup_limiter = SlidingWindowLimiter(max_events=20, window_seconds=3600.0)
 transcribe_limiter = SlidingWindowLimiter(max_events=20, window_seconds=60.0)
+# One reply is spoken as several <=200-char sentence chunks, so this is per chunk.
+speak_limiter = SlidingWindowLimiter(max_events=90, window_seconds=60.0)
 
 
 def client_ip(request) -> str:

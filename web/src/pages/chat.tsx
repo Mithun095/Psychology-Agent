@@ -13,7 +13,7 @@ import type { DbtModule, LiveStages, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 // serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
-interface Msg { id: string; sender: Sender; content: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean }
+interface Msg { id: string; sender: Sender; content: string; mood?: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean }
 interface Insight {
   mood?: string; crisis_level?: string; intent?: string;
   triage_action?: string; triage_rationale?: string; clinical_categories?: string[];
@@ -107,14 +107,14 @@ export default function ChatPage() {
         const msgId = uid();
         const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean; suggested_skill?: SuggestedSkill | null };
         setMessages(m => [...m, {
-          id: msgId, sender: 'agent', content: agentContent,
+          id: msgId, sender: 'agent', content: agentContent, mood: meta.mood,
           skill: meta.suggested_skill, serverId: data.message_id as string | undefined,
         }]);
         setInsight(meta);
         setTrace(data.orchestration as Trace | undefined);
         if (isCrisis(meta)) setEscalated(true);
         // Expose to VoiceConversation for TTS (only speaks if voice mode is active)
-        setAriaReply({ text: agentContent, id: msgId });
+        setAriaReply({ text: agentContent, id: msgId, mood: meta.mood });
       } else if (type === 'professional_message') {
         setThinking(false); setHumanControlled(true);
         const proId = uid();
@@ -215,10 +215,10 @@ export default function ChatPage() {
       if (reply.response) {
         const msgId = uid();
         setMessages(m => [...m, {
-          id: msgId, sender: 'agent', content: reply.response!,
+          id: msgId, sender: 'agent', content: reply.response!, mood: reply.mood,
           skill: reply.suggested_skill, serverId: reply.message_id,
         }]);
-        setAriaReply({ text: reply.response!, id: msgId });
+        setAriaReply({ text: reply.response!, id: msgId, mood: reply.mood });
         setInsight({
           mood: reply.mood, crisis_level: reply.crisis_level,
           intent: reply.intent, triage_action: reply.triage_action,
@@ -407,7 +407,7 @@ export default function ChatPage() {
                           </button>
                         )}
                         <div className="mt-2 flex justify-end">
-                          <ReadAloud text={m.content} />
+                          <ReadAloud text={m.content} mood={m.mood} />
                         </div>
                       </div>
                     )}

@@ -330,6 +330,13 @@ cd web && npm install && npm run dev   # http://localhost:3000
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
 
+- **Expressive voice (2026-10).** `POST /api/v1/chat/speak` speaks replies with Groq
+  Orpheus (`canopylabs/orpheus-v1-english`, voice `TTS_VOICE`, default `hannah`) and a vocal
+  direction chosen from the reply's mood — `[warm] [gently]` when the user is low, `[calm]`
+  when anxious/angry, `[cheerful]` when they're doing well. `web/src/lib/tts.ts` splits a
+  reply into ≤170-char sentence chunks, fetches them in parallel and plays them in order;
+  if Orpheus is unavailable (e.g. its Groq terms aren't accepted) it falls back to the
+  browser voice with mood-tuned rate/pitch. Guardrail bounded at 2s (emotional p50 ~3.1s).
 - **Sub-second greetings (2026-10).** A bare greeting ("hi", "how are you?") with a clean
   keyword net (this turn and the last 3 user turns) skips the three LLM analyzers and makes
   one low-effort composer call: 5–6s → 0.5–0.95s end to end. Memory + RAG lookups now start

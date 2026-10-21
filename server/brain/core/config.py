@@ -99,7 +99,9 @@ class Settings(BaseSettings):
     # Re-measured on qwen3.8-27b: ~0.5s per review (2026-10), so 4s is a generous bound.
     critic_timeout_seconds: float = 4.0
     # The guardrail fails open by design; never let a slow/rate-limited guard hold a turn.
-    guard_timeout_seconds: float = 5.0
+    # p50 ~0.6s, but a 4.4s outlier was seen holding the whole analyze stage (and every
+    # emotional reply with it). Safety screen + keyword net still cover risk on a timeout.
+    guard_timeout_seconds: float = 2.0
     critic_max_revisions: int = 1            # one revise pass (matches the documented design)
 
     # --- Agent generation defaults ----------------------------------------
