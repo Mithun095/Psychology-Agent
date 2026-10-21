@@ -12,6 +12,7 @@ Agents:
 """
 
 import asyncio
+import re
 from typing import List, Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
@@ -171,6 +172,26 @@ def _build_user_prompt(message: str, history) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Greeting fast path
+# ---------------------------------------------------------------------------
+# A bare "hi"/"hello there"/"how are you" carries nothing to screen, so it skips the
+# three LLM analyzers and gets ONE composer call (~0.6s instead of ~2s). Deliberately
+# narrow: every word must be in this list, so "hi, I feel awful" takes the full path.
+# Farewells ("bye", "good night") are NOT here — a goodbye can be a warning sign.
+_GREETING_WORDS = frozenset("""
+hi hii hiii hello helo hellooo hey heyy hiya heya yo hola namaste sup wassup whats what's
+up good morning afternoon evening there aria how are you u r doing hows how's it going
+thanks thank ty thx ok okay cool nice to meet again
+""".split())
+
+
+def is_plain_greeting(message: str) -> bool:
+    """True for a short message made only of greeting/pleasantry words."""
+    words = re.findall(r"[a-z']+", message.lower())
+    return 0 < len(words) <= 6 and all(w in _GREETING_WORDS for w in words)
+
+
+# ---------------------------------------------------------------------------
 # Agents
 # ---------------------------------------------------------------------------
 async def analyze_safety(message: str, history=None) -> SafetyAssessment:
@@ -252,3 +273,12 @@ async def analyze(message: str, history=None) -> Analysis:
     if safety.risk_level in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
         signals.intent = Intent.CRISIS.value
     return Analysis(safety=safety, signals=signals)
+
+
+if __name__ == "__main__":
+    for ok in ("hi", "Hello there!", "hey aria 👋", "good morning", "how are you doing?", "thanks!", "hiii"):
+        assert is_plain_greeting(ok), ok
+    for no in ("", "hi, I feel awful", "hello I want to die", "bye", "good night",
+               "hey I need help", "hi hi hi hi hi hi hi", "ok i'm done"):
+        assert not is_plain_greeting(no), no
+    print("analysis: greeting fast-path checks passed")

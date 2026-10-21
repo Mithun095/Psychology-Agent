@@ -154,16 +154,19 @@ async def decide(
             confidence=1.0,
         )
 
+    # The reasoning agent deliberates where the call is genuinely hard (medium risk and
+    # up, or the floor already escalating). At none/low risk it almost always agreed with
+    # the floor, at ~0.8s on every emotional turn — the rules decide those instantly.
     benign = (
-        analysis.safety.risk_level == CrisisLevel.NONE
-        and analysis.signals.mood not in _NEGATIVE_MOODS
+        analysis.safety.risk_level in (CrisisLevel.NONE, CrisisLevel.LOW)
+        and not analysis.safety.safety_unverified
         and floor in (TriageAction.CONTINUE, TriageAction.OFFER_RESOURCES)
     )
     if (not settings.enable_llm_triage or benign) and not supervisor_feedback:
         trace.stage("triage", "deterministic",
-                    "benign turn → deterministic triage (skipped LLM for speed)" if benign else "LLM triage disabled")
+                    "no/low risk → rules-based triage (LLM reserved for medium+)" if benign else "LLM triage disabled")
         if benign and floor == TriageAction.CONTINUE:
-            why = "No risk signals — an ordinary conversation, so Aria just keeps listening."
+            why = "No risk signals — Aria keeps listening and supporting you."
         else:
             why = f"Decided by Aria's built-in care rules: {floor.value.replace('_', ' ')}."
         return TriageDecision(action=floor, rationale=why, confidence=0.6)

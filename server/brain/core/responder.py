@@ -109,6 +109,18 @@ def _signals_context(analysis: Analysis) -> str:
     )
 
 
+def start_retrieval(latest: str, user_id: Optional[str]) -> dict:
+    """Kick off long-term-memory + RAG lookups in worker threads; returns their tasks."""
+    tasks: dict = {}
+    if user_id and latest:
+        from core.memory import memory_store
+        tasks["mem"] = asyncio.create_task(
+            asyncio.to_thread(memory_store.retrieve_memories, user_id, latest))
+    if RAG_AVAILABLE and latest:
+        tasks["rag"] = asyncio.create_task(asyncio.to_thread(get_rag_context, latest))
+    return tasks
+
+
 async def compose(
     analysis: Analysis,
     messages: Sequence[BaseMessage],
@@ -121,6 +133,7 @@ async def compose(
     supervisor_feedback: str = "",
     model: Optional[str] = None,
     user_id: Optional[str] = None,
+    prefetch: Optional[dict] = None,
 ) -> str:
     """Compose the assistant's reply for this turn.
 
@@ -175,16 +188,11 @@ async def compose(
     # Long-term memory + RAG are both blocking (embed + vector query, ~350ms each).
     # Kick them off together here and await them where they're used, instead of
     # paying for them back to back.
-    latest = _latest_user(messages)
-    mem_task = None
-    if user_id:
-        from core.memory import memory_store
-        mem_task = asyncio.create_task(
-            asyncio.to_thread(memory_store.retrieve_memories, user_id, latest)
-        )
-    rag_task = None
-    if RAG_AVAILABLE and latest:
-        rag_task = asyncio.create_task(asyncio.to_thread(get_rag_context, latest))
+    # The orchestrator usually starts them at the top of the turn (`prefetch`), so they
+    # overlap the analyzers; an empty dict means "no retrieval" (greeting fast path).
+    if prefetch is None:
+        prefetch = start_retrieval(_latest_user(messages), user_id)
+    mem_task, rag_task = prefetch.get("mem"), prefetch.get("rag")
 
     if mem_task is not None:
         try:
@@ -334,7 +342,12 @@ async def compose(
 
     try:
         with trace.label("composer"):
-            resp = await get_llm().ainvoke(llm_messages, model=model or settings.groq_reasoning_model)
+            # The fast composer (benign turns: greetings, smalltalk) gains nothing from
+            # deliberating; low effort trims its hidden reasoning off the user's wait.
+            resp = await get_llm().ainvoke(
+                llm_messages, model=model or settings.groq_reasoning_model,
+                reasoning_effort=settings.analyzer_reasoning_effort if model else None,
+            )
         return _strip_reasoning(resp.content) or _fallback_reply(unverified)
     except Exception as e:  # noqa: BLE001
         print(f"⚠ composer error: {e}")

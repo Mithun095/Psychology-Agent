@@ -2,7 +2,7 @@ import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Brand } from '../components/Brand';
-import { ThemePicker } from '../components/ThemePicker';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { Button, Input, Label, Banner, Spinner } from '../components/ui';
 import { useAuth, homeForRole } from '../lib/auth';
 
@@ -37,7 +37,7 @@ export default function LoginPage() {
 
   return (
     <div className="ambient flex min-h-screen flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6"><Brand /><ThemePicker /></header>
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6"><Brand /><ThemeToggle /></header>
       <div className="flex flex-1 items-center justify-center px-4 py-8">
         <div className="w-full max-w-sm animate-rise">
           <div className="card p-7">
