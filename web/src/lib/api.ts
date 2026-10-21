@@ -98,6 +98,9 @@ export interface Escalation {
   user_id: string;
   reason: string;
   status: 'open' | 'claimed' | 'closed';
+  // low: first mention of suicidal thoughts · medium: second · high: escalated
+  priority?: 'low' | 'medium' | 'high';
+  mention_count?: number;
   claimed_by?: string | null;
   created_at: string;
 }

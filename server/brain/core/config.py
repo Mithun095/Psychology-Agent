@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     # approved. The deterministic safety floor in triage — not this — is what
     # guarantees escalation, so this is a quality check, not a safety net. Opt-in.
     enable_supervisor: bool = False
+    # Graduated suicidal-ideation care: mentions in this rolling window count toward
+    # escalation (1st: engage + low-priority flag, 2nd: medium, 3rd: escalate).
+    risk_mention_window_days: int = 7
     max_replans: int = 1                     # supervisor replan passes before accepting the draft
     # The critic model is a verbose reasoner; its latency tail is long (2.7s-30.4s
     # observed on the same prompt). review() already fails open, so a timeout costs

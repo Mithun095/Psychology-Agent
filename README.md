@@ -330,6 +330,17 @@ cd web && npm install && npm run dev   # http://localhost:3000
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
 
+- **Graduated suicidal-ideation care (2026-10).** A single keyword no longer triggers the
+  crisis template + hotline banner + escalation. Active ideation without a plan ("I want to
+  die") is met in conversation: mention 1 → Aria stays calm, asks what's happening and whether
+  they're safe (no hotlines), clinician queue flag at **low** priority; mention 2 → same plus
+  one gentle helpline/consultant mention, flag raised to **medium**; mention 3 within
+  `RISK_MENTION_WINDOW_DAYS` (7) → full escalation (crisis template, banner, **high**
+  priority). Mentions are counted per user on the Profile Card, so a page refresh doesn't
+  reset them. **Imminent danger is never graduated**: a plan, timeline, note, means,
+  method-seeking, or harm in progress escalates on the first message (keyword CRITICAL tier
+  + safety-LLM `critical`), as does any ideation turn when the safety LLM is unavailable.
+  Policy: `core/triage.escalation_stage`; queue priority shown on the clinician dashboard.
 - **Expressive voice (2026-10).** `POST /api/v1/chat/speak` speaks replies with Groq
   Orpheus (`canopylabs/orpheus-v1-english`, voice `TTS_VOICE`, default `hannah`) and a vocal
   direction chosen from the reply's mood — `[warm] [gently]` when the user is low, `[calm]`

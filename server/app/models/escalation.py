@@ -16,6 +16,7 @@ from app.models.user import PyObjectId
 STATUS_OPEN = "open"
 STATUS_CLAIMED = "claimed"
 STATUS_CLOSED = "closed"
+PRIORITY_ORDER = ["low", "medium", "high"]
 
 
 class EscalationModel(BaseModel):
@@ -26,6 +27,9 @@ class EscalationModel(BaseModel):
     user_id: str
     reason: str = "immediate_human"
     status: str = STATUS_OPEN                 # open | claimed | closed
+    # low: first mention of suicidal thoughts (watch) · medium: second · high: escalate
+    priority: str = "high"
+    mention_count: int = 0
 
     claimed_by: Optional[str] = None          # professional user_id
     claimed_at: Optional[datetime] = None

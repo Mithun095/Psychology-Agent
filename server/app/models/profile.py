@@ -38,6 +38,8 @@ class ProfileModel(BaseModel):
     region: Optional[str] = None
 
     turn_count: int = 0
+    # Timestamps of active suicidal-ideation turns (capped) — graduated escalation.
+    risk_mentions: List[datetime] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

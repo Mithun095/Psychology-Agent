@@ -9,7 +9,7 @@ elsewhere — this service only reads/writes the card.
 
 import asyncio
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from app.models.profile import ProfileModel
@@ -38,6 +38,21 @@ async def get_profile(user_id: str) -> Optional[dict]:
     """Return the user's profile card, or None if it doesn't exist yet."""
     doc = await get_collection("profiles").find_one({"user_id": user_id})
     return _clean(doc) if doc else None
+
+
+def recent_risk_mentions(profile: Optional[dict], window_days: int) -> int:
+    """Active suicidal-ideation turns on the Profile Card within the rolling window."""
+    cutoff = datetime.utcnow() - timedelta(days=window_days)
+    return sum(1 for t in (profile or {}).get("risk_mentions") or [] if isinstance(t, datetime) and t >= cutoff)
+
+
+async def record_risk_mention(user_id: str) -> None:
+    """Remember one suicidal-ideation turn (drives graduated escalation on later turns)."""
+    await get_or_create_profile(user_id)
+    await get_collection("profiles").update_one(
+        {"user_id": user_id},
+        {"$push": {"risk_mentions": {"$each": [datetime.utcnow()], "$slice": -50}}},
+    )
 
 
 async def get_or_create_profile(user_id: str) -> dict:

@@ -88,6 +88,9 @@ class AgentState(TypedDict):
     # top of the turn so they overlap analysis (in-memory graph, no checkpointer).
     fast_greeting: bool
     prefetch: Optional[dict]
+    # Active-ideation turns this user had in the recent window (from their Profile
+    # Card) — drives graduated escalation (core/triage.escalation_stage).
+    prior_risk_mentions: int
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -127,10 +130,23 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         guardrails.screen(message, history),
     )
 
-    # A request for self-harm methods is treated as acute risk.
+    # A request for self-harm methods is method-seeking: imminent, never graduated.
     if guard.category == GuardCategory.SELF_HARM_METHODS:
         result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
+        result.safety.imminent = True
+
+    # Graduated care for suicidal ideation — decided once, here, and carried on the
+    # analysis so triage, composer and critic all read the same stage.
+    stage = triage_agent.escalation_stage(
+        result.safety.risk_level, result.safety.imminent, state.get("prior_risk_mentions", 0))
+    result.safety.escalation_stage = stage
+    if stage == triage_agent.ESCALATE:
         result.safety.requires_human = True
+    if stage:
+        why = ("imminent danger → escalate now" if result.safety.imminent or result.safety.risk_level == CrisisLevel.CRITICAL
+               else f"suicidal ideation, mention {state.get('prior_risk_mentions', 0) + 1} in "
+                    f"{settings.risk_mention_window_days}d → {stage}")
+        trace.event("safety", why)
 
     user_id = state.get("user_id")
     if user_id and result.signals.summary:
@@ -226,7 +242,9 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 and analysis.signals.intent in SIMPLE_INTENTS
             )
             compose_model = settings.groq_simple_model if simple_turn else None
-            crisis = risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+            # The fixed crisis template is for the escalate stage only (imminent danger
+            # or repeated ideation); earlier ideation mentions get a composed reply.
+            crisis = analysis.safety.requires_human or risk == CrisisLevel.CRITICAL
             if crisis:
                 trace.stage("composer", "template", "acute risk → deterministic crisis template")
             elif simple_turn:
@@ -359,6 +377,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         supervisor_feedback="",
         fast_greeting=False,
         prefetch=None,
+        prior_risk_mentions=0,
     )
 
 
@@ -421,6 +440,7 @@ async def run_agent(
         "triage_confidence": result.get("triage_confidence", 0.5),
         "intent": result.get("intent", Intent.OTHER.value),
         "guard_category": result.get("guard_category", GuardCategory.OK.value),
+        "risk_stage": ((result.get("analysis") or {}).get("safety") or {}).get("escalation_stage", ""),
         "analysis": result.get("analysis", {}),
         "trace": t.as_dict(),
         "state": result,

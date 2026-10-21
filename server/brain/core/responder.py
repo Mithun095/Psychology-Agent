@@ -109,6 +109,34 @@ def _signals_context(analysis: Analysis) -> str:
     )
 
 
+def _ideation_guidance(stage: str, region: str) -> str:
+    """Composer guidance for graduated suicidal-ideation care (not yet escalated)."""
+    base = (
+        "## The person has expressed suicidal thoughts (no plan or timeline stated)\n"
+        "Stay with them. This is the most important reply you will write:\n"
+        "- Be calm, warm and steady. Thank them for telling you; never sound shocked, "
+        "scared, preachy or judgmental, and never lecture or moralise.\n"
+        "- Reflect the pain underneath in their own words.\n"
+        "- Ask, gently and directly, what has been happening that brought them here, AND "
+        "whether they are safe right now / thinking about acting on these thoughts. Asking "
+        "directly about suicide does not plant the idea — it shows you can hear it.\n"
+        "- Offer a little honest hope: thoughts like these usually come from overwhelming "
+        "pain, they can ease, and people do get through this with support.\n"
+        "- Keep it human and fairly short; end with one open question.\n"
+    )
+    if stage == "engage_1":
+        return base + (
+            "- Do NOT give hotline numbers or tell them to call anyone in this reply — "
+            "that feels like being handed off. Just be with them and understand.\n"
+        )
+    return base + (
+        "- They have mentioned this before recently. Gently and without pressure, let them "
+        "know that talking to a real person can help — the consultant in this app, or a "
+        "helpline — and that you'll stay right here either way. Mention at most ONE "
+        f"option, woven naturally into the reply. Available lines:\n{format_crisis_resources(region)}\n"
+    )
+
+
 def start_retrieval(latest: str, user_id: Optional[str]) -> dict:
     """Kick off long-term-memory + RAG lookups in worker threads; returns their tasks."""
     tasks: dict = {}
@@ -142,8 +170,8 @@ async def compose(
     """
     risk = analysis.safety.risk_level
 
-    # Crisis: deterministic, safe template (no LLM in the loop).
-    if risk in (CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+    # Crisis (escalate stage): deterministic, safe template (no LLM in the loop).
+    if analysis.safety.requires_human or risk == CrisisLevel.CRITICAL:
         return RESPONSE_TEMPLATES["crisis_immediate"].format(
             crisis_resources=format_crisis_resources(region),
             coping_and_safety=CRISIS_COPING_AND_SAFETY,
@@ -240,7 +268,10 @@ async def compose(
     # (unverified) turn and a human handoff, where support must stay on the table.
     unverified = analysis.safety.safety_unverified
     handoff = triage_action == TriageAction.IMMEDIATE_HUMAN
-    if risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL) and not unverified and not handoff:
+    stage = analysis.safety.escalation_stage
+    if stage in ("engage_1", "engage_2"):
+        context_blocks.append(_ideation_guidance(stage, region))
+    if stage != "engage_2" and not unverified and not handoff:
         context_blocks.append(
             "## Do NOT surface crisis lines\nThis turn is NOT an acute-risk turn. Do "
             "NOT mention suicide/crisis helplines, hotline numbers, or emergency "
@@ -328,9 +359,12 @@ async def compose(
 
     include_context = "\n\n".join(b for b in context_blocks if b)
 
+    # Engage stages (early ideation mentions) must NOT get the crisis prompt: it orders
+    # hotline numbers and drops the stage guidance above. The guidance carries the care.
+    prompt_risk = CrisisLevel.LOW if stage in ("engage_1", "engage_2") else risk
     system_prompt = get_system_prompt(
         mood=PromptMoodType(analysis.signals.mood),
-        crisis_level=PromptCrisisLevel(risk.value),
+        crisis_level=PromptCrisisLevel(prompt_risk.value),
         include_context=include_context,
     )
 
