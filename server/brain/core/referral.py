@@ -19,6 +19,12 @@ _BRIEF_SYS = """You write a short referral brief for a mental-health clinician w
 to see a member of a support app. Write in plain clinical English, factual and neutral.
 Never diagnose, never recommend medication, never invent anything not in the input.
 Quote the member briefly (a few words) where it helps. Total length: 90-160 words.
+Refer to the person as "the member" or "they" — never infer gender from names or partners.
+Ground rules (a clinician will act on this, so accuracy beats completeness):
+- "Aria (AI)" lines are the app's chatbot, NOT a clinician — no clinician has spoken yet.
+- State urgency exactly as the REASON gives it; never upgrade a low/medium flag to "immediate".
+- Describe themes as what the member reports ("reports low mood"), never as diagnoses.
+- Don't mention safety plans, treatment, medication or history unless they are in the input.
 
 Use exactly these four sections, each 1-3 short sentences or bullets:
 **Background** — who they are from their history (recurring themes, key facts, prior risk). Say "No prior history on file." if none.
