@@ -4,12 +4,12 @@ import { cx } from './ui';
 
 // The brain's pipeline, in order. Each is a distinct thinking agent.
 const PIPELINE: { key: string; label: string; blurb: string }[] = [
-  { key: 'safety', label: 'Safety', blurb: 'risk & crisis screen' },
-  { key: 'signals', label: 'Signals', blurb: 'mood · tone · intent' },
-  { key: 'guardrail', label: 'Guardrail', blurb: 'scope & safety' },
+  { key: 'safety', label: 'Safety', blurb: 'risk screen' },
+  { key: 'signals', label: 'Signals', blurb: 'mood · intent' },
+  { key: 'guardrail', label: 'Guardrail', blurb: 'scope check' },
   { key: 'triage', label: 'Triage', blurb: 'level of care' },
-  { key: 'composer', label: 'Composer', blurb: 'writes the reply' },
-  { key: 'critic', label: 'Critic', blurb: 'reviews & revises' },
+  { key: 'composer', label: 'Composer', blurb: 'writes reply' },
+  { key: 'critic', label: 'Critic', blurb: 'reviews reply' },
 ];
 
 type Look = 'idle' | 'running' | 'ran' | 'rule' | 'skipped' | 'degraded';
