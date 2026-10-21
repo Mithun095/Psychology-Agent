@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Brand } from './Brand';
-import { ThemePicker } from './ThemePicker';
+import { ThemeToggle } from './ThemeToggle';
 import { Avatar, Chip, cx } from './ui';
 import { useAuth, homeForRole } from '../lib/auth';
 import type { Role } from '../lib/api';
@@ -48,7 +48,7 @@ export function Shell({ children, mainClassName, fullHeight }: { children: React
           </nav>
 
           <div className="flex items-center gap-1">
-          <ThemePicker />
+          <ThemeToggle />
           {user ? (
             <div className="relative">
               <button onClick={() => setMenu(v => !v)} className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-ink/5">

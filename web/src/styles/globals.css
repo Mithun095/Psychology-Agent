@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Themes: colour tokens as bare RGB channels so Tailwind opacity modifiers
+/* Themes (light "sage" + dark "night"): colour tokens as bare RGB channels so Tailwind opacity modifiers
    (bg-ink/5, border-mind/30) keep working. data-theme is set before paint by
    the script in _document.tsx; "auto" follows prefers-color-scheme.
    Token meanings are strict: signal = crisis only, warm = human handoff,
@@ -27,27 +27,6 @@
     --signal-soft: 251 234 231;
     --scrim: 19 35 30;
     --accent: 199 240 229;
-    color-scheme: light;
-  }
-  [data-theme='dawn'] {
-    --canvas: 246 241 234;
-    --surface: 255 253 250;
-    --ink: 42 33 28;
-    --muted: 106 90 80;
-    --line: 230 220 208;
-    --primary: 47 107 122;
-    --primary-soft: 223 236 239;
-    --primary-deep: 31 78 90;
-    --on-primary: 255 255 255;
-    --mind: 115 84 181;
-    --mind-soft: 239 233 248;
-    --warm: 147 83 26;
-    --warm-soft: 247 232 214;
-    --warm-deep: 101 56 18;
-    --signal: 166 61 51;
-    --signal-soft: 246 225 221;
-    --scrim: 42 33 28;
-    --accent: 212 236 241;
     color-scheme: light;
   }
   [data-theme='night'] {

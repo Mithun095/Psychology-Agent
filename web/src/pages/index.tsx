@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Brand } from '../components/Brand';
-import { ThemePicker } from '../components/ThemePicker';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { Button, Chip } from '../components/ui';
 import { useAuth, homeForRole } from '../lib/auth';
 
@@ -32,7 +32,7 @@ export default function Landing() {
       <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Brand />
         <div className="flex items-center gap-2">
-          <ThemePicker />
+          <ThemeToggle />
           <Link href="/login" className="rounded-xl px-3 py-2 text-sm font-medium text-muted hover:text-ink">Sign in</Link>
           <Button size="sm" onClick={start} disabled={busy}>Start talking</Button>
         </div>
