@@ -24,6 +24,7 @@ const STATUS: Record<string, { look: Look; caption: string }> = {
   kept: { look: 'ran', caption: 'kept draft' },
   deterministic: { look: 'rule', caption: 'rules-based' },
   floor: { look: 'rule', caption: 'safety floor' },
+  keyword: { look: 'rule', caption: 'keyword net' },
   template: { look: 'rule', caption: 'crisis template' },
   redirect: { look: 'rule', caption: 'safe redirect' },
   skipped: { look: 'skipped', caption: 'not needed' },

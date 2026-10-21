@@ -257,12 +257,13 @@ class LLMRouter:
         model: Optional[str] = None,
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
     ):
         """Free-text generation with Groq key round-robin failover."""
         model = model or settings.groq_model
         temperature = settings.temperature if temperature is None else temperature
         max_tokens = max_tokens or settings.max_tokens
-        return await self._run(model, temperature, max_tokens, messages)
+        return await self._run(model, temperature, max_tokens, messages, reasoning_effort)
 
     async def astructured(
         self,

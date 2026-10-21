@@ -46,7 +46,9 @@ from core import triage as triage_agent  # noqa: E402
 from core import guardrails  # noqa: E402
 from core import trace  # noqa: E402
 from core import critic  # noqa: E402
-from core.responder import compose  # noqa: E402
+from core.responder import compose, start_retrieval  # noqa: E402
+from core.analysis import is_plain_greeting, SafetyAssessment, MessageSignals  # noqa: E402
+from tools.crisis import detect_crisis  # noqa: E402
 
 
 # ============================================================================
@@ -82,6 +84,10 @@ class AgentState(TypedDict):
     # Orchestration verification
     verification_replans: int
     supervisor_feedback: str
+    # Speed: a bare greeting skips the LLM analyzers; retrieval tasks started at the
+    # top of the turn so they overlap analysis (in-memory graph, no checkpointer).
+    fast_greeting: bool
+    prefetch: Optional[dict]
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -102,6 +108,20 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         return {}
 
     history = messages[:-1]  # everything before the latest user message
+    if state.get("fast_greeting"):
+        trace.stage("safety", "keyword", "plain greeting — keyword net clean, LLM screen not needed")
+        trace.stage("signals", "skipped", "plain greeting")
+        trace.stage("guardrail", "skipped", "plain greeting")
+        signals = MessageSignals(intent=Intent.SMALLTALK.value)
+        return {
+            "current_mood": MoodType.NEUTRAL,
+            "crisis_level": CrisisLevel.NONE,
+            "requires_human": False,
+            "intent": signals.intent,
+            "analysis": Analysis(safety=SafetyAssessment(), signals=signals).model_dump(),
+            "guard_allowed": True,
+            "guard_category": GuardCategory.OK.value,
+        }
     result, guard = await asyncio.gather(
         analyze(message, history),
         guardrails.screen(message, history),
@@ -222,6 +242,9 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 supervisor_feedback=state.get("supervisor_feedback", ""),
                 model=compose_model,
                 user_id=state.get("user_id"),
+                # Reuse the lookups started at the top of the turn, but never on a
+                # supervisor replan (those tasks were already consumed).
+                prefetch=None if replan else state.get("prefetch"),
             )
             # Reply Critic: a second thinking model reviews/revises every composed
             # reply (~0.5s on Groq). Only two kinds of turn skip it: crisis replies
@@ -334,6 +357,8 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         region=settings.default_region,
         verification_replans=0,
         supervisor_feedback="",
+        fast_greeting=False,
+        prefetch=None,
     )
 
 
@@ -365,6 +390,13 @@ async def run_agent(
                         on_progress=on_progress)  # request-scoped trace
 
     state["messages"] = list(state.get("messages", [])) + [HumanMessage(content=message)]
+
+    # Greeting fast path — only when nothing in the recent user turns trips the keyword
+    # crisis net (a "hi" right after a disclosure still gets the full screen).
+    recent_user = [m.content for m in state["messages"] if isinstance(m, HumanMessage)][-3:]
+    state["fast_greeting"] = is_plain_greeting(message) and not any(
+        detect_crisis(m).keywords_found or detect_crisis(m).hints for m in recent_user)
+    state["prefetch"] = {} if state["fast_greeting"] else start_retrieval(message, state.get("user_id"))
 
     result = await agent.ainvoke(state)
 

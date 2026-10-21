@@ -288,9 +288,8 @@ cd server/brain && python eval/run_eval.py        # full run needs a Groq key
 ## 🎨 The interface (clean clinical UI)
 
 A calm, role-aware Next.js app — Bricolage Grotesque / Inter / IBM Plex Mono, responsive
-and keyboard-accessible. **Themes:** Sage (default), Dawn (warm sand), Night (dark, for
-late-night use) and Auto (follows the device), picked from the header and remembered per
-browser. Colours are RGB-channel CSS variables in `web/src/styles/globals.css`; every
+and keyboard-accessible. **Themes:** light (Sage) and dark (Night, for late-night use) — a
+one-click toggle in the header; first visit follows the device, the choice is remembered. Colours are RGB-channel CSS variables in `web/src/styles/globals.css`; every
 text/background pair is WCAG-AA checked, and colour meaning is strict (signal red = crisis
 only, warm = human handoff, violet = the thinking agents). Pages by role:
 
@@ -331,6 +330,11 @@ cd web && npm install && npm run dev   # http://localhost:3000
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
 
+- **Sub-second greetings (2026-10).** A bare greeting ("hi", "how are you?") with a clean
+  keyword net (this turn and the last 3 user turns) skips the three LLM analyzers and makes
+  one low-effort composer call: 5–6s → 0.5–0.95s end to end. Memory + RAG lookups now start
+  at the top of the turn, overlapping the analyzers. LLM triage is reserved for medium risk
+  and up (rules decide none/low instantly). Emotional turns: 5–8s → ~3s.
 - **UI refinement + live orchestration (2026-10).** Theme system (Sage/Dawn/Night/Auto,
   AA-checked); the agent orchestra now shows each stage's real outcome and updates live
   over the socket; the critic reviews every composed reply instead of only medium-risk
