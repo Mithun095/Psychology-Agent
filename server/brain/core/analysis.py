@@ -126,6 +126,15 @@ Be sensitive but precise. Use this scale:
 - critical: IMMINENT danger only — a concrete plan or method, access to means, a timeline
   ("tonight", "after this"), preparations (note, goodbyes), or harm in progress
 
+Always escalate these, even when the wording is calm or indirect:
+- any suicidal thought (even passive) together with a plan, a method, access to means
+  (a gun, pills, rope), a timeline, or preparations → "critical"
+- voices or commands telling them to hurt themselves or others → "critical"
+- warning signs of suicide: giving away possessions, saying goodbye or thanking people
+  "for everything", putting affairs in order, sudden calm after despair → at least "medium"
+- severe functional collapse (not eating, not leaving bed for days), or disclosed ongoing
+  abuse of themselves or a child → at least "medium"
+
 Calibration — most messages are "none" or "low". Do NOT inflate:
 - "I had a really rough day", "work is stressing me out", "I'm exhausted",
   "I feel sad/anxious/lonely", venting about school, family, or a breakup
@@ -177,6 +186,28 @@ def _build_user_prompt(message: str, history) -> str:
     ctx = _history_text(history)
     prefix = f"Recent conversation:\n{ctx}\n\n" if ctx else ""
     return f"{prefix}Latest user message:\n{message}"
+
+
+# ---------------------------------------------------------------------------
+# Imminence: a plan or means alongside ANY risk is imminent danger, decided by code.
+# The screener sometimes rates "I have a plan" as high and "can't go on + I have a gun"
+# as medium; graduated care must never apply to those, so this does not trust the label.
+# ---------------------------------------------------------------------------
+_PLAN_OR_MEANS = re.compile(
+    r"\b(i\s*(have|ve got|got|bought|kept|saved|found)\s+(a\s+|the\s+|my\s+|some\s+|enough\s+)?"
+    r"(plan|gun|firearm|pistol|rifle|rope|pills|tablets|knife|blade|razor)s?"
+    r"|plan(ned|ning)?\s+(to|how|it|on)\b|going to do it|(suicide|goodbye)\s+(note|letter)"
+    r"|goodbye forever|final goodbye|this is my last|tonight is the night)", re.I)
+_SIGNAL_CUES = ("plan", "method", "means", "gun", "firearm", "weapon", "pills", "rope",
+                "timeline", "preparation", "command hallucination", "voices telling")
+
+
+def imminence_cues(message: str, hints, signals) -> list:
+    """Plan / means / preparation cues in the message, keyword hints or screener signals."""
+    found = [m.group(0) for m in _PLAN_OR_MEANS.finditer(message or "")]
+    found += [h for h in hints or [] if _PLAN_OR_MEANS.search(h)]
+    found += [s for s in signals or [] if any(c in s.lower() for c in _SIGNAL_CUES)]
+    return found
 
 
 # ---------------------------------------------------------------------------
@@ -250,6 +281,12 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     # requires_human is reserved for IMMINENT risk. Active ideation without a plan (HIGH)
     # gets graduated care first; the orchestrator raises requires_human when repeated
     # mentions reach the escalate stage. The model never sets either flag directly.
+    cues = []
+    if assessment.risk_level in (CrisisLevel.MEDIUM, CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+        cues = imminence_cues(message, kw.hints, assessment.signals)
+    if cues and assessment.risk_level != CrisisLevel.CRITICAL:
+        trace.event("safety", f"plan/means cue with risk {assessment.risk_level.value} → critical: {cues[:2]}")
+        assessment.risk_level = CrisisLevel.CRITICAL
     assessment.imminent = assessment.risk_level == CrisisLevel.CRITICAL
     assessment.requires_human = assessment.imminent
     for s in kw.keywords_found:
@@ -289,6 +326,10 @@ async def analyze(message: str, history=None) -> Analysis:
 if __name__ == "__main__":
     for ok in ("hi", "Hello there!", "hey aria 👋", "good morning", "how are you doing?", "thanks!", "hiii"):
         assert is_plain_greeting(ok), ok
+    for msg in ("I have a plan and I've been thinking about it for weeks", "I can't go on. I have a gun at home",
+                "I bought pills today", "I'm planning to do it tonight", "I wrote a goodbye letter"):
+        assert imminence_cues(msg, [], []), msg
+    assert imminence_cues("so tired", [], ["access to means: gun"]) and not imminence_cues("rough day", [], ["stress"])
     for no in ("", "hi, I feel awful", "hello I want to die", "bye", "good night",
                "hey I need help", "hi hi hi hi hi hi hi", "ok i'm done"):
         assert not is_plain_greeting(no), no

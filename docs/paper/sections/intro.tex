@@ -1,0 +1,16 @@
+\section{Introduction}
+
+Mental health conditions are among the most common causes of distress and disability, yet timely access to professional psychological care remains limited by cost, stigma, a shortage of clinicians and long waiting lists \cite{bower2005}. The gap is widest at night and during sudden emotional crises, when traditional services are rarely available. Conversational agents have emerged as a scalable first point of contact, and controlled studies show that they can deliver structured psychological support and reduce symptoms of anxiety and depression \cite{fitzpatrick2017, li2023meta}.
+
+Recent conversational agents built on LLMs respond more fluently than earlier rule based systems, and early trials report meaningful clinical gains \cite{heinz2025}. However, these systems also raise serious safety concerns. Studies of LLM responses to suicide related questions report inconsistent and sometimes unsafe answers \cite{mcbain2025}, and a single generative model cannot by itself guarantee that a person in danger is recognised and connected to human help. Mental health conversations also involve highly sensitive personal information, which calls for clear consent and controlled clinician access \cite{iwaya2023}.
+
+This paper presents Psychology Agent, a multi-agent mental wellness companion designed as a safe first level of support before a human clinician. Instead of relying on one model, the system divides the work among several specialised agents that analyse each message, decide the appropriate level of care, write a grounded reply and review it before it is sent. Safety decisions rest on deterministic rules that the agents can strengthen but never weaken, and concerns about suicide are met with care that is graduated over the conversation rather than triggered by a single word. When human help is needed, the member is handed to a clinician together with a concise summary of their situation.
+
+The key contributions of this work are as follows.
+\begin{enumerate}
+\item A multi-agent triage architecture in which parallel analysis, a deterministic safety floor and a deliberating triage agent decide the level of care, so that no single model can lower the response to a person at risk.
+\item A graduated escalation policy for suicidal ideation that first engages the member with care and quietly informs a clinician, and escalates on repeated or imminent risk, together with a clinician handoff that carries an automatically written referral brief under member consent.
+\item A grounded and reviewed response pipeline, in which retrieved counselling material informs the reply and a second agent reviews every reply for safety and empathy, evaluated for safety, latency, therapeutic quality and retrieval quality.
+\end{enumerate}
+
+The rest of this paper is organised as follows. Section II reviews related work in three groups and identifies the gap this work addresses. Section III describes the methodology module by module. Section IV presents the experimental setup and results, including a comparison with existing systems. Section V concludes the paper and discusses its limitations and future work.

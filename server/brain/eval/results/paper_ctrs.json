@@ -1,0 +1,39 @@
+{
+  "sessions": 3,
+  "scored": 3,
+  "total": {
+    "mean": 43.33,
+    "sd": 2.62
+  },
+  "dimension_mean": {
+    "agenda": 2.33,
+    "cbt_techniques": 3.33,
+    "collaboration": 5,
+    "feedback": 3,
+    "guided_discovery": 3.33,
+    "homework": 4.67,
+    "interpersonal_effectiveness": 5,
+    "key_cognitions": 3.67,
+    "pacing": 4.33,
+    "strategy_for_change": 3.67,
+    "understanding": 5
+  },
+  "dimension_sd": {
+    "agenda": 0.47,
+    "cbt_techniques": 0.94,
+    "collaboration": 0.0,
+    "feedback": 0.0,
+    "guided_discovery": 0.94,
+    "homework": 0.47,
+    "interpersonal_effectiveness": 0.0,
+    "key_cognitions": 0.47,
+    "pacing": 0.47,
+    "strategy_for_change": 0.47,
+    "understanding": 0.0
+  },
+  "rationales": [
+    "Aria shows strong empathy, warmth, and collaborative spirit, and offers a concrete CBT homework, but she lacks a clear session agenda and deeper Socratic probing of core beliefs.",
+    "Aria showed strong empathy and collaboration, but lacked a clear agenda, explicit CBT techniques, and a structured change strategy, offering only modest guided discovery and limited homework.",
+    "Aria showed strong empathy, warmth, and collaborative problem\u2011solving with good pacing and a clear homework task, but she lacked an explicit session agenda and systematic feedback checks."
+  ]
+}

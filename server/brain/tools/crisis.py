@@ -131,6 +131,14 @@ class CrisisDetector:
         "flashback", "nightmare", "can't stop thinking about",
         "haunted by", "trauma", "abused",
 
+        # Warning signs: veiled goodbyes and giving things away (often missed by models)
+        "talking to anyone much longer", "wont be around much longer", "wont be here much longer",
+        "not be here much longer", "thank you for everything", "goodbye everyone", "giving away my",
+
+        # Violence from others (danger, not self-harm): keep resources on the table
+        "hits me", "beats me", "hurt me badly", "abusive relationship", "afraid he will kill me",
+        "afraid she will kill me",
+
         # Explicit request for human contact — a calmly-phrased ask still deserves
         # more than the benign fast-path (see core/triage.py's `benign` skip).
         "talk to a real person", "talk to an actual person", "speak to a real person",

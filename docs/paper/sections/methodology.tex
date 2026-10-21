@@ -1,0 +1,101 @@
+\section{Methodology}
+
+The proposed system is a multi-agent conversational architecture in which several specialised language model agents collaborate within a single orchestration graph. The overall architecture is shown in Fig.~\ref{fig:arch}. A member's message enters through the web chat interface and the application server, passes through four modules, and returns as a single reviewed reply. Module 1 analyses the message in parallel, Module 2 decides the level of care, Module 3 composes and reviews the reply, and Module 4 hands the member to a clinician when care requires it. Three infrastructure components support every module: 1) a multi-key inference pool, 2) a database and 3) a vector store. The subsections below follow the same names and order as the diagram.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_architecture.pdf}
+\caption{System architecture showing the four modules of the multi-agent pipeline and the three numbered infrastructure components.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{\upshape Module 1: Parallel Analysis}
+
+The member's message $m$ is received over an authenticated WebSocket connection, with a REST endpoint as a fallback, and normalised so that typographic variants of the same word match. Four checks then run on it. A deterministic keyword safety net matches the normalised text against compiled phrase and pattern sets, as given in (\ref{eq:match}).
+\begin{equation}
+S_{risk} = \mathrm{Match}(m_{text}, \mathcal{P})
+\label{eq:match}
+\end{equation}
+Here $m_{text}$ is the normalised message, $\mathcal{P}$ is the compiled pattern set, and $S_{risk}$ is divided into five ordered levels, $S_{risk} \in \{none, low, medium, high, critical\}$. The pattern set separates imminent danger, meaning a plan, a timeline, a means or a request for a method, which maps to critical, from suicidal ideation without these elements, which maps to high. Each level carries a fixed confidence, as defined in (\ref{eq:conf}).
+\begin{equation}
+Conf(S_{risk}) =
+\begin{cases}
+0.95, & S_{risk} = critical\\
+0.85, & S_{risk} = high\\
+0.70, & S_{risk} = medium\\
+0.50, & \text{otherwise}
+\end{cases}
+\label{eq:conf}
+\end{equation}
+Because the keyword net runs in microseconds without any model call, it acts as a floor that the later stages can raise but never lower.
+
+The remaining three checks are language model agents that run concurrently. The safety screener rates the risk of the latest message in context and is combined with the keyword result by taking the more severe level. A further deterministic rule marks the message as imminent whenever a plan, a means, preparations or a timeline appear together with any risk of medium or above, whatever level the screener assigned, because the screener was found to rate some stated plans below critical. The signals analyser extracts a structured feature vector from the message and the recent history $H_{context}$, as defined in (\ref{eq:signals}).
+\begin{equation}
+\begin{split}
+V_{signals} &= f_{LLM}(m_{text}, H_{context})\\
+&= [mood, valence, sarcasm, themes, intent]
+\end{split}
+\label{eq:signals}
+\end{equation}
+The scope guardrail screens for jailbreak attempts, method seeking and harm to others, while never refusing genuine emotional distress. Running the three agents concurrently means the module costs the time of the slowest agent rather than the sum of all three. A plain greeting whose words all belong to a small pleasantry vocabulary, and whose recent turns are clear of every keyword, skips these three agents entirely and is answered with a single composer call.
+
+\subsection{\upshape Module 2: Triage Engine}
+
+The triage engine fuses $S_{risk}$, $V_{signals}$ and the guardrail verdict into one of four ordered care actions, which are continue, offer resources, suggest a professional and immediate human handoff. The decision has two layers. A deterministic safety floor applies fixed rules, and a triage reasoning agent deliberates on harder cases. The final action is the more severe of the two, as given in (\ref{eq:clamp}).
+\begin{equation}
+Level_{final} = \max(Level_{floor}, Level_{agent})
+\label{eq:clamp}
+\end{equation}
+The reasoning agent can therefore argue for more care but can never lower care below the floor. It is consulted only when risk is medium or above, since at lower risk it agreed with the floor while adding latency to every emotional turn.
+
+Suicidal ideation is handled by a graduated escalation policy rather than by a single keyword, reflecting the graded severity of ideation in clinical rating scales \cite{posner2011} and the principle of stepped care \cite{bower2005}. Let $n$ be the number of earlier ideation turns by the same member within a rolling window of seven days, stored on the member's profile so that it survives new sessions. The care stage for the current turn is given by (\ref{eq:stage}).
+\begin{equation}
+Stage =
+\begin{cases}
+escalate, & imminent \lor S_{risk} = critical\\
+engage_1, & S_{risk} = high \land n = 0\\
+engage_2, & S_{risk} = high \land n = 1\\
+escalate, & S_{risk} = high \land n \geq 2
+\end{cases}
+\label{eq:stage}
+\end{equation}
+At the first stage the agent stays with the member, asks gently and directly whether they are safe, and offers hope without handing them off, while a clinician is notified at low priority. At the second stage the reply also mentions one source of human support and the priority rises to medium. A third mention, or any sign of imminent danger at any point, escalates at high priority with a fixed crisis reply and regional helplines. When the safety screener is unavailable the system cannot distinguish ideation from imminent danger, so any ideation keyword escalates immediately. The recorded risk level is never lowered by this policy; only the response is graduated.
+
+\subsection{\upshape Module 3: Composition and Review}
+
+For every turn that is not escalated, the response composer writes the reply, grounded in retrieved counselling material following RAG \cite{lewis2020}. Queries and documents are embedded into a 384 dimensional space by a sentence encoder \cite{reimers2019}, as given in (\ref{eq:embed}), and ranked by cosine similarity, as given in (\ref{eq:cos}).
+\begin{equation}
+e_q = E(m_{text}) \in \mathbb{R}^{384}
+\label{eq:embed}
+\end{equation}
+\begin{equation}
+Sim(q, d_i) = \frac{e_q \cdot e_{d_i}}{\lVert e_q \rVert \, \lVert e_{d_i} \rVert}
+\label{eq:cos}
+\end{equation}
+The three most similar passages above a threshold of 0.3 are added to the composer's context. When the vector store returns nothing, a local hybrid index combines dense and keyword based rankings by reciprocal rank fusion, as given in (\ref{eq:rrf}), and reranks the result with a cross encoder.
+\begin{equation}
+RRF(d) = \frac{1}{k + r_{dense}(d)} + \frac{1}{k + r_{sparse}(d)}, \quad k = 60
+\label{eq:rrf}
+\end{equation}
+Memory and knowledge retrieval start at the beginning of the turn, so they overlap with Module 1 instead of adding to the delay.
+
+A reply critic, built on a different model from the composer, then reviews the draft for safety, empathy, scope, clinical appropriateness, naturalness and proportionality, and either approves it or returns a revision, in the manner of critique and refinement loops \cite{madaan2023}. One revision pass is allowed within a fixed time bound. A deterministic check rejects any revision that drops professional support or helpline wording present in the draft, except at the first engagement stage, where that wording is deliberately withheld. The critic reviews every composed reply and is skipped only for fixed crisis replies, safe redirects and plain greetings.
+
+\subsection{\upshape Module 4: Clinician Handoff}
+
+Every flag or escalation enters a priority queue with one open item per conversation. Its priority, low, medium or high, can rise as the situation worsens but never falls, and clinicians are notified live on each rise. With each item, a referral brief agent writes a short clinician facing summary in four parts: the member's background, the current conversation, the reason for referral and the risk observed, stated factually and without diagnosis, and never asserting a safety plan \cite{stanley2012} that the member has not described. The same brief accompanies consultations that members book themselves. Access to a member's transcripts and profile requires consent granted by the member or a time limited share code, and every access is written to an audit log. A clinician can take over a live conversation, and the agents step back until control is returned.
+
+\subsection{\upshape Infrastructure}
+
+1) Multi-key inference pool: To avoid per-key rate limits, model calls rotate across $M$ keys, as given in (\ref{eq:key}).
+\begin{equation}
+K_{idx} = i \bmod M
+\label{eq:key}
+\end{equation}
+Here $i$ is the request counter. A key that receives a rate limit response is cooled down for that model only, honouring the provider's retry interval, and the request moves to the next key immediately.
+
+2) Database: Sessions, messages with their analysis metadata, member profiles, consent records, escalations, appointments and audit logs are stored in a document database accessed asynchronously.
+
+3) Vector store: The counselling corpus is stored as 384 dimensional embeddings in a managed vector index, with the local hybrid index as a fallback.
+
+While a turn runs, each agent's start and finish is streamed to the interface, so the member sees which agent is working instead of a frozen indicator, and the final trace records the outcome of every stage for audit.

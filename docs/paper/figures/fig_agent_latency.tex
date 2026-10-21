@@ -1,0 +1,22 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\definecolor{s1}{HTML}{2A78D6}\definecolor{s2}{HTML}{EB6834}\definecolor{s3}{HTML}{1BAF7A}
+\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\pgfplotsset{every axis/.append style={font=\footnotesize, axis line style={ink!60}, tick style={ink!60},
+  major grid style={grid}, ymajorgrids=false, xmajorgrids=true, axis x line*=bottom, axis y line*=left}}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[xbar, bar shift=0pt, width=8.4cm, height=5.0cm, symbolic y coords={{Safety screener},{Signals analyser},{Scope guardrail},{Triage agent},{Response composer},{Reply critic}}, ytick={{Safety screener},{Signals analyser},{Scope guardrail},{Triage agent},{Response composer},{Reply critic}}, y dir=reverse, xmin=0,  xlabel={Latency per call (ms)}, enlarge y limits=0.12, enlarge x limits={upper, value=0.18}, yticklabel style={align=right}]
+\addplot[fill=s1, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(973,{Safety screener}) +- (241.975,0)};
+\addplot[fill=s1, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(890,{Signals analyser}) +- (292.464,0)};
+\addplot[fill=s1, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(425.5,{Scope guardrail}) +- (44.595,0)};
+\addplot[fill=s2, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(664.667,{Triage agent}) +- (83.508,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(1442,{Response composer}) +- (401.62,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(514.875,{Reply critic}) +- (38.982,0)};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:1214.975,{Safety screener}) {973};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:1182.464,{Signals analyser}) {890};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:470.095,{Scope guardrail}) {426};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:748.1750000000001,{Triage agent}) {665};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:1843.62,{Response composer}) {1442};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:553.857,{Reply critic}) {515};
+\end{axis}
+\end{tikzpicture}\end{document}

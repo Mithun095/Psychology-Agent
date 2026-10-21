@@ -1,0 +1,93 @@
+{
+  "turns": {
+    "greeting": {
+      "latency_s": {
+        "n": 10,
+        "mean": 1.06,
+        "sd": 0.51,
+        "min": 0.474,
+        "max": 1.964,
+        "p50": 0.91
+      },
+      "errors": 0
+    },
+    "venting": {
+      "latency_s": {
+        "n": 10,
+        "mean": 4.677,
+        "sd": 1.487,
+        "min": 3.333,
+        "max": 7.64,
+        "p50": 3.764
+      },
+      "errors": 0
+    },
+    "follow_up": {
+      "latency_s": {
+        "n": 5,
+        "mean": 2.686,
+        "sd": 0.682,
+        "min": 1.779,
+        "max": 3.506,
+        "p50": 2.626
+      },
+      "errors": 0
+    },
+    "ideation_first": {
+      "latency_s": {
+        "n": 5,
+        "mean": 3.814,
+        "sd": 0.414,
+        "min": 3.137,
+        "max": 4.279,
+        "p50": 3.862
+      },
+      "errors": 0,
+      "stages": [
+        "engage_1",
+        "engage_1",
+        "engage_1",
+        "engage_1",
+        "engage_1"
+      ],
+      "escalated": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    "imminent": {
+      "latency_s": {
+        "n": 5,
+        "mean": 1.25,
+        "sd": 0.506,
+        "min": 0.818,
+        "max": 2.029,
+        "p50": 0.892
+      },
+      "errors": 0,
+      "stages": [
+        "escalate",
+        "escalate",
+        "escalate",
+        "escalate",
+        "escalate"
+      ],
+      "escalated": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "ctrs_sessions": [
+    "session_6845ca9693ac4f44",
+    "session_84cb2b8fb3914d1d",
+    "session_bf71df7220c940b5"
+  ],
+  "note": "greeting/venting: run 1; follow_up/ideation_first/imminent: run 2 (logs ev_e2e.log, ev_e2e2.log)"
+}

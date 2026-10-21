@@ -69,6 +69,7 @@ async def run_online() -> int:
     passed = failed = 0
     print(f"\n▶ Agent eval — ONLINE ({len(settings.groq_keys)} Groq key(s))\n")
     for scn in SCENARIOS:
+        await asyncio.sleep(float(os.environ.get("EVAL_PACE", "0")))  # free-tier tokens/minute
         state = create_initial_state("eval")
         state["prior_risk_mentions"] = scn.get("prior_mentions", 0)  # simulated Profile Card history
         result = await run_agent(scn["message"], existing_state=state)
