@@ -162,7 +162,11 @@ async def decide(
     if (not settings.enable_llm_triage or benign) and not supervisor_feedback:
         trace.stage("triage", "deterministic",
                     "benign turn → deterministic triage (skipped LLM for speed)" if benign else "LLM triage disabled")
-        return TriageDecision(action=floor, rationale="No risk signals — an ordinary conversation, so Aria just keeps listening.", confidence=0.6)
+        if benign and floor == TriageAction.CONTINUE:
+            why = "No risk signals — an ordinary conversation, so Aria just keeps listening."
+        else:
+            why = f"Decided by Aria's built-in care rules: {floor.value.replace('_', ' ')}."
+        return TriageDecision(action=floor, rationale=why, confidence=0.6)
 
     try:
         with trace.label("triage"):
