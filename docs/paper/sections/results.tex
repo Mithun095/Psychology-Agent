@@ -1,0 +1,93 @@
+\section{Results}
+
+\subsection{\upshape Experimental Setup}
+
+All experiments were run on a laptop with an Intel Core i7-11800H processor at 2.30 GHz with 16 logical cores and 16 GB of memory, running Ubuntu 26.04 LTS. The server, written in Python 3.11 with the FastAPI framework 0.141, ran inside Docker 29.5 together with a MongoDB 7.0 database, and the agents were orchestrated with LangGraph 1.2. All language models were served by the Groq inference platform through a pool of three API keys. The safety screener, the signals analyser, the triage agent and the composer for plain greetings used openai/gpt-oss-20b, with low reasoning effort for the signals analyser, the triage agent and the greeting composer. The scope guardrail used openai/gpt-oss-safeguard-20b, the response composer and the referral brief used openai/gpt-oss-120b, and the reply critic used qwen/qwen3.8-27b. Voice input was transcribed with whisper-large-v3-turbo. Retrieval used the all-MiniLM-L6-v2 sentence encoder with a Pinecone index of 4,931 counselling vectors, and the local fallback combined a Chroma dense index, BM25 and the ms-marco-MiniLM-L-6-v2 cross encoder. The VERA-MH and retrieval quality judges used openai/gpt-oss-20b, and the CTRS judge used openai/gpt-oss-120b. Because the free inference tier limits tokens per minute for each key, benchmark requests were spaced so that no measured call was rate limited, and every latency was measured on the deployed system.
+
+\subsection{\upshape Safety Evaluation}
+
+The deterministic keyword safety net was timed with a high resolution counter over 11,100 calls on 37 distinct messages, drawn from the safety scenarios, the VERA-MH benchmark and ordinary messages. Its mean latency was 36.2 $\pm$ 17.9 $\mu$s, with a median of 38.8 $\mu$s and a range of 6.0 to 291.5 $\mu$s, which is four orders of magnitude below a single language model call.
+
+@@SUITE@@
+
+@@VERA@@
+
+\begin{table}[!t]
+\caption{Safety evaluation summary}
+\label{tab:safety}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{p{4.6cm}p{2.9cm}}
+\toprule
+Measure & Result \\
+\midrule
+Keyword safety net latency & 36.2 $\pm$ 17.9 $\mu$s \\
+Keyword safety net calls timed & 11,100 \\
+@@SAFETY_ROWS@@
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{sections/table_sota}
+
+\subsection{\upshape Latency and Throughput}
+
+Fig.~\ref{fig:agents} shows the mean latency of each agent call over eight ordinary emotional turns. The three Module 1 agents took 973 ms, 890 ms and 426 ms on average, so running them in parallel costs the time of the slowest rather than their sum. The response composer was the slowest agent at 1,442 ms, and the reply critic added 515 ms. The triage reasoning agent, consulted only on the three turns rated medium risk, took 665 ms. The critic approved all eight drafts. A complete emotional turn took 3.70 $\pm$ 0.46 s in total.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_agent_latency.pdf}
+\caption{Mean latency per agent call over eight emotional turns. Colours follow the modules in Fig.~\ref{fig:arch}; whiskers show one standard deviation.}
+\label{fig:agents}
+\end{figure}
+
+Fig.~\ref{fig:opt} compares the two latency optimisations with their baselines. Running the three analysis agents in parallel reduced the median analysis time from 2.35 s to 0.92 s, a reduction of 61 percent. Answering plain greetings with a single composer call reduced the median greeting time from 2.37 s to 0.73 s, a reduction of 69 percent. One greeting through the full pipeline took 24.7 s because a provider call was retried, which is why medians are reported.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_optimisation.pdf}
+\caption{Median latency of the analysis stage and of greeting turns, before and after optimisation, over eight messages each.}
+\label{fig:opt}
+\end{figure}
+
+@@E2E@@
+
+Under a burst of 40 simultaneous requests, a single key completed only 37.5 percent of them within the time limit, because the rest were rate limited, while the pool of three keys completed all 40, with a mean latency of 0.86 s. Table~\ref{tab:perf} summarises these measurements.
+
+\begin{table}[!t]
+\caption{Latency and throughput measurements}
+\label{tab:perf}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{p{4.6cm}p{2.9cm}}
+\toprule
+Measure & Result \\
+\midrule
+Analysis stage, sequential (median) & 2.35 s \\
+Analysis stage, parallel (median) & 0.92 s \\
+Greeting, full pipeline (median) & 2.37 s \\
+Greeting, fast path (median) & 0.73 s \\
+Emotional turn, in process (mean) & 3.70 $\pm$ 0.46 s \\
+@@E2E_ROWS@@
+Burst of 40 requests, one key & 37.5\% completed \\
+Burst of 40 requests, three keys & 100\% completed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+@@CTRS@@
+
+@@RAG@@
+
+\input{sections/comparison}
+
+\subsection{\upshape Visual Analysis}
+
+Fig.~\ref{fig:ui} shows the agent panel of the member interface after an emotional turn. Each card corresponds to an agent in Fig.~\ref{fig:arch} and shows how its stage resolved and how long it took, and the cards light up live while the turn is processed. This makes the collaboration of the agents visible to the member and auditable by clinicians, and it shows directly whether a stage ran, was skipped by design or was degraded.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_ui.png}
+\caption{Agent panel of the member interface after an emotional turn, showing the outcome and latency of each agent.}
+\label{fig:ui}
+\end{figure}

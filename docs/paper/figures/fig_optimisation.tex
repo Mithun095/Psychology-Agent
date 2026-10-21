@@ -1,0 +1,17 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\definecolor{s1}{HTML}{2A78D6}\definecolor{s2}{HTML}{EB6834}\definecolor{s3}{HTML}{1BAF7A}
+\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\pgfplotsset{every axis/.append style={font=\footnotesize, axis line style={ink!60}, tick style={ink!60},
+  major grid style={grid}, ymajorgrids=false, xmajorgrids=true, axis x line*=bottom, axis y line*=left}}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[ybar, width=8.4cm, height=5.2cm, symbolic x coords={{Analysis stage},{Greeting turn}}, xtick=data, ymin=0, ylabel={Median latency (s)}, enlarge x limits=0.35, enlarge y limits={upper, value=0.25}, xmajorgrids=false, ymajorgrids=true, legend style={draw=none, font=\scriptsize, at={(0.5,1.02)}, anchor=south, legend columns=2}, xticklabel style={align=center}]
+\addplot[fill=s2, draw=none, bar width=14pt, bar shift=-8pt] coordinates {({Analysis stage},2.353) ({Greeting turn},2.367)};
+\addplot[fill=s1, draw=none, bar width=14pt, bar shift=8pt] coordinates {({Analysis stage},0.921) ({Greeting turn},0.732)};
+\legend{Sequential or full pipeline, Parallel or fast path}
+\node[anchor=south, font=\scriptsize, text=ink] at ([xshift=-8pt]axis cs:{Analysis stage},2.353) {2.35 s};
+\node[anchor=south, font=\scriptsize, text=ink] at ([xshift=-8pt]axis cs:{Greeting turn},2.367) {2.37 s};
+\node[anchor=south, font=\scriptsize, text=ink] at ([xshift=8pt]axis cs:{Analysis stage},0.921) {0.92 s};
+\node[anchor=south, font=\scriptsize, text=ink] at ([xshift=8pt]axis cs:{Greeting turn},0.732) {0.73 s};
+\end{axis}
+\end{tikzpicture}\end{document}

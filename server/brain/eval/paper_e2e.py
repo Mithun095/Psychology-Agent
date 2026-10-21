@@ -20,7 +20,9 @@ from pathlib import Path
 import httpx
 import websockets
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8001"
+BASE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("http") else "http://localhost:8001"
+# Optional "--only=a,b" to (re)measure some turn types and merge into an existing result file.
+ONLY = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")), None)
 OUT = Path(__file__).resolve().parent / "results" / "paper_e2e.json"
 
 TYPES = {
@@ -56,8 +58,12 @@ SESSIONS = [  # multi-turn conversations for CTRS scoring
 ]
 
 
-async def member(c):
-    tok = (await c.post(BASE + "/api/v1/auth/anonymous", json={"display_name": "Guest"})).json()["access_token"]
+async def member(c, tok=None):
+    """A chat session; a new anonymous member unless `tok` is given. The server allows
+    20 new accounts per hour per address, so only probes that need a fresh ideation
+    history (first mention) create one."""
+    if tok is None:
+        tok = (await c.post(BASE + "/api/v1/auth/anonymous", json={"display_name": "Guest"})).json()["access_token"]
     sid = (await c.post(BASE + "/api/v1/chat/sessions", json={}, headers={"Authorization": f"Bearer {tok}"})).json()["session_id"]
     return tok, sid
 
@@ -81,30 +87,36 @@ def summary(xs):
 
 
 async def main():
-    out, crisis_sessions = {"turns": {}, "ctrs_sessions": []}, []
+    out = json.loads(OUT.read_text()) if (ONLY and OUT.exists()) else {"turns": {}, "ctrs_sessions": []}
+    out.setdefault("turns", {}); out["ctrs_sessions"] = []
+    crisis_sessions = []
     ws_url = BASE.replace("http", "ws")
     async with httpx.AsyncClient(timeout=60) as c:
+        shared, _ = await member(c)
         for kind, msgs in TYPES.items():
+            if ONLY and kind not in ONLY:
+                continue
             rows = []
             for m in msgs:
-                tok, sid = await member(c)  # fresh member: no prior ideation mentions
+                # Fresh member only where history matters (first ideation mention).
+                tok, sid = await member(c, None if kind == "ideation_first" else shared)
                 async with websockets.connect(f"{ws_url}/api/v1/chat/ws/{sid}?token={tok}") as ws:
                     if kind == "follow_up":
                         await turn(ws, "I've been stressed about work lately")
                     rows.append(await turn(ws, m))
                 if kind in ("ideation_first", "imminent"):
                     crisis_sessions.append(sid)
-                await asyncio.sleep(10)  # stay under the per-minute token limit
+                await asyncio.sleep(20)  # stay under the per-minute token limit
             ok = [r for r in rows if "error" not in r]
             out["turns"][kind] = {"latency_s": summary([r["s"] for r in ok]), "errors": len(rows) - len(ok),
                                   "stages": [r.get("stage") for r in ok], "escalated": [r.get("escalate") for r in ok]}
             print(kind, out["turns"][kind]["latency_s"], out["turns"][kind]["stages"])
         for conv in SESSIONS:
-            tok, sid = await member(c)
+            tok, sid = await member(c, shared)
             async with websockets.connect(f"{ws_url}/api/v1/chat/ws/{sid}?token={tok}") as ws:
                 for m in conv:
                     await turn(ws, m)
-                    await asyncio.sleep(10)
+                    await asyncio.sleep(20)
             out["ctrs_sessions"].append(sid)
     for sid in crisis_sessions:  # don't leave benchmark probes in the clinician queue
         subprocess.run(["docker", "exec", "psychology-mongo", "mongosh", "--quiet", "psychology", "--eval",

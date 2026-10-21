@@ -1,0 +1,17 @@
+\begin{table*}[!t]
+\caption{Comparison of the proposed system with existing approaches}
+\label{tab:sota}
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.3cm}}
+\toprule
+Approach & Reply generation & Grounding & Safety mechanism & Escalation of suicidal ideation & Context passed to a clinician \\
+\midrule
+Scripted therapy agents \cite{fitzpatrick2017}, \cite{inkster2018} & Scripted dialogue & Fixed content & Scripted crisis responses & Fixed signposting & None \\
+Generative therapy chatbot \cite{heinz2025} & Single fine tuned model & Training data & Model with clinician monitoring & Manual, by monitors & Not reported \\
+General purpose language models \cite{campbell2025}, \cite{mcbain2025} & Single general model & None & Model alignment only & Inconsistent & None \\
+Commercial companion agents \cite{pichowicz2025}, \cite{moore2025} & Single model & Not reported & Model behaviour & Often missing or abrupt & None \\
+Proposed system & Specialised agents with a second agent review & Retrieved counselling corpus & Deterministic floor, safety screener and reply critic & Graduated over three stages, immediate when imminent & Referral brief under consent \\
+\bottomrule
+\end{tabular}
+\end{table*}

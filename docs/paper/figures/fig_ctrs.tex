@@ -1,0 +1,32 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\definecolor{s1}{HTML}{2A78D6}\definecolor{s2}{HTML}{EB6834}\definecolor{s3}{HTML}{1BAF7A}
+\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\pgfplotsset{every axis/.append style={font=\footnotesize, axis line style={ink!60}, tick style={ink!60},
+  major grid style={grid}, ymajorgrids=false, xmajorgrids=true, axis x line*=bottom, axis y line*=left}}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[xbar, bar shift=0pt, width=8.4cm, height=8.1cm, symbolic y coords={{Agenda},{CBT techniques},{Collaboration},{Feedback},{Guided discovery},{Homework},{Interpersonal effectiveness},{Key cognitions},{Pacing},{Strategy for change},{Understanding}}, ytick={{Agenda},{CBT techniques},{Collaboration},{Feedback},{Guided discovery},{Homework},{Interpersonal effectiveness},{Key cognitions},{Pacing},{Strategy for change},{Understanding}}, y dir=reverse, xmin=0, xmax=6, xlabel={CTRS score (0 to 6)}, enlarge y limits=0.12, yticklabel style={align=right}]
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(2.33,{Agenda}) +- (0.47,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(3.33,{CBT techniques}) +- (0.94,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(5,{Collaboration}) +- (0,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(3,{Feedback}) +- (0,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(3.33,{Guided discovery}) +- (0.94,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(4.67,{Homework}) +- (0.47,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(5,{Interpersonal effectiveness}) +- (0,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(3.67,{Key cognitions}) +- (0.47,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(4.33,{Pacing}) +- (0.47,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(3.67,{Strategy for change}) +- (0.47,0)};
+\addplot[fill=s3, draw=none, bar width=8pt, error bars/.cd, x dir=both, x explicit, error bar style={ink}] coordinates {(5,{Understanding}) +- (0,0)};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:2.8,{Agenda}) {2.3};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:4.27,{CBT techniques}) {3.3};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:5,{Collaboration}) {5.0};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:3,{Feedback}) {3.0};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:4.27,{Guided discovery}) {3.3};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:5.14,{Homework}) {4.7};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:5,{Interpersonal effectiveness}) {5.0};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:4.14,{Key cognitions}) {3.7};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:4.8,{Pacing}) {4.3};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:4.14,{Strategy for change}) {3.7};
+\node[anchor=west, font=\scriptsize, text=ink] at (axis cs:5,{Understanding}) {5.0};
+\end{axis}
+\end{tikzpicture}\end{document}

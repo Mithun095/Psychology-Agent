@@ -1,0 +1,66 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{newtxtext}
+\usetikzlibrary{fit,arrows.meta,calc}
+\definecolor{m1}{HTML}{2A78D6}\definecolor{m2}{HTML}{EB6834}
+\definecolor{m3}{HTML}{1BAF7A}\definecolor{m4}{HTML}{6250D6}\definecolor{inf}{HTML}{6B6B6B}
+\tikzset{
+  box/.style={draw=#1, fill=#1!8, rounded corners=2pt, align=center, font=\footnotesize,
+              text width=3.0cm, minimum height=0.62cm, inner sep=2pt},
+  mod/.style={draw=#1, line width=0.8pt, rounded corners=4pt, inner sep=6pt},
+  ml/.style={font=\footnotesize, text=#1},
+  arr/.style={-{Stealth[length=4.5pt]}, line width=0.65pt, draw=black!70},
+  dsh/.style={-{Stealth[length=4.5pt]}, line width=0.55pt, dashed, draw=black!55},
+}
+\begin{document}
+\hyphenpenalty=10000\exhyphenpenalty=10000
+\begin{tikzpicture}
+% column x positions, row y positions
+\def\xa{0}\def\xb{4.5}\def\xc{9.0}
+% top row
+\node[box=inf] (client) at (\xa,0) {Web chat interface\\(text and voice)};
+\node[box=inf] (api) at (\xb,0) {Application server\\(authentication, rate limit)};
+\node[box=inf] (clin) at (\xc,0) {Clinician dashboard\\(live queue, takeover)};
+\draw[arr] (client) -- (api);
+
+% Module 1
+\node[box=m1] (kw) at (\xa,-2.35) {Keyword safety net};
+\node[box=m1] (safe) at (\xa,-3.20) {Safety screener};
+\node[box=m1] (sig) at (\xa,-4.05) {Signals analyser};
+\node[box=m1] (guard) at (\xa,-4.90) {Scope guardrail};
+\node[ml=m1, above=2pt] (tM1) at (kw.north) {Module 1: Parallel Analysis};
+\node[mod=m1, fit=(tM1)(kw)(guard)] (M1) {};
+% Module 2
+\node[box=m2] (floor) at (\xb,-2.75) {Deterministic safety floor};
+\node[box=m2] (grad) at (\xb,-3.62) {Graduated escalation};
+\node[box=m2] (tri) at (\xb,-4.50) {Triage reasoning agent};
+\node[ml=m2, above=2pt] (tM2) at (floor.north) {Module 2: Triage Engine};
+\node[mod=m2, fit=(tM2)(floor)(tri)] (M2) {};
+% Module 3
+\node[box=m3] (ret) at (\xc,-2.75) {Hybrid retrieval};
+\node[box=m3] (comp) at (\xc,-3.62) {Response composer};
+\node[box=m3] (crit) at (\xc,-4.50) {Reply critic};
+\node[ml=m3, above=2pt] (tM3) at (ret.north) {Module 3: Composition and Review};
+\node[mod=m3, fit=(tM3)(ret)(crit)] (M3) {};
+% Module 4
+\node[box=m4] (consent) at (\xa,-6.45) {Consent gate and audit log};
+\node[box=m4] (queue) at (\xb,-6.45) {Priority escalation queue};
+\node[box=m4] (brief) at (\xc,-6.45) {Referral brief};
+\node[ml=m4, below=2pt] (tM4) at (consent.south -| queue.south) {Module 4: Clinician Handoff};
+\node[mod=m4, fit=(tM4)(consent)(brief)] (M4) {};
+% Infrastructure
+\node[box=inf] (pool) at (\xa,-8.35) {1. Multi-key inference pool};
+\node[box=inf] (db) at (\xb,-8.35) {2. Database};
+\node[box=inf] (vec) at (\xc,-8.35) {3. Vector store};
+\node[ml=inf, below=2pt] (tINF) at (pool.south -| db.south) {Infrastructure};
+\node[mod=inf, fit=(tINF)(pool)(vec)] (INF) {};
+
+% flow
+\draw[arr] (api.south) -- ++(0,-0.45) -| (M1.north);
+\draw[arr] (M1.east |- M2.west) -- (M2.west);
+\draw[arr] (M2.east) -- (M3.west);
+\draw[arr] (M3.north) -- node[right, font=\scriptsize]{reply} (clin.south);
+\draw[arr] (M2.south) -- (M4.north -| M2.south);
+\draw[dsh] (M4.east) -- ++(0.7,0) |- node[pos=0.3, right, font=\scriptsize]{alert} (clin.east);
+\draw[dsh] (M1.west) -- ++(-0.55,0) |- node[pos=0.25, left, font=\scriptsize, align=right]{live\\progress} (client.west);
+\end{tikzpicture}
+\end{document}

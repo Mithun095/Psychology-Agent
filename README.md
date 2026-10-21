@@ -330,6 +330,12 @@ cd web && npm install && npm run dev   # http://localhost:3000
 
 ## 🧾 Changelog — Groq-only multi-agent rebuild
 
+- **Research paper (2026-10).** `docs/paper/` holds the IEEE paper source (LaTeX, verified
+  references, TikZ/pgfplots figures). Every number comes from reproducible runs:
+  `eval/paper_bench.py` (in the server container), `eval/paper_e2e.py` (live WebSocket),
+  `eval/paper_ctrs.py`, `eval/run_eval.py`, `eval/vera_mh.py`, `eval/eval_rag.py` — pace them
+  with `EVAL_PACE` on the free tier (per-key tokens/minute and tokens/day limits). Rebuild
+  with `python3 docs/paper/make_figures.py && python3 docs/paper/build.py`.
 - **Patient summary for the doctor (2026-10).** Every handoff to a clinician carries a short
   referral brief (`core/referral.py`): **Background** (Profile Card history), **This
   conversation** (today's chat), **Why a consultation**, **Risk & safety** (level, ideation
