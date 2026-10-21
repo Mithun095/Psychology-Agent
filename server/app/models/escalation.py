@@ -30,6 +30,7 @@ class EscalationModel(BaseModel):
     # low: first mention of suicidal thoughts (watch) · medium: second · high: escalate
     priority: str = "high"
     mention_count: int = 0
+    brief: str = ""                           # clinician-facing referral summary (markdown)
 
     claimed_by: Optional[str] = None          # professional user_id
     claimed_at: Optional[datetime] = None

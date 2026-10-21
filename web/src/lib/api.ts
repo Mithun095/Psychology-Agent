@@ -101,6 +101,7 @@ export interface Escalation {
   // low: first mention of suicidal thoughts · medium: second · high: escalated
   priority?: 'low' | 'medium' | 'high';
   mention_count?: number;
+  brief?: string;  // clinician-facing referral summary (markdown)
   claimed_by?: string | null;
   created_at: string;
 }
@@ -269,9 +270,10 @@ export interface Appointment {
   id: string; user_id: string; professional_id: string; preferred_date: string;
   note: string; status: 'requested' | 'confirmed' | 'declined' | 'cancelled';
   member_name?: string; clinician_name?: string;
+  brief?: string;  // clinician-facing referral summary (markdown), written shortly after booking
 }
 export function listClinicians(): Promise<Clinician[]> { return request('/api/v1/appointments/clinicians'); }
-export function bookAppointment(p: { professional_id: string; preferred_date: string; note?: string }): Promise<Appointment> {
+export function bookAppointment(p: { professional_id: string; preferred_date: string; note?: string; session_id?: string }): Promise<Appointment> {
   return request('/api/v1/appointments/', { method: 'POST', body: p });
 }
 export function myAppointments(): Promise<Appointment[]> { return request('/api/v1/appointments/'); }

@@ -24,6 +24,8 @@ class AppointmentModel(BaseModel):
     professional_id: str
     preferred_date: datetime
     note: str = ""
+    session_id: Optional[str] = None          # the chat they booked from (for the brief)
+    brief: str = ""                           # clinician-facing referral summary (markdown)
     status: str = STATUS_REQUESTED
     created_at: datetime = Field(default_factory=datetime.utcnow)
     decided_at: Optional[datetime] = None

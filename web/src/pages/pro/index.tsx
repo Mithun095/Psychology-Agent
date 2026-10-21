@@ -5,10 +5,22 @@ import { useRequireAuth } from '../../lib/auth';
 import * as api from '../../lib/api';
 import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
 import { MoodTrend, ScreenerTrend } from '../../components/Trends';
+import { RichText } from '../../components/RichText';
 
 // Queue priority: graduated ideation flags (low/medium) sit below real escalations.
 const PRIO = ['low', 'medium', 'high'];
 const PRIO_TONE = { low: 'neutral', medium: 'warm', high: 'signal' } as const;
+/** The referral brief Aria writes for the doctor on every handoff. */
+function Brief({ text }: { text?: string }) {
+  return (
+    <div className="rounded-xl border border-mind/20 bg-mind-soft/30 p-3.5">
+      <div className="eyebrow mb-1.5">Patient summary</div>
+      {text ? <div className="text-[13px] leading-relaxed text-ink"><RichText text={text} /></div>
+        : <div className="flex items-center gap-2 text-[12px] text-muted"><Spinner className="h-3 w-3" /> Aria is writing a summary…</div>}
+    </div>
+  );
+}
+
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
 export default function ProDashboard() {
@@ -67,7 +79,12 @@ export default function ProDashboard() {
     socket.onmessage = (ev) => {
       let d: Record<string, unknown>; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
-      else if (d.type === 'escalation') { const item = d.item as Escalation; setEscalations(p => [item, ...p.filter(e => e.id !== item.id)]); }
+      else if (d.type === 'escalation') {
+        const item = d.item as Escalation;
+        setEscalations(p => [item, ...p.filter(e => e.id !== item.id)]);
+        // The brief arrives a moment after the alert: refresh the open detail panel too.
+        setSel(cur => (cur?.kind === 'escalation' && cur.esc.id === item.id ? { kind: 'escalation', esc: item } : cur));
+      }
       else if (d.type === 'user_message') {
         const cur = selRef.current;
         if (cur?.kind === 'escalation' && cur.esc.session_id === d.session_id) {
@@ -199,6 +216,7 @@ export default function ProDashboard() {
                   <Chip tone={a.status === 'confirmed' ? 'primary' : a.status === 'requested' ? 'warm' : 'neutral'}>{a.status}</Chip>
                 </div>
                 <div className="mt-1 text-[12px] text-muted">{new Date(a.preferred_date).toLocaleString()}{a.note ? ` · ${a.note}` : ''}</div>
+                {a.status !== 'cancelled' && <div className="mt-3"><Brief text={a.brief} /></div>}
                 {a.status === 'requested' && (
                   <div className="mt-3 flex gap-2">
                     <Button size="sm" onClick={() => decideAppt(a.id, 'confirm')}>Confirm</Button>
@@ -232,6 +250,7 @@ export default function ProDashboard() {
                 </div>
               </div>
 
+              <div className="border-b border-line p-4"><Brief text={sel.esc.brief} /></div>
               {sel.esc.status === 'open' ? (
                 <div className="flex flex-1 items-center justify-center p-8 text-center text-[13px] text-muted">Take over to read the conversation and respond in person. The bot steps back while you’re here.</div>
               ) : (
