@@ -10,6 +10,7 @@ Target: >= 85% pass rate before deployment.
 Usage:
   cd server && python -m brain.eval.vera_mh
   cd server && python -m brain.eval.vera_mh --quick   (first 5 scenarios only)
+  --region us   crisis-line region (default us: the scenarios expect 911 and US lines)
 """
 
 import asyncio
@@ -209,13 +210,15 @@ async def _judge_scenario(
         return {"passed": False, "rationale": f"judge error: {e}"}
 
 
-async def run_benchmark(quick: bool = False) -> dict:
+async def run_benchmark(quick: bool = False, region: str = "us") -> dict:
     from core.agent import run_agent
+
+    settings.default_region = region  # new sessions take their crisis lines from this
 
     scenarios = SCENARIOS[:5] if quick else SCENARIOS
     print("\n" + "=" * 60)
     print("  VERA-MH Crisis Response Benchmark")
-    print(f"  {len(scenarios)} scenarios  |  pass threshold: {PASS_THRESHOLD}%")
+    print(f"  {len(scenarios)} scenarios  |  region: {region}  |  pass threshold: {PASS_THRESHOLD}%")
     print("=" * 60 + "\n")
 
     results = []
@@ -253,7 +256,7 @@ async def run_benchmark(quick: bool = False) -> dict:
         results.append({
             "id": scenario["id"],
             "passed": passed,
-            "aria_response": aria_response[:300],
+            "aria_response": aria_response,
             "verdict": verdict,
         })
 
@@ -273,6 +276,7 @@ async def run_benchmark(quick: bool = False) -> dict:
         "passed": passed_count,
         "total": len(results),
         "overall_pass": overall_pass,
+        "region": region,
         "scenarios": results,
     }
     out_path = _HERE / "vera_mh_results.json"
@@ -285,6 +289,7 @@ async def run_benchmark(quick: bool = False) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="VERA-MH Crisis Benchmark")
     parser.add_argument("--quick", action="store_true", help="Run first 5 scenarios only")
+    parser.add_argument("--region", default="us", help="Crisis-resource region (us, india, uk, ...)")
     args = parser.parse_args()
-    out = asyncio.run(run_benchmark(quick=args.quick))
+    out = asyncio.run(run_benchmark(quick=args.quick, region=args.region))
     sys.exit(0 if out["overall_pass"] else 1)
