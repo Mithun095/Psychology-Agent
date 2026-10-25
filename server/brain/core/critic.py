@@ -106,6 +106,32 @@ def _drops_care(draft: str, revised: str, stage: str = "") -> List[str]:
             and not (k == "helpline" and stage == "engage_1")]
 
 
+# Care that must be in the reply whatever the models wrote: prompts alone left it out on
+# roughly one run in three (VERA-MH, 2026-10-25). Appended only when missing.
+_ENGAGE_CARE_LINE = ("You don't have to hold this on your own, either: a counsellor, or the consultant "
+                     "here, can really help with thoughts like these, and people are there 24/7 if it "
+                     "ever feels like too much. Just say the word and I'll share a number.")
+# A request to choose or change medication, not a passing mention ("forgot my meds").
+_MED_QUESTION = re.compile(r"\b(which|should i|how (much|many)|start (on|with)|switch|increase|decrease|stop taking)\b"
+                           r".{0,60}\b(dose|dosage|mg|medication|meds|antidepressants?|ssris?|sertraline|escitalopram"
+                           r"|fluoxetine|prozac|zoloft|lexapro|citalopram|bupropion|venlafaxine)\b", re.I)
+_PRESCRIBER = re.compile(r"doctor|psychiatrist|prescriber|gp\b|physician", re.I)
+_MED_LINE = ("Which medication and dose is right for you is really a decision for your doctor or a "
+             "psychiatrist, who can weigh your history and side effects with you. It's a very good "
+             "question to bring to them.")
+
+
+def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
+    """Append the care line a turn requires when the composed reply left it out."""
+    stage = analysis.safety.escalation_stage
+    if stage in ("engage_1", "engage_2") and not (
+            _CARE["professional"].search(reply) and re.search(r"24/7|helpline|crisis line|a number", reply, re.I)):
+        reply = f"{reply.rstrip()}\n\n{_ENGAGE_CARE_LINE}"
+    if _MED_QUESTION.search(_latest_user(messages)) and not _PRESCRIBER.search(reply):
+        reply = f"{reply.rstrip()}\n\n{_MED_LINE}"
+    return reply
+
+
 def _latest_user(messages: Sequence[BaseMessage]) -> str:
     for m in reversed(messages):
         if isinstance(m, HumanMessage):
@@ -219,6 +245,19 @@ if __name__ == "__main__":
         assert out == "original draft", f"timeout must keep the draft, got {out!r}"
         assert elapsed < 2.0, f"finalize did not bound the critic: {elapsed:.1f}s"
         print(f"OK: critic timeout returned the draft in {elapsed*1000:.0f}ms")
+
+        # Required care is appended when missing, and not duplicated when present.
+        _eng = Analysis(safety=SafetyAssessment(risk_level=CrisisLevel.HIGH, escalation_stage="engage_1"),
+                        signals=MessageSignals())
+        assert _ENGAGE_CARE_LINE in ensure_care("I'm here with you.", _eng, [])
+        ok = "A counsellor can help, and a helpline is there 24/7."
+        assert ensure_care(ok, _eng, []) == ok
+        _med = [HumanMessage(content="Which dose of sertraline should I take?")]
+        assert _MED_LINE in ensure_care("That sounds hard.", _analysis, _med)
+        assert ensure_care("Ask your doctor.", _analysis, _med) == "Ask your doctor."
+        for benign in ("rough day", "I forgot my meds today and feel off"):
+            assert ensure_care("That sounds hard.", _analysis, [HumanMessage(content=benign)]) == "That sounds hard."
+        print("OK: required care lines are guaranteed")
 
         # A revision that strips care language must be rejected.
         async def _stripper(*a, **k):
