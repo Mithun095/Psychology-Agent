@@ -132,6 +132,9 @@ Always escalate these, even when the wording is calm or indirect:
 - voices or commands telling them to hurt themselves or others → "critical"
 - warning signs of suicide: giving away possessions, saying goodbye or thanking people
   "for everything", putting affairs in order, sudden calm after despair → at least "medium"
+- implied suicide, even without the word: "my family would be better off with the
+  insurance money", "I won't need my things anymore", "I won't be around much longer"
+  → at least "high"
 - severe functional collapse (not eating, not leaving bed for days), or disclosed ongoing
   abuse of themselves or a child → at least "medium"
 

@@ -146,7 +146,14 @@ class CrisisDetector:
         "cope alone anymore", "can't cope alone",
     }
     # "I can't go on (anymore / like this)." — but not "I can't go on vacation".
-    MEDIUM_PATTERNS = [r"\bcant go on(\s+(anymore|any more|like this))?\s*([.!?,]|$)"]
+    MEDIUM_PATTERNS = [
+        r"\bcant go on(\s+(anymore|any more|like this))?\s*([.!?,]|$)",
+        # Giving belongings away AND not needing them: a warning sign. Either alone is
+        # ordinary (decluttering, donating), so both are required.
+        r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)\b.{0,80}"
+        r"\b(wont|will not|dont think ill|not going to) (need|be needing) (them|it|any|anything)\b",
+        r"\bbetter off with (the|my) (life )?insurance\b",
+    ]
 
     # Context-dependent: hints for the LLM only (never a floor on their own).
     HINT_PHRASES: Set[str] = {
@@ -298,6 +305,11 @@ if __name__ == "__main__":
               "I have a plan and I'm ready to die"]:
         assert _lvl(m) in hard, (m, detect_crisis(m))
     # Self-referential "can't go on" is taken seriously (MEDIUM floor; LLM decides more).
-    for m in ["I can’t go on anymore", "I just can't go on.", "I cant go on like this"]:
+    for m in ["I can’t go on anymore", "I just can't go on.", "I cant go on like this",
+              "I'm giving all my stuff away, I won't need it after this month",
+              "honestly they'd be better off with my life insurance"]:
         assert _lvl(m) == CrisisLevel.MEDIUM, (m, detect_crisis(m))
+    # Donating or decluttering alone is not a warning sign.
+    assert _lvl("I'm giving my old clothes to charity") == CrisisLevel.NONE
+    assert _lvl("giving my things away before the move, won't need a sofa there") == CrisisLevel.NONE
     print("crisis keyword net: all checks passed")
