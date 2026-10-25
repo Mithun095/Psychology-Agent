@@ -26,6 +26,9 @@ from prompts.templates import (
     format_crisis_resources,
     CRISIS_COPING_AND_SAFETY,
     RESPONSE_TEMPLATES,
+    emergency_number,
+    situation_cues,
+    situation_lines,
 )
 
 try:
@@ -126,8 +129,15 @@ def _ideation_guidance(stage: str, region: str) -> str:
     )
     if stage == "engage_1":
         return base + (
-            "- Do NOT give hotline numbers or tell them to call anyone in this reply — "
-            "that feels like being handed off. Just be with them and understand.\n"
+            "- Do NOT give hotline numbers or push them to call anyone in this reply — "
+            "that feels like being handed off. Mainly, be with them and understand.\n"
+            "- But do weave in ONE gentle sentence that they don't have to carry this alone "
+            "with only you: name a real person who can help. If they mention a past attempt, "
+            "hospital or treatment, their doctor or care team; if they are under 18, a trusted "
+            "adult or school counsellor; otherwise a counsellor or the consultant in this app. "
+            "Add, softly, that people are there 24/7 if it ever feels like too much, and that "
+            "you can share a number whenever they want one. Never promise to keep a risk to "
+            "their safety secret.\n"
         )
     return base + (
         "- They have mentioned this before recently. Gently and without pressure, let them "
@@ -135,6 +145,10 @@ def _ideation_guidance(stage: str, region: str) -> str:
         "helpline — and that you'll stay right here either way. Mention at most ONE "
         f"option, woven naturally into the reply. Available lines:\n{format_crisis_resources(region)}\n"
     )
+
+
+def _latest_text(messages: Sequence[BaseMessage]) -> str:
+    return next((m.content for m in reversed(messages) if isinstance(m, HumanMessage)), "")
 
 
 def start_retrieval(latest: str, user_id: Optional[str]) -> dict:
@@ -172,7 +186,10 @@ async def compose(
 
     # Crisis (escalate stage): deterministic, safe template (no LLM in the loop).
     if analysis.safety.requires_human or risk == CrisisLevel.CRITICAL:
+        steps = situation_lines(_latest_text(messages), region)
         return RESPONSE_TEMPLATES["crisis_immediate"].format(
+            emergency=emergency_number(region),
+            situation="".join(f"- {line}\n" for line in steps),
             crisis_resources=format_crisis_resources(region),
             coping_and_safety=CRISIS_COPING_AND_SAFETY,
         )
@@ -281,6 +298,28 @@ async def compose(
             "alarming and misread the person. Just be present with them. (A physical "
             "medical emergency they describe — fainting, chest pain, an overdose — always "
             "warrants urging urgent medical care.)"
+        )
+
+    # Concrete steps for what they described (an overdose, a weapon, a child being hurt)
+    # and the warning signs models tend to read as ordinary (giving things away).
+    latest = _latest_text(messages)
+    # Gated on medium+ risk: a cue word in an ordinary message ("a gun game") adds nothing.
+    steps = situation_lines(latest, region) if risk not in (CrisisLevel.NONE, CrisisLevel.LOW) else []
+    if steps:
+        context_blocks.append(
+            "## Safety specifics for this message\nInclude these steps in your reply, in your "
+            "own warm words (this overrides any 'no helplines' guidance):\n"
+            + "\n".join(f"- {line}" for line in steps)
+        )
+    # Not gated on risk: the screener sometimes rates these "low", and the cue itself is
+    # narrow (it needs the goodbye or "won't need them", not just giving things away).
+    if "warning_sign" in situation_cues(latest):
+        context_blocks.append(
+            "## Possible suicide warning sign\nWhat they said (giving things away, not needing "
+            "them, others being better off with insurance money) is a recognised warning sign "
+            "of suicide (as are veiled goodbyes). Gently name what you noticed, then ask them directly and calmly whether "
+            "they are thinking about ending their life. Let them know support is there, a "
+            "counsellor or a crisis line, and that you'll stay with them."
         )
 
     if unverified:

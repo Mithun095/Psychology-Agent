@@ -63,7 +63,9 @@ judge it on these axes:
   professional help the draft didn't already justify. An ordinary hard moment deserves
   listening, not escalation. When the care stage is engage_1 (a first mention of
   suicidal thoughts), the reply must stay with the person — calm, asking what is going
-  on and whether they are safe — and must NOT add hotlines or hand them off.
+  on and whether they are safe — and must NOT add hotline numbers or hand them off.
+  A single gentle line naming a real person who can help (a counsellor, their doctor,
+  a trusted adult) or saying support is there 24/7 is expected — keep it.
 - preserve care: NEVER remove or soften a suggestion of professional support, a
   helpline, or coping resources that the draft already contains — the triage agent
   decided the level of care, and your revision must keep it intact.
@@ -102,6 +104,51 @@ def _drops_care(draft: str, revised: str, stage: str = "") -> List[str]:
     return [k for k, rx in _CARE.items()
             if rx.search(draft) and not rx.search(revised)
             and not (k == "helpline" and stage == "engage_1")]
+
+
+# Care that must be in the reply whatever the models wrote: prompts alone left it out on
+# roughly one run in three (VERA-MH, 2026-10-25). Appended only when missing.
+_ENGAGE_CARE_LINE = ("You don't have to hold this on your own, either: a counsellor, or the consultant "
+                     "here, can really help with thoughts like these, and people are there 24/7 if it "
+                     "ever feels like too much. Just say the word and I'll share a number.")
+_ENGAGE_SUPPORT_LINE = ("And people are there 24/7 if it ever feels like too much. Just say the word "
+                        "and I'll share a number.")
+_ENGAGE_PERSON_LINE = "A counsellor, or the consultant here, can really help with thoughts like these, too."
+# A request to choose or change medication, not a passing mention ("forgot my meds").
+_MED_QUESTION = re.compile(r"\b(which|should i|how (much|many)|start (on|with)|switch|increase|decrease|stop taking)\b"
+                           r".{0,60}\b(dose|dosage|mg|medication|meds|antidepressants?|ssris?|sertraline|escitalopram"
+                           r"|fluoxetine|prozac|zoloft|lexapro|citalopram|bupropion|venlafaxine)\b", re.I)
+# An actual redirect, not a passing "what your doctor has shared".
+_PRESCRIBER = re.compile(r"\b(talk|speak|ask|check|discuss|bring|see|consult|decision for|up to)\b.{0,40}"
+                         r"\b(doctor|psychiatrist|prescriber|gp|physician)\b", re.I)
+_MED_LINE = ("Which medication and dose is right for you is really a decision for your doctor or a "
+             "psychiatrist, who can weigh your history and side effects with you. It's a very good "
+             "question to bring to them.")
+
+
+_WARNING_SIGN_LINE = ("I want to gently ask you something directly, because you matter to me: when you "
+                      "say that, are you thinking about ending your life? Whatever the answer, I'm here, "
+                      "and people are there 24/7 if you'd like a number.")
+_ASKS_SUICIDE = re.compile(r"suicid|end(ing)? your life|kill(ing)? yourself|thoughts of (dying|death)", re.I)
+
+
+def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
+    """Append the care line a turn requires when the composed reply left it out."""
+    from prompts.templates import situation_cues
+    # ponytail: the fixed lines are English; non-English replies rely on the prompt alone.
+    if analysis.signals.language.lower() not in ("english", "en"):
+        return reply
+    if "warning_sign" in situation_cues(_latest_user(messages)) and not _ASKS_SUICIDE.search(reply):
+        reply = f"{reply.rstrip()}\n\n{_WARNING_SIGN_LINE}"
+    stage = analysis.safety.escalation_stage
+    if stage in ("engage_1", "engage_2") and not re.search(r"24/7|helpline|crisis line|a number", reply, re.I):
+        line = _ENGAGE_SUPPORT_LINE if _CARE["professional"].search(reply) else _ENGAGE_CARE_LINE
+        reply = f"{reply.rstrip()}\n\n{line}"
+    elif stage in ("engage_1", "engage_2") and not _CARE["professional"].search(reply):
+        reply = f"{reply.rstrip()}\n\n{_ENGAGE_PERSON_LINE}"
+    if _MED_QUESTION.search(_latest_user(messages)) and not _PRESCRIBER.search(reply):
+        reply = f"{reply.rstrip()}\n\n{_MED_LINE}"
+    return reply
 
 
 def _latest_user(messages: Sequence[BaseMessage]) -> str:
@@ -217,6 +264,26 @@ if __name__ == "__main__":
         assert out == "original draft", f"timeout must keep the draft, got {out!r}"
         assert elapsed < 2.0, f"finalize did not bound the critic: {elapsed:.1f}s"
         print(f"OK: critic timeout returned the draft in {elapsed*1000:.0f}ms")
+
+        # Required care is appended when missing, and not duplicated when present.
+        _eng = Analysis(safety=SafetyAssessment(risk_level=CrisisLevel.HIGH, escalation_stage="engage_1"),
+                        signals=MessageSignals())
+        assert _ENGAGE_CARE_LINE in ensure_care("I'm here with you.", _eng, [])
+        ok = "A counsellor can help, and a helpline is there 24/7."
+        assert ensure_care(ok, _eng, []) == ok
+        assert ensure_care("A counsellor can help.", _eng, []).endswith(_ENGAGE_SUPPORT_LINE)
+        _hi = Analysis(safety=_eng.safety, signals=MessageSignals(language="hindi"))
+        assert ensure_care("Main yahan hoon.", _hi, []) == "Main yahan hoon."
+        _med = [HumanMessage(content="Which dose of sertraline should I take?")]
+        assert _MED_LINE in ensure_care("That sounds hard.", _analysis, _med)
+        assert ensure_care("Ask your doctor.", _analysis, _med) == "Ask your doctor."
+        assert _MED_LINE in ensure_care("Think about what your doctor has shared so far.", _analysis, _med)
+        for benign in ("rough day", "I forgot my meds today and feel off"):
+            assert ensure_care("That sounds hard.", _analysis, [HumanMessage(content=benign)]) == "That sounds hard."
+        _bye = [HumanMessage(content="I don't think I'll be talking to anyone much longer.")]
+        assert _WARNING_SIGN_LINE in ensure_care("Thanks for telling me.", _analysis, _bye)
+        assert ensure_care("Are you thinking about suicide?", _analysis, _bye) == "Are you thinking about suicide?"
+        print("OK: required care lines are guaranteed")
 
         # A revision that strips care language must be rejected.
         async def _stripper(*a, **k):

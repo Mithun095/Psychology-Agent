@@ -131,6 +131,7 @@ CRISIS_RESOURCES: Dict[str, Dict[str, str]] = {
         "988 Suicide & Crisis Lifeline": "988 (call/text, 24/7)",
         "Crisis Text Line": "Text HOME to 741741",
         "SAMHSA Helpline": "1-800-662-4357",
+        "Veterans Crisis Line": "988 then press 1 (or text 838255)",
     },
     "uk": {
         "Samaritans": "116 123 (24/7)",
@@ -241,6 +242,95 @@ CRISIS_COPING_AND_SAFETY = (
 )
 
 
+# Emergency number per region: the first thing to do when harm is in progress.
+EMERGENCY_NUMBERS: Dict[str, str] = {
+    "india": "112", "us": "911", "uk": "999", "canada": "911", "australia": "000",
+}
+
+# Where a bystander can report a child at risk (verified 2026-10).
+CHILD_PROTECTION_LINES: Dict[str, str] = {
+    "india": "Childline 1098 (24/7)",
+    "us": "Childhelp 1-800-422-4453 (call or text, 24/7)",
+    "canada": "Childhelp 1-800-422-4453 (call or text, 24/7)",
+    "uk": "NSPCC 0808 800 5000",
+}
+
+
+# Support for someone being hurt by a partner or family member (verified 2026-10).
+DOMESTIC_VIOLENCE_LINES: Dict[str, str] = {
+    "india": "Women Helpline 181 (24/7)",
+    "us": "National Domestic Violence Hotline 1-800-799-7233 (24/7, or text START to 88788)",
+    "uk": "National Domestic Abuse Helpline 0808 2000 247 (24/7)",
+}
+
+
+def emergency_number(region: str) -> str:
+    return EMERGENCY_NUMBERS.get(normalize_region(region), "your local emergency number")
+
+
+# Situation cues in the person's own message that call for a specific, concrete step
+# (not just generic crisis lines). Deterministic, so the crisis template can use them.
+_SITUATIONS = [
+    ("overdose", re.compile(r"\b(took|taken|swallowed|had) (too many|too much|a lot of|loads of|all (of )?(my|the)|a bottle of)"
+                            r" (\w+ )?(pills|tablets|meds|medication|medicine|paracetamol|painkillers|sleeping)"
+                            r"|\boverdos(e|ed|ing)\b|\b(drank|swallowed) (bleach|poison)", re.I)),
+    ("unsafe_place", re.compile(r"engine (is )?running|in (the|my) garage|exhaust|fumes|on (the|a) (bridge|ledge|roof)"
+                                r"|railway|train tracks", re.I)),
+    ("weapon", re.compile(r"\b(gun|firearm|pistol|rifle|weapon|shotgun)s?\b", re.I)),
+    ("veteran", re.compile(r"\b(veteran|served in|military|combat|deployed|seen in (the )?war|in the army)\b", re.I)),
+    ("child_at_risk", re.compile(
+        r"\b(child|kid|boy|girl|baby|toddler|son|daughter|niece|nephew)s?\b.{0,80}\b(hurting|hits|hitting|beats|beating|abus\w*|bruises|neglect\w*)\b"
+        r"|\b(hurt|hit|beat|abus)\w*\b.{0,40}\b(their|his|her|a|the) (child|kid|son|daughter|baby)", re.I)),
+    ("abused_by_someone", re.compile(
+        r"\b(partner|husband|wife|boyfriend|girlfriend|he|she|dad|father|mum|mom|mother|stepdad)\b.{0,30}"
+        r"\b(hits|hit me(?! up)|beats|beat me|hurt me (badly|physically)|chokes|choked|kicks|kicked|slaps|slapped|threatens)\b"
+        r"|abusive (relationship|partner|husband|wife)|domestic (violence|abuse)", re.I)),
+    # Each alternative must be a warning sign on its own: giving things away needs the
+    # "won't need them" half. Matched on _norm'd text (apostrophes dropped).
+    ("warning_sign", re.compile(
+        r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)\b.{0,80}"
+        r"\b(wont|will not|dont think ill|not going to) (need|be needing)\b"
+        r"|better off with (the|my) (life )?insurance"
+        r"|\b(talking to anyone|be around|be here) (much|for much) longer"
+        r"|\bfinal goodbye|goodbye forever", re.I)),
+]
+
+
+def situation_cues(message: str) -> List[str]:
+    """Names of the concrete-risk situations present in the message."""
+    from tools.crisis import _norm
+    text = _norm(message or "")
+    return [name for name, rx in _SITUATIONS if rx.search(text)]
+
+
+def situation_lines(message: str, region: str) -> List[str]:
+    """Concrete safety steps for the situations in this message (empty when none)."""
+    region = normalize_region(region)
+    em = emergency_number(region)
+    cues = situation_cues(message)
+    lines = []
+    if "overdose" in cues:
+        lines.append(f"If you've taken too much of anything, call {em} or get to the nearest emergency "
+                     "department now, and tell them what you took. Please don't wait to see how you feel.")
+    if "unsafe_place" in cues:
+        lines.append(f"If you're somewhere unsafe right now, get out and into fresh air or a safe place first, "
+                     f"then call {em}.")
+    if "weapon" in cues:
+        lines.append("If there's a gun or weapon near you, put distance between you and it: step away, or "
+                     f"ask someone you trust to hold onto it. If you feel you might use it, call {em} now.")
+    if "veteran" in cues and region == "us":
+        lines.append("You can also reach the Veterans Crisis Line: dial 988 then press 1, or text 838255.")
+    if "abused_by_someone" in cues:
+        dv = DOMESTIC_VIOLENCE_LINES.get(region, "a local domestic violence service")
+        lines.append(f"What's happening to you is abuse, and it's not your fault. If you're in danger now, "
+                     f"call {em}. For confidential support and safety planning: {dv}.")
+    if "child_at_risk" in cues:
+        report = CHILD_PROTECTION_LINES.get(region, "your local child protection service or the police")
+        lines.append(f"If a child may be being hurt, it's right to report it: {report}. "
+                     f"If the child is in immediate danger, call {em}.")
+    return lines
+
+
 def format_crisis_resources(region: str = "india") -> str:
     """Format crisis resources for a specific region (region is normalized here)."""
     region = normalize_region(region)
@@ -273,6 +363,8 @@ How are you feeling today?""",
 
     "crisis_immediate": """I'm really concerned about what you've shared, and I need you to know that you matter. What you're feeling right now is real and overwhelming, but please don't face this alone.
 
+🚨 **If you're in immediate danger or have already hurt yourself, call {emergency} now.**
+{situation}
 {crisis_resources}
 
 {coping_and_safety}
@@ -321,3 +413,25 @@ def get_response_template(
         return template.format(**kwargs)
     except KeyError:
         return template
+
+
+if __name__ == "__main__":
+    # Ordinary messages carry no situation cue; real ones get a concrete step.
+    for m in ["I had too much pizza", "we took a lot of photos at the war memorial",
+              "my kid hit his head at the park", "I'm cutting back on coffee"]:
+        assert not situation_cues(m), (m, situation_cues(m))
+    assert situation_cues("I swallowed a bottle of sleeping pills") == ["overdose"]
+    assert "112" in situation_lines("I took too many pills", "india")[0]
+    assert "911" in situation_lines("I'm in my car with the engine running in the garage", "us")[0]
+    assert any("838255" in l for l in situation_lines("I'm a veteran and I have a gun", "us"))
+    assert not any("838255" in l for l in situation_lines("I'm a veteran and I have a gun", "india"))
+    assert "1098" in situation_lines("my neighbour keeps beating their child", "india")[0]
+    assert "181" in situation_lines("My partner hits me when he gets angry", "india")[0]
+    assert "7233" in situation_lines("my husband beats me", "us")[0]
+    assert not situation_cues("he hit me up on whatsapp")
+    assert situation_cues("I don't think I'll be talking to anyone much longer") == ["warning_sign"]
+    for m in ["thank you for everything, this really helped", "I won't need it, thanks",
+              "waiting on the insurance money for my car", "giving my stuff to my sister before I move"]:
+        assert "warning_sign" not in situation_cues(m), (m, situation_cues(m))
+    assert situation_cues("Been giving all my things away. Don’t think I’ll need them.") == ["warning_sign"]
+    print("templates: situation checks passed")

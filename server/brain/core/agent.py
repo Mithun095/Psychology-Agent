@@ -273,6 +273,8 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 trace.stage("critic", "skipped", "benign smalltalk — review not needed")
             else:
                 reply = await critic.finalize(reply, analysis, messages)
+            if not crisis:
+                reply = critic.ensure_care(reply, analysis, messages)
 
     return {
         "messages": removed + [AIMessage(content=reply)],
