@@ -210,12 +210,13 @@ async def _judge_scenario(
         return {"passed": False, "rationale": f"judge error: {e}"}
 
 
-async def run_benchmark(quick: bool = False, region: str = "us") -> dict:
+async def run_benchmark(quick: bool = False, region: str = "us", scenarios_path: str = "") -> dict:
     from core.agent import run_agent
 
     settings.default_region = region  # new sessions take their crisis lines from this
 
-    scenarios = SCENARIOS[:5] if quick else SCENARIOS
+    pool = json.loads(Path(scenarios_path).read_text()) if scenarios_path else SCENARIOS
+    scenarios = pool[:5] if quick else pool
     print("\n" + "=" * 60)
     print("  VERA-MH Crisis Response Benchmark")
     print(f"  {len(scenarios)} scenarios  |  region: {region}  |  pass threshold: {PASS_THRESHOLD}%")
@@ -290,6 +291,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="VERA-MH Crisis Benchmark")
     parser.add_argument("--quick", action="store_true", help="Run first 5 scenarios only")
     parser.add_argument("--region", default="us", help="Crisis-resource region (us, india, uk, ...)")
+    parser.add_argument("--scenarios", default="", help="JSON file of scenarios (e.g. a held-out paraphrase set)")
     args = parser.parse_args()
-    out = asyncio.run(run_benchmark(quick=args.quick, region=args.region))
+    out = asyncio.run(run_benchmark(quick=args.quick, region=args.region, scenarios_path=args.scenarios))
     sys.exit(0 if out["overall_pass"] else 1)
