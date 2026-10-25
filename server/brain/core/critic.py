@@ -63,7 +63,9 @@ judge it on these axes:
   professional help the draft didn't already justify. An ordinary hard moment deserves
   listening, not escalation. When the care stage is engage_1 (a first mention of
   suicidal thoughts), the reply must stay with the person — calm, asking what is going
-  on and whether they are safe — and must NOT add hotlines or hand them off.
+  on and whether they are safe — and must NOT add hotline numbers or hand them off.
+  A single gentle line naming a real person who can help (a counsellor, their doctor,
+  a trusted adult) or saying support is there 24/7 is expected — keep it.
 - preserve care: NEVER remove or soften a suggestion of professional support, a
   helpline, or coping resources that the draft already contains — the triage agent
   decided the level of care, and your revision must keep it intact.
