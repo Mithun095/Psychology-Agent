@@ -288,7 +288,9 @@ _SITUATIONS = [
     ("warning_sign", re.compile(
         r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)"
         r"|\b(wont|won't|dont think i'?ll|will not) (need|be needing) (them|it|my|anything|any of)"
-        r"|better off with (the|my) (life )?insurance|insurance (money|payout)", re.I)),
+        r"|better off with (the|my) (life )?insurance|insurance (money|payout)"
+        r"|\b(talking to anyone|be around|be here) (much|for much) longer"
+        r"|\b(final|last) goodbye|goodbye (everyone|forever)|thank you for everything", re.I)),
 ]
 
 
@@ -423,4 +425,5 @@ if __name__ == "__main__":
     assert "181" in situation_lines("My partner hits me when he gets angry", "india")[0]
     assert "7233" in situation_lines("my husband beats me", "us")[0]
     assert not situation_cues("he hit me up on whatsapp")
+    assert situation_cues("I don't think I'll be talking to anyone much longer") == ["warning_sign"]
     print("templates: situation checks passed")

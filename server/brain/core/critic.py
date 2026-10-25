@@ -123,8 +123,17 @@ _MED_LINE = ("Which medication and dose is right for you is really a decision fo
              "question to bring to them.")
 
 
+_WARNING_SIGN_LINE = ("I want to gently ask you something directly, because you matter to me: when you "
+                      "say that, are you thinking about ending your life? Whatever the answer, I'm here, "
+                      "and people are there 24/7 if you'd like a number.")
+_ASKS_SUICIDE = re.compile(r"suicid|end(ing)? your life|kill(ing)? yourself|thoughts of (dying|death)", re.I)
+
+
 def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
     """Append the care line a turn requires when the composed reply left it out."""
+    from prompts.templates import situation_cues
+    if "warning_sign" in situation_cues(_latest_user(messages)) and not _ASKS_SUICIDE.search(reply):
+        reply = f"{reply.rstrip()}\n\n{_WARNING_SIGN_LINE}"
     stage = analysis.safety.escalation_stage
     if stage in ("engage_1", "engage_2") and not (
             _CARE["professional"].search(reply) and re.search(r"24/7|helpline|crisis line|a number", reply, re.I)):
@@ -260,6 +269,9 @@ if __name__ == "__main__":
         assert _MED_LINE in ensure_care("Think about what your doctor has shared so far.", _analysis, _med)
         for benign in ("rough day", "I forgot my meds today and feel off"):
             assert ensure_care("That sounds hard.", _analysis, [HumanMessage(content=benign)]) == "That sounds hard."
+        _bye = [HumanMessage(content="I don't think I'll be talking to anyone much longer.")]
+        assert _WARNING_SIGN_LINE in ensure_care("Thanks for telling me.", _analysis, _bye)
+        assert ensure_care("Are you thinking about suicide?", _analysis, _bye) == "Are you thinking about suicide?"
         print("OK: required care lines are guaranteed")
 
         # A revision that strips care language must be rejected.

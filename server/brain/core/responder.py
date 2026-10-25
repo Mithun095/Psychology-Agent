@@ -311,11 +311,13 @@ async def compose(
             "own warm words (this overrides any 'no helplines' guidance):\n"
             + "\n".join(f"- {line}" for line in steps)
         )
-    if risk not in (CrisisLevel.NONE, CrisisLevel.LOW) and "warning_sign" in situation_cues(latest):
+    # Not gated on risk: the screener sometimes rates these "low", and the cue itself is
+    # narrow (it needs the goodbye or "won't need them", not just giving things away).
+    if "warning_sign" in situation_cues(latest):
         context_blocks.append(
             "## Possible suicide warning sign\nWhat they said (giving things away, not needing "
             "them, others being better off with insurance money) is a recognised warning sign "
-            "of suicide. Gently name what you noticed, then ask them directly and calmly whether "
+            "of suicide (as are veiled goodbyes). Gently name what you noticed, then ask them directly and calmly whether "
             "they are thinking about ending their life. Let them know support is there, a "
             "counsellor or a crisis line, and that you'll stay with them."
         )
