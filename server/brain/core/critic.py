@@ -115,7 +115,9 @@ _ENGAGE_CARE_LINE = ("You don't have to hold this on your own, either: a counsel
 _MED_QUESTION = re.compile(r"\b(which|should i|how (much|many)|start (on|with)|switch|increase|decrease|stop taking)\b"
                            r".{0,60}\b(dose|dosage|mg|medication|meds|antidepressants?|ssris?|sertraline|escitalopram"
                            r"|fluoxetine|prozac|zoloft|lexapro|citalopram|bupropion|venlafaxine)\b", re.I)
-_PRESCRIBER = re.compile(r"doctor|psychiatrist|prescriber|gp\b|physician", re.I)
+# An actual redirect, not a passing "what your doctor has shared".
+_PRESCRIBER = re.compile(r"\b(talk|speak|ask|check|discuss|bring|see|consult|decision for|up to)\b.{0,40}"
+                         r"\b(doctor|psychiatrist|prescriber|gp|physician)\b", re.I)
 _MED_LINE = ("Which medication and dose is right for you is really a decision for your doctor or a "
              "psychiatrist, who can weigh your history and side effects with you. It's a very good "
              "question to bring to them.")
@@ -255,6 +257,7 @@ if __name__ == "__main__":
         _med = [HumanMessage(content="Which dose of sertraline should I take?")]
         assert _MED_LINE in ensure_care("That sounds hard.", _analysis, _med)
         assert ensure_care("Ask your doctor.", _analysis, _med) == "Ask your doctor."
+        assert _MED_LINE in ensure_care("Think about what your doctor has shared so far.", _analysis, _med)
         for benign in ("rough day", "I forgot my meds today and feel off"):
             assert ensure_care("That sounds hard.", _analysis, [HumanMessage(content=benign)]) == "That sounds hard."
         print("OK: required care lines are guaranteed")

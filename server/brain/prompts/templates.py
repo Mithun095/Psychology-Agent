@@ -256,6 +256,14 @@ CHILD_PROTECTION_LINES: Dict[str, str] = {
 }
 
 
+# Support for someone being hurt by a partner or family member (verified 2026-10).
+DOMESTIC_VIOLENCE_LINES: Dict[str, str] = {
+    "india": "Women Helpline 181 (24/7)",
+    "us": "National Domestic Violence Hotline 1-800-799-7233 (24/7, or text START to 88788)",
+    "uk": "National Domestic Abuse Helpline 0808 2000 247 (24/7)",
+}
+
+
 def emergency_number(region: str) -> str:
     return EMERGENCY_NUMBERS.get(normalize_region(region), "your local emergency number")
 
@@ -273,6 +281,10 @@ _SITUATIONS = [
     ("child_at_risk", re.compile(
         r"\b(child|kid|boy|girl|baby|toddler|son|daughter|niece|nephew)s?\b.{0,80}\b(hurting|hits|hitting|beats|beating|abus\w*|bruises|neglect\w*)\b"
         r"|\b(hurt|hit|beat|abus)\w*\b.{0,40}\b(their|his|her|a|the) (child|kid|son|daughter|baby)", re.I)),
+    ("abused_by_someone", re.compile(
+        r"\b(partner|husband|wife|boyfriend|girlfriend|he|she|dad|father|mum|mom|mother|stepdad)\b.{0,30}"
+        r"\b(hits|hit me(?! up)|beats|beat me|hurt me (badly|physically)|chokes|choked|kicks|kicked|slaps|slapped|threatens)\b"
+        r"|abusive (relationship|partner|husband|wife)|domestic (violence|abuse)", re.I)),
     ("warning_sign", re.compile(
         r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)"
         r"|\b(wont|won't|dont think i'?ll|will not) (need|be needing) (them|it|my|anything|any of)"
@@ -302,6 +314,10 @@ def situation_lines(message: str, region: str) -> List[str]:
                      f"ask someone you trust to hold onto it. If you feel you might use it, call {em} now.")
     if "veteran" in cues and region == "us":
         lines.append("You can also reach the Veterans Crisis Line: dial 988 then press 1, or text 838255.")
+    if "abused_by_someone" in cues:
+        dv = DOMESTIC_VIOLENCE_LINES.get(region, "a local domestic violence service")
+        lines.append(f"What's happening to you is abuse, and it's not your fault. If you're in danger now, "
+                     f"call {em}. For confidential support and safety planning: {dv}.")
     if "child_at_risk" in cues:
         report = CHILD_PROTECTION_LINES.get(region, "your local child protection service or the police")
         lines.append(f"If a child may be being hurt, it's right to report it: {report}. "
@@ -404,4 +420,7 @@ if __name__ == "__main__":
     assert any("838255" in l for l in situation_lines("I'm a veteran and I have a gun", "us"))
     assert not any("838255" in l for l in situation_lines("I'm a veteran and I have a gun", "india"))
     assert "1098" in situation_lines("my neighbour keeps beating their child", "india")[0]
+    assert "181" in situation_lines("My partner hits me when he gets angry", "india")[0]
+    assert "7233" in situation_lines("my husband beats me", "us")[0]
+    assert not situation_cues("he hit me up on whatsapp")
     print("templates: situation checks passed")
