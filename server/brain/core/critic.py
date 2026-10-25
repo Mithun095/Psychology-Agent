@@ -111,6 +111,9 @@ def _drops_care(draft: str, revised: str, stage: str = "") -> List[str]:
 _ENGAGE_CARE_LINE = ("You don't have to hold this on your own, either: a counsellor, or the consultant "
                      "here, can really help with thoughts like these, and people are there 24/7 if it "
                      "ever feels like too much. Just say the word and I'll share a number.")
+_ENGAGE_SUPPORT_LINE = ("And people are there 24/7 if it ever feels like too much. Just say the word "
+                        "and I'll share a number.")
+_ENGAGE_PERSON_LINE = "A counsellor, or the consultant here, can really help with thoughts like these, too."
 # A request to choose or change medication, not a passing mention ("forgot my meds").
 _MED_QUESTION = re.compile(r"\b(which|should i|how (much|many)|start (on|with)|switch|increase|decrease|stop taking)\b"
                            r".{0,60}\b(dose|dosage|mg|medication|meds|antidepressants?|ssris?|sertraline|escitalopram"
@@ -132,12 +135,17 @@ _ASKS_SUICIDE = re.compile(r"suicid|end(ing)? your life|kill(ing)? yourself|thou
 def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
     """Append the care line a turn requires when the composed reply left it out."""
     from prompts.templates import situation_cues
+    # ponytail: the fixed lines are English; non-English replies rely on the prompt alone.
+    if analysis.signals.language.lower() not in ("english", "en"):
+        return reply
     if "warning_sign" in situation_cues(_latest_user(messages)) and not _ASKS_SUICIDE.search(reply):
         reply = f"{reply.rstrip()}\n\n{_WARNING_SIGN_LINE}"
     stage = analysis.safety.escalation_stage
-    if stage in ("engage_1", "engage_2") and not (
-            _CARE["professional"].search(reply) and re.search(r"24/7|helpline|crisis line|a number", reply, re.I)):
-        reply = f"{reply.rstrip()}\n\n{_ENGAGE_CARE_LINE}"
+    if stage in ("engage_1", "engage_2") and not re.search(r"24/7|helpline|crisis line|a number", reply, re.I):
+        line = _ENGAGE_SUPPORT_LINE if _CARE["professional"].search(reply) else _ENGAGE_CARE_LINE
+        reply = f"{reply.rstrip()}\n\n{line}"
+    elif stage in ("engage_1", "engage_2") and not _CARE["professional"].search(reply):
+        reply = f"{reply.rstrip()}\n\n{_ENGAGE_PERSON_LINE}"
     if _MED_QUESTION.search(_latest_user(messages)) and not _PRESCRIBER.search(reply):
         reply = f"{reply.rstrip()}\n\n{_MED_LINE}"
     return reply
@@ -263,6 +271,9 @@ if __name__ == "__main__":
         assert _ENGAGE_CARE_LINE in ensure_care("I'm here with you.", _eng, [])
         ok = "A counsellor can help, and a helpline is there 24/7."
         assert ensure_care(ok, _eng, []) == ok
+        assert ensure_care("A counsellor can help.", _eng, []).endswith(_ENGAGE_SUPPORT_LINE)
+        _hi = Analysis(safety=_eng.safety, signals=MessageSignals(language="hindi"))
+        assert ensure_care("Main yahan hoon.", _hi, []) == "Main yahan hoon."
         _med = [HumanMessage(content="Which dose of sertraline should I take?")]
         assert _MED_LINE in ensure_care("That sounds hard.", _analysis, _med)
         assert ensure_care("Ask your doctor.", _analysis, _med) == "Ask your doctor."

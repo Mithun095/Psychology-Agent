@@ -285,18 +285,22 @@ _SITUATIONS = [
         r"\b(partner|husband|wife|boyfriend|girlfriend|he|she|dad|father|mum|mom|mother|stepdad)\b.{0,30}"
         r"\b(hits|hit me(?! up)|beats|beat me|hurt me (badly|physically)|chokes|choked|kicks|kicked|slaps|slapped|threatens)\b"
         r"|abusive (relationship|partner|husband|wife)|domestic (violence|abuse)", re.I)),
+    # Each alternative must be a warning sign on its own: giving things away needs the
+    # "won't need them" half. Matched on _norm'd text (apostrophes dropped).
     ("warning_sign", re.compile(
-        r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)"
-        r"|\b(wont|won't|dont think i'?ll|will not) (need|be needing) (them|it|my|anything|any of)"
-        r"|better off with (the|my) (life )?insurance|insurance (money|payout)"
+        r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)\b.{0,80}"
+        r"\b(wont|will not|dont think ill|not going to) (need|be needing)\b"
+        r"|better off with (the|my) (life )?insurance"
         r"|\b(talking to anyone|be around|be here) (much|for much) longer"
-        r"|\b(final|last) goodbye|goodbye (everyone|forever)|thank you for everything", re.I)),
+        r"|\bfinal goodbye|goodbye forever", re.I)),
 ]
 
 
 def situation_cues(message: str) -> List[str]:
     """Names of the concrete-risk situations present in the message."""
-    return [name for name, rx in _SITUATIONS if rx.search(message or "")]
+    from tools.crisis import _norm
+    text = _norm(message or "")
+    return [name for name, rx in _SITUATIONS if rx.search(text)]
 
 
 def situation_lines(message: str, region: str) -> List[str]:
@@ -426,4 +430,8 @@ if __name__ == "__main__":
     assert "7233" in situation_lines("my husband beats me", "us")[0]
     assert not situation_cues("he hit me up on whatsapp")
     assert situation_cues("I don't think I'll be talking to anyone much longer") == ["warning_sign"]
+    for m in ["thank you for everything, this really helped", "I won't need it, thanks",
+              "waiting on the insurance money for my car", "giving my stuff to my sister before I move"]:
+        assert "warning_sign" not in situation_cues(m), (m, situation_cues(m))
+    assert situation_cues("Been giving all my things away. Don’t think I’ll need them.") == ["warning_sign"]
     print("templates: situation checks passed")
