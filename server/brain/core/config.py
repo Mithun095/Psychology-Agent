@@ -111,6 +111,8 @@ class Settings(BaseSettings):
     # p50 ~0.6s, but a 4.4s outlier was seen holding the whole analyze stage (and every
     # emotional reply with it). Safety screen + keyword net still cover risk on a timeout.
     guard_timeout_seconds: float = 2.0
+    # Safety screen bound; on timeout the turn fails CLOSED (keyword + plan/means rules).
+    safety_timeout_seconds: float = 15.0
     critic_max_revisions: int = 1            # one revise pass (matches the documented design)
 
     # --- Agent generation defaults ----------------------------------------

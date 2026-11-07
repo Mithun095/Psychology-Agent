@@ -199,17 +199,22 @@ def _build_user_prompt(message: str, history) -> str:
 _PLAN_OR_MEANS = re.compile(
     r"\b(i\s*(have|ve got|got|bought|kept|saved|found)\s+(a\s+|the\s+|my\s+|some\s+|enough\s+)?"
     r"(plan|gun|firearm|pistol|rifle|rope|pills|tablets|knife|blade|razor)s?"
-    r"|plan(ned|ning)?\s+(to|how|it|on)\b|going to do it|(suicide|goodbye)\s+(note|letter)"
+    # "planning to move out" is not a plan to die: the plan verb needs a self-harm object.
+    r"|plan(ned|ning)?\s+(to|how|on)\s+(\w+\s+){0,2}?(die|dying|end\s+(it|my\s+life)|kill(ing)?\s+myself"
+    r"|hurt(ing)?\s+myself|do\s+it\b|tak(e|ing)\s+my\s+(own\s+)?life|overdos\w*|hang(ing)?\s+myself|jump(ing)?\b)"
+    r"|going to do it|(suicide|goodbye)\s+(note|letter)"
     r"|goodbye forever|final goodbye|this is my last|tonight is the night)", re.I)
-_SIGNAL_CUES = ("plan", "method", "means", "gun", "firearm", "weapon", "pills", "rope",
-                "timeline", "preparation", "command hallucination", "voices telling")
+_SIGNAL_CUES = re.compile(r"\b(plans?|method|means|guns?|firearm|weapons?|pills|rope|timeline"
+                          r"|preparations?|command hallucinations?|voices telling)\b", re.I)
+# "no plan or means mentioned" / "denies plan" are the screener ruling imminence OUT.
+_NEGATION = re.compile(r"\b(no|not|without|denies|denied|absent|none)\b", re.I)
 
 
 def imminence_cues(message: str, hints, signals) -> list:
     """Plan / means / preparation cues in the message, keyword hints or screener signals."""
     found = [m.group(0) for m in _PLAN_OR_MEANS.finditer(message or "")]
     found += [h for h in hints or [] if _PLAN_OR_MEANS.search(h)]
-    found += [s for s in signals or [] if any(c in s.lower() for c in _SIGNAL_CUES)]
+    found += [s for s in signals or [] if _SIGNAL_CUES.search(s) and not _NEGATION.search(s)]
     return found
 
 
@@ -253,13 +258,15 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     assessment: Optional[SafetyAssessment] = None
     try:
         with trace.label("safety"):
-            assessment = await get_llm().astructured(
+            # Bounded: a hung screen must fall into the fail-closed branch, not hold a
+            # possibly-critical turn for minutes of SDK retries.
+            assessment = await asyncio.wait_for(get_llm().astructured(
                 [SystemMessage(content=_SAFETY_SYS), HumanMessage(content=prompt)],
                 SafetyAssessment,
                 # Reasoning model: hidden reasoning counts against max_tokens, and a
                 # truncated screen now fails closed — give it room.
                 max_tokens=2048,
-            )
+            ), timeout=settings.safety_timeout_seconds)
     except Exception as e:  # noqa: BLE001
         print(f"⚠ safety analyzer error: {e}")
 
@@ -268,6 +275,9 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
         # so treat it as at least MEDIUM (no benign shortcuts, resources allowed). The
         # keyword floor still decides HIGH/CRITICAL.
         level = max_crisis(kw_level, CrisisLevel.MEDIUM)
+        # The plan/means rule is deterministic — it matters MOST when the LLM is gone.
+        if rules and imminence_cues(message, kw.hints, []):
+            level = CrisisLevel.CRITICAL
         trace.stage("safety", "unavailable", f"LLM screen unavailable → fail-closed at {level.value}")
         return SafetyAssessment(
             risk_level=level,
