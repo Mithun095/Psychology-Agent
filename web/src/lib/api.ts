@@ -416,6 +416,17 @@ export interface SystemMetrics {
   appointments: Record<string, number>;
   llm_key_pool: { total_keys?: number; available?: number; cooling?: number };
 }
+export interface HandoffPriorityMetrics {
+  count: number; ack_p50_s: number | null; ack_p90_s: number | null; claim_p50_s: number | null; claim_p90_s: number | null;
+  within_sla_pct: number | null; fallback_count: number; missed_count: number; dismissed_count: number;
+}
+export function adminHandoffMetrics(days = 30): Promise<Partial<Record<'high' | 'medium' | 'low', HandoffPriorityMetrics>>> {
+  return request(`/api/v1/admin/handoff-metrics?days=${days}`);
+}
+export function adminOpenEscalations(): Promise<Escalation[]> { return request('/api/v1/admin/escalations/open'); }
+export function adminDismissEscalation(id: string, reason: string): Promise<Escalation> {
+  return request(`/api/v1/admin/escalations/${id}/dismiss`, { method: 'POST', body: { reason } });
+}
 export function adminMetrics(): Promise<SystemMetrics> { return request('/api/v1/admin/metrics'); }
 export function adminListProfessionals(verified?: boolean): Promise<User[]> {
   const q = verified === undefined ? '' : `?verified=${verified}`;

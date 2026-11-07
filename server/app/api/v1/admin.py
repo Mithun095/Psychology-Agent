@@ -93,3 +93,19 @@ async def dismiss_escalation(escalation_id: str, body: DismissRequest, admin: di
     item = await escalation_svc.dismiss_escalation(escalation_id, admin["id"], body.reason)
     await manager.notify_professionals({"type": "escalation", "item": item})
     return item
+
+
+@router.get("/handoff-metrics")
+async def get_handoff_metrics(days: int = 30, _admin: dict = Depends(require_admin)):
+    """Time-to-ack / time-to-claim / SLA / fallback / missed, per priority, last `days` days."""
+    from datetime import datetime, timedelta
+    from app.services.handoff_metrics import handoff_metrics
+    end = datetime.utcnow()
+    return await handoff_metrics(end - timedelta(days=max(1, min(days, 365))), end + timedelta(minutes=1))
+
+
+@router.get("/escalations/open")
+async def open_escalations(_admin: dict = Depends(require_admin)):
+    """Unclaimed open escalations (admins may dismiss duplicates / tests)."""
+    from app.services import escalation as escalation_svc
+    return await escalation_svc.list_escalations("open")
