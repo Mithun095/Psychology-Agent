@@ -169,6 +169,14 @@ async def release_professional(professional_id: str) -> None:
                 s["user_id"],
             )
     manager.unregister_professional(professional_id)
+    # Drop their live feed too: an open socket would otherwise sit silently unsubscribed
+    # (no "disconnected" banner), and stay deaf even after a re-verify.
+    for ws in list(manager.active_connections.get(professional_id, [])):
+        try:
+            await ws.close(code=1008)
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+        manager.disconnect(ws, professional_id)
     for doc in reopened:
         doc.update({"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None})
         await manager.notify_professionals({"type": "escalation", "item": _clean(doc)})
