@@ -613,7 +613,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             print(f"⚠ post-session tasks skipped: {e}")
 
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        # A tab closed mid-handshake (page nav / StrictMode double mount) is not an error.
+        if "not connected" not in str(e):
+            print(f"WebSocket error: {e}")
         manager.disconnect(websocket, user_id)
 
 
