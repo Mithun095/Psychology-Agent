@@ -51,7 +51,7 @@ async def list_clients(professional_id: str) -> List[dict]:
             continue
         scopes_by_user.setdefault(g["owner_user_id"], set()).update(g.get("scope", []))
 
-    escalated = set(await escalation_svc.escalated_user_ids())
+    escalated = set(await escalation_svc.escalated_user_ids(professional_id))
     user_ids = set(scopes_by_user) | escalated
 
     clients = []
