@@ -96,7 +96,8 @@ async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_
     now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
     note = _ics_escape(appt.get("note") or "Therapy session")
     clinician = _ics_escape(appt.get("clinician_name") or "Clinician")
-    appt_status = appt.get("status", "confirmed").upper()
+    # RFC 5545 VEVENT STATUS is TENTATIVE | CONFIRMED | CANCELLED.
+    appt_status = {"requested": "TENTATIVE", "confirmed": "CONFIRMED"}.get(appt.get("status"), "CANCELLED")
 
     ics_content = f"""BEGIN:VCALENDAR
 VERSION:2.0
