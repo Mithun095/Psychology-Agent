@@ -5,7 +5,9 @@ WebSocket chat, session management, message history
 Author: Vignesh (Backend Developer)
 """
 
+import asyncio
 import os
+import weakref
 import random
 from datetime import datetime
 
@@ -112,6 +114,18 @@ def _flags_crisis(result: dict) -> bool:
         return False
     unverified = (((result.get("analysis") or {}).get("safety") or {}).get("safety_unverified"))
     return not (unverified and level == "medium")
+
+
+# ponytail: in-process per-user locks (single instance, like the rate limiter); a Redis
+# lock if the API ever runs as several replicas. Weak values: idle users' locks vanish.
+_turn_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+def _turn_lock(user_id: str) -> asyncio.Lock:
+    lock = _turn_locks.get(user_id)
+    if lock is None:
+        lock = _turn_locks[user_id] = asyncio.Lock()
+    return lock
 
 
 # Graduated escalation: care stage -> clinician-queue priority.
@@ -311,6 +325,13 @@ async def post_chat_message(
         new_session = await create_session(current_user["id"])
         session_id = new_session.session_id
 
+    # One turn per user at a time: two quick messages would otherwise both read the
+    # same suicidal-ideation count and both be treated as a first mention.
+    async with _turn_lock(current_user["id"]):
+        return await _rest_turn(session_id, current_user, payload)
+
+
+async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRequest) -> dict:
     # Persist the user message.
     await save_message(session_id, "user", payload.content)
 
@@ -559,7 +580,8 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
 
             # One failed turn (e.g. an LLM outage) must not kill the socket.
             try:
-                await _ws_turn(session_id, user_id, user_message)
+                async with _turn_lock(user_id):
+                    await _ws_turn(session_id, user_id, user_message)
             except WebSocketDisconnect:
                 raise
             except Exception as e:  # noqa: BLE001
