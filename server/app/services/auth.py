@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Optional
 import uuid
 from fastapi import HTTPException, status
+from pymongo.errors import DuplicateKeyError
 
 from app.models.user import UserModel, UserRole
 from app.schemas.user import UserRegister, UserLogin, AnonymousUserCreate, UserResponse, Token
@@ -46,8 +47,14 @@ async def register_user(user_data: UserRegister) -> Token:
         display_name=user_data.username if not user_data.is_anonymous else "Anonymous"
     )
 
-    # Insert into database
-    result = await users_collection.insert_one(new_user.model_dump(by_alias=True))
+    # Insert into database (the unique index catches a concurrent same-name register).
+    try:
+        result = await users_collection.insert_one(new_user.model_dump(by_alias=True))
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username already registered"
+        )
     user_id = str(result.inserted_id)
 
     # Create access token
