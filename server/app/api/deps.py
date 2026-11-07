@@ -15,9 +15,7 @@ from app.services.auth import get_user_by_id
 
 # Security scheme
 security = HTTPBearer()
-security_optional = HTTPBearer(auto_error=False)
 
-from fastapi import Query
 
 async def _verify_token(token: str) -> dict:
     payload = decode_access_token(token)
@@ -40,17 +38,6 @@ async def get_current_user(
 ) -> dict:
     """Get current authenticated user from JWT token"""
     return await _verify_token(credentials.credentials)
-
-async def get_current_user_query(
-    token: str = Query(None),
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional)
-) -> dict:
-    """Get user from header OR query param 'token' (for downloads)."""
-    t = token or (credentials.credentials if credentials else None)
-    if not t:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    return await _verify_token(t)
-
 
 async def get_current_active_user(
     current_user: dict = Depends(get_current_user)

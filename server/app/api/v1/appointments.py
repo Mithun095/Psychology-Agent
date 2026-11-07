@@ -10,7 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.deps import get_current_user, get_current_user_query, require_verified_professional
+from app.api.deps import get_current_user, require_verified_professional
 from app.models.appointment import STATUS_CONFIRMED, STATUS_DECLINED
 from app.services import appointments as svc
 
@@ -82,7 +82,7 @@ def _ics_escape(text: str) -> str:
 
 
 @router.get("/{appointment_id}/ics")
-async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_user_query)):
+async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_user)):
     """Generate an ICS calendar invite for an appointment."""
     from fastapi.responses import Response
     from datetime import timedelta

@@ -225,7 +225,7 @@ export default function ProDashboard() {
                 )}
                 {a.status === 'confirmed' && (
                   <div className="mt-3 flex gap-2">
-                    <a href={api.appointmentIcsUrl(a.id)} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</a>
+                    <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</button>
                   </div>
                 )}
               </Card>

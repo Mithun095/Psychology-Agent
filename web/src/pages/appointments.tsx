@@ -27,10 +27,10 @@ export default function AppointmentsPage() {
   const load = useCallback(async () => {
     try {
       const [c, a] = await Promise.all([api.listClinicians(), api.myAppointments()]);
-      setClinicians(c); setAppts(a); if (c[0] && !proId) setProId(c[0].id);
+      setClinicians(c); setAppts(a); if (c[0]) setProId(cur => cur || c[0].id);
     } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.'); }
     finally { setLoading(false); }
-  }, [proId]);
+  }, []);
 
   useEffect(() => { if (user) load(); }, [user, load]);
 
@@ -102,7 +102,7 @@ export default function AppointmentsPage() {
                     <Chip tone={statusTone(a.status)}>{a.status}</Chip>
                     {(a.status === 'requested' || a.status === 'confirmed') && (
                       <div className="flex items-center gap-3">
-                        <a href={api.appointmentIcsUrl(a.id)} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</a>
+                        <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</button>
                         <button onClick={() => cancel(a.id)} className="text-[12px] font-medium text-signal hover:underline">Cancel</button>
                       </div>
                     )}
