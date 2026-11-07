@@ -55,15 +55,21 @@ async def grant_consent(
     scope: Optional[List[str]] = None,
     ttl_hours: Optional[int] = None,
     source: str = "direct",
+    share_token: Optional[str] = None,
 ) -> dict:
-    """Grant (or refresh) a professional's access to the owner's data."""
+    """Grant (or refresh) a professional's access to the owner's data.
+
+    Each redeemed share token gets its own grant (keyed by the token) so redeeming
+    one never overwrites a direct grant, and revoking the token only removes it.
+    """
     await _require_professional(professional_id)
     consents = get_collection("consents")
     scope = _normalise_scope(scope)
     expires_at = datetime.utcnow() + timedelta(hours=ttl_hours) if ttl_hours else None
 
     existing = await consents.find_one(
-        {"owner_user_id": owner_user_id, "professional_id": professional_id, "revoked": False}
+        {"owner_user_id": owner_user_id, "professional_id": professional_id, "revoked": False,
+         "source": source, "share_token": share_token}
     )
     if existing:
         await consents.update_one(
@@ -76,7 +82,10 @@ async def grant_consent(
         owner_user_id=owner_user_id, professional_id=professional_id,
         scope=scope, source=source, expires_at=expires_at,
     )
-    res = await consents.insert_one(grant.model_dump(by_alias=True))
+    doc = grant.model_dump(by_alias=True)
+    if share_token:
+        doc["share_token"] = share_token
+    res = await consents.insert_one(doc)
     return _clean(await consents.find_one({"_id": res.inserted_id}))
 
 
@@ -148,7 +157,7 @@ async def redeem_share_token(professional_id: str, token: str) -> dict:
         ttl_hours = max(1, int((doc["expires_at"] - now).total_seconds() // 3600) or 1)
     return await grant_consent(
         doc["owner_user_id"], professional_id, scope=doc.get("scope"),
-        ttl_hours=ttl_hours, source="token",
+        ttl_hours=ttl_hours, source="token", share_token=token,
     )
 
 
@@ -162,7 +171,9 @@ async def revoke_share_token(owner_user_id: str, token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share token not found")
     if doc.get("redeemed_by"):
         await get_collection("consents").update_many(
-            {"owner_user_id": owner_user_id, "professional_id": doc["redeemed_by"], "source": "token"},
+            # None also matches legacy token grants made before grants carried their token.
+            {"owner_user_id": owner_user_id, "professional_id": doc["redeemed_by"], "source": "token",
+             "share_token": {"$in": [token, None]}},
             {"$set": {"revoked": True}},
         )
     return {"revoked": True}
@@ -170,17 +181,16 @@ async def revoke_share_token(owner_user_id: str, token: str) -> dict:
 
 async def has_consent(owner_user_id: str, professional_id: str, resource: str) -> bool:
     """The single access gate: is there an active grant covering `resource`?"""
+    # Expiry is in the query: an owner may hold several grants to one professional
+    # (direct + per-token), and an expired one must not mask a live one.
     grant = await get_collection("consents").find_one({
         "owner_user_id": owner_user_id,
         "professional_id": professional_id,
         "revoked": False,
         "scope": resource,
+        "$or": [{"expires_at": None}, {"expires_at": {"$gt": datetime.utcnow()}}],
     })
-    if not grant:
-        return False
-    if grant.get("expires_at") and grant["expires_at"] < datetime.utcnow():
-        return False
-    return True
+    return grant is not None
 
 
 async def log_access(
