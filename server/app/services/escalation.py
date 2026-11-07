@@ -60,12 +60,16 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
                                              {"$set": {"mention_count": mention_count}})
                 existing["mention_count"] = mention_count
             return _clean(existing), False
+        # Conditional on a lower priority, so of N concurrent upgrades exactly one wins
+        # (one clinician notification + one brief), the rest see no change.
         updated = await escalations.find_one_and_update(
-            {"_id": existing["_id"]},
+            {"_id": existing["_id"], "priority": {"$in": PRIORITY_ORDER[:rank(priority)]}},
             {"$set": {"priority": priority, "reason": reason, "mention_count": mention_count,
                       "updated_at": datetime.utcnow()}},
             return_document=ReturnDocument.AFTER,
         )
+        if updated is None:
+            return _clean(await escalations.find_one({"_id": existing["_id"]}) or existing), False
         return _clean(updated), True
     doc = EscalationModel(session_id=session_id, user_id=user_id, reason=reason,
                           priority=priority, mention_count=mention_count)
