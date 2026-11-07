@@ -7,6 +7,7 @@ Author: Vignesh (Backend Developer)
 
 from datetime import datetime
 from typing import Optional
+import re
 import uuid
 from fastapi import HTTPException, status
 from pymongo.errors import DuplicateKeyError
@@ -21,8 +22,12 @@ async def register_user(user_data: UserRegister) -> Token:
     """Register a new user"""
     users_collection = get_collection("users")
     
-    # Check if username already exists
-    existing_user = await users_collection.find_one({"username": user_data.username})
+    # Usernames are stored lowercased; the case-insensitive check also catches
+    # legacy mixed-case accounts created before that.
+    username = user_data.username.lower()
+    existing_user = await users_collection.find_one(
+        {"username": {"$regex": f"^{re.escape(username)}$", "$options": "i"}}
+    )
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -37,7 +42,7 @@ async def register_user(user_data: UserRegister) -> Token:
 
     # Create new user
     new_user = UserModel(
-        username=user_data.username,
+        username=username,
         email=user_data.email,
         hashed_password=get_password_hash(user_data.password),
         is_anonymous=user_data.is_anonymous,
@@ -116,8 +121,10 @@ async def login_user(login_data: UserLogin) -> Token:
     """Login user with username and password"""
     users_collection = get_collection("users")
     
-    # Find user by username
-    user = await users_collection.find_one({"username": login_data.username})
+    # Find user by username: exact first (legacy mixed-case accounts), then the
+    # lowercased form new accounts are stored under.
+    user = (await users_collection.find_one({"username": login_data.username})
+            or await users_collection.find_one({"username": login_data.username.lower()}))
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

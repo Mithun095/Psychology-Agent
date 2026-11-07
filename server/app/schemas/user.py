@@ -6,14 +6,15 @@ Author: Vignesh (Backend Developer)
 """
 
 from datetime import datetime
-from typing import Optional, Literal
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from typing import Annotated, Optional, Literal
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
 
 
 # Request Schemas
 class UserRegister(BaseModel):
     """User registration request"""
-    username: str = Field(..., min_length=3, max_length=50)
+    # Whitespace is stripped first, so a blank/space-only name fails min_length.
+    username: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=50)]
     password: str = Field(..., min_length=6)
     email: Optional[EmailStr] = None
     is_anonymous: bool = False
@@ -33,7 +34,7 @@ class UserRegister(BaseModel):
 
 class UserLogin(BaseModel):
     """User login request"""
-    username: str
+    username: Annotated[str, StringConstraints(strip_whitespace=True)]
     password: str
 
 

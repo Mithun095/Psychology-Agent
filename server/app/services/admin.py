@@ -44,7 +44,8 @@ async def bootstrap_admin(username: str) -> dict:
             detail="An admin already exists; bootstrap is disabled.",
         )
 
-    user = await users.find_one({"username": username})
+    user = (await users.find_one({"username": username})
+            or await users.find_one({"username": username.strip().lower()}))
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
