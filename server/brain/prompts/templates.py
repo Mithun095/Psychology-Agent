@@ -121,6 +121,7 @@ The physical sensation can help interrupt overwhelming thoughts and bring you ba
 
 CRISIS_RESOURCES: Dict[str, Dict[str, str]] = {
     "india": {
+        "Tele-MANAS": "14416 or 1-800-891-4416 (24/7, free, govt)",
         "iCall": "9152987821 (Mon-Sat 8am-10pm)",
         "Vandrevala Foundation": "1860-2662-345 (24/7)",
         "NIMHANS": "080-46110007",
