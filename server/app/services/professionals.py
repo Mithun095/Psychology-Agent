@@ -169,9 +169,9 @@ _VERIFIED_PRO = {"role": "professional", "is_verified": True, "is_active": {"$ne
 
 
 async def recipients(audience: str) -> List[str]:
-    """Alert recipients. on_call: verified active professionals marked available (or never
-    set: back-compat). everyone: on-call + busy professionals + active admins."""
-    on_call = {**_VERIFIED_PRO, "availability": {"$in": ["available", None]}}
+    """Alert recipients. on_call: verified active professionals explicitly available (spec
+    §5.2). everyone: on-call + busy professionals (never set counts as busy) + active admins."""
+    on_call = {**_VERIFIED_PRO, "availability": "available"}
     if audience == "on_call":
         query = on_call
     else:

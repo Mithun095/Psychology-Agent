@@ -37,7 +37,8 @@ async def _users(db, pros=1, admins=0):
     ids = []
     for i in range(pros):
         ids.append(str((await db["users"].insert_one(
-            {"username": f"p{i}", "role": "professional", "is_verified": True})).inserted_id))
+            {"username": f"p{i}", "role": "professional", "is_verified": True,
+             "availability": "available"})).inserted_id))
     for i in range(admins):
         ids.append(str((await db["users"].insert_one({"username": f"a{i}", "role": "admin"})).inserted_id))
     return ids

@@ -74,8 +74,9 @@ async def send_alert(esc: dict, recipient_ids: List[str], step: int) -> List[dic
     title = f"{esc.get('priority', 'high').upper()} priority: a member needs a counsellor"
     body = f"{esc.get('reason', 'Escalation')}. Open the dashboard to respond."
     url = f"{settings.PUBLIC_WEB_URL}/pro"
-    records = []
-    for rid in recipient_ids:
+
+    async def one(rid: str) -> List[dict]:
+        records = []
         try:
             await manager.send_personal_message({"type": "escalation_alert", "item": esc, "step": step}, rid)
             records.append(_rec(step, "dashboard", rid, rid in manager.active_connections))
@@ -91,7 +92,10 @@ async def send_alert(esc: dict, recipient_ids: List[str], step: int) -> List[dic
                     records.append(_rec(step, "email", rid, True))
             except Exception as e:  # noqa: BLE001
                 records.append(_rec(step, "email", rid, False, str(e)))
-    return records
+        return records
+
+    # Recipients in parallel: a slow SMTP or push service must not delay the next person.
+    return [r for recs in await asyncio.gather(*(one(rid) for rid in recipient_ids)) for r in recs]
 
 
 async def send_member_push(user_id: str, title: str, body: str) -> None:

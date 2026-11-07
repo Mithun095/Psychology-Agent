@@ -35,3 +35,9 @@ async def test_metrics_from_fixture_escalations(db):
 async def test_window_excludes_other_dates(db):
     await db["escalations"].insert_one(_e("a", ack_s=10))
     assert await handoff_metrics(T0 + timedelta(days=1), T0 + timedelta(days=2)) == {}
+
+
+async def test_cleared_abandoned_ack_still_counts_as_first_ack(db):
+    await db["escalations"].insert_one(_e("a", status="open", first_acked_at=T0 + timedelta(seconds=30)))
+    m = (await handoff_metrics(T0 - timedelta(hours=1), T0 + timedelta(hours=1)))["high"]
+    assert m["ack_p50_s"] == 30 and m["missed_count"] == 0

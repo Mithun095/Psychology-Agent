@@ -59,6 +59,10 @@ async def advance(esc_id: str, now: Optional[datetime] = None) -> bool:
         return False
     act = next_action(esc, now, await on_call_count(), LadderConfig.from_settings())
     if act is None:
+        due = esc.get("next_alert_at")
+        if due is not None and due <= now:
+            # Due but nothing to send (low, or an acked medium): stop being due forever.
+            await col.update_one({"_id": esc["_id"], "next_alert_at": due}, {"$set": {"next_alert_at": None}})
         return False
     upd = {"ladder_step": act.step, "next_alert_at": act.next_alert_at,
            "sla_breached": bool(esc.get("sla_breached") or act.sla_breached)}
@@ -66,6 +70,10 @@ async def advance(esc_id: str, now: Optional[datetime] = None) -> bool:
         upd.update(status="expired", closed_at=now, next_alert_at=None)
     if act.fallback:
         upd["fallback_shown_at"] = now
+    if esc.get("acked_at"):
+        # The ack window passed without a join: the ladder resumes, and anyone may ack again
+        # (first_acked_at keeps the original for metrics).
+        upd.update(acked_at=None, acked_by=None)
     won = await col.find_one_and_update(
         {"_id": esc["_id"], "status": "open", "ladder_step": esc.get("ladder_step", 0),
          "next_alert_at": esc.get("next_alert_at"), "acked_at": esc.get("acked_at")},
@@ -79,6 +87,10 @@ async def advance(esc_id: str, now: Optional[datetime] = None) -> bool:
     records = await send_alert(item, await recipients(act.audience), act.step)
     if records:
         await col.update_one({"_id": esc["_id"]}, {"$push": {"alerts": {"$each": records}}})
+    # A counsellor may have joined while alerts went out: never tell the member
+    # "delayed" (or anything) on a session a human now holds.
+    if not await col.find_one({"_id": esc["_id"], "status": "open"}, {"_id": 1}):
+        return True
     if esc.get("ladder_step", 0) == 0:
         await notify_member(item, "alerted")
     if act.fallback:
@@ -93,11 +105,14 @@ async def sweep(now: Optional[datetime] = None) -> int:
     """Advance every open escalation whose next alert is due. Returns how many fired."""
     now = now or datetime.utcnow()
     due = await get_collection("escalations").find(
-        {"status": "open", "next_alert_at": {"$ne": None, "$lte": now}}, {"_id": 1}).to_list(length=500)
-    fired = 0
-    for d in due:
-        fired += await advance(str(d["_id"]), now)
-    return fired
+        {"status": "open", "priority": {"$in": ["high", "medium"]}, "next_alert_at": {"$ne": None, "$lte": now}},
+        {"_id": 1}).sort("next_alert_at", 1).to_list(length=500)
+    # Concurrently: one slow channel on one escalation must not delay the others.
+    results = await asyncio.gather(*(advance(str(d["_id"]), now) for d in due), return_exceptions=True)
+    for r in results:
+        if isinstance(r, Exception):
+            print(f"⚠ handoff advance error: {r}")
+    return sum(1 for r in results if r is True)
 
 
 async def run_sweeper(interval_s: float = 5.0) -> None:

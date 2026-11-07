@@ -41,6 +41,7 @@ class EscalationModel(BaseModel):
     # Acknowledgement ladder (app/services/handoff_ladder.py): "ack" = "I'm on it".
     acked_at: Optional[datetime] = None
     acked_by: Optional[str] = None
+    first_acked_at: Optional[datetime] = None      # first ack ever (metrics), kept when an abandoned ack is cleared
     ladder_step: int = 0
     ladder_started_at: Optional[datetime] = None   # reset when priority is raised
     next_alert_at: Optional[datetime] = None       # when the sweeper fires the next step

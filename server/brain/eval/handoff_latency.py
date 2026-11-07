@@ -117,7 +117,7 @@ async def main(a) -> None:
         if a.no_oncall:
             from pymongo import MongoClient
             others = [u["username"] for u in MongoClient(a.mongo).get_default_database()["users"].find(
-                {"role": "professional", "is_verified": True, "availability": {"$in": ["available", None]}})]
+                {"role": "professional", "is_verified": True, "availability": "available"})]
             if others:  # never flip other people's status; measure on an isolated roster instead
                 sys.exit(f"--no-oncall needs zero on-call professionals; on call now: {others}")
         ticket = (await c.post("/api/v1/auth/ws-ticket", headers=ph)).json()["ticket"]

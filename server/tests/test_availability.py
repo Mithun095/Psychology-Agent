@@ -12,8 +12,9 @@ async def _user(db, name, role="professional", verified=True, active=True, avail
     return str((await db["users"].insert_one(doc)).inserted_id)
 
 
-async def test_missing_availability_counts_as_on_call(db):
-    p = await _user(db, "p1")
+async def test_explicitly_available_is_on_call(db):
+    p = await _user(db, "p1", availability="available")
+    await _user(db, "p2")  # never set: busy, not on call (spec §5.2)
     assert await prof.recipients("on_call") == [p] and await prof.on_call_count() == 1
 
 
@@ -39,7 +40,7 @@ async def test_admins_only_in_everyone(db):
 
 
 async def test_set_availability_rejects_unknown_value(db):
-    p = await _user(db, "p1")
+    p = await _user(db, "p1", availability="available")
     await prof.set_availability(p, "busy")
     assert await prof.recipients("on_call") == []
     with pytest.raises(ValueError):

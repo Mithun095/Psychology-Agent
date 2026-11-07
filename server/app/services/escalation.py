@@ -42,8 +42,13 @@ async def _set_session_control(session_id: str, human_controlled: bool, professi
     )
 
 
-def _ladder_start(now: datetime) -> dict:
-    return {"ladder_started_at": now, "ladder_step": 0, "next_alert_at": now}
+def _ladder_start(now: datetime, priority: str) -> dict:
+    """A fresh ladder: new clock, no ack/fallback carried over from an earlier stage.
+    Low items (quiet clinician flags) have no ladder, so they are never due."""
+    return {"ladder_started_at": now, "ladder_step": 0,
+            "next_alert_at": now if priority in ("high", "medium") else None,
+            "acked_at": None, "acked_by": None, "first_acked_at": None,
+            "fallback_shown_at": None, "sla_breached": False}
 
 
 def _kick_ladder(esc_id: str) -> None:
@@ -77,7 +82,7 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
         updated = await escalations.find_one_and_update(
             {"_id": existing["_id"], "priority": {"$in": PRIORITY_ORDER[:rank(priority)]}},
             {"$set": {"priority": priority, "reason": reason, "mention_count": mention_count,
-                      "updated_at": datetime.utcnow(), **_ladder_start(datetime.utcnow())}},
+                      "updated_at": datetime.utcnow(), **_ladder_start(datetime.utcnow(), priority)}},
             return_document=ReturnDocument.AFTER,
         )
         if updated is None:
@@ -85,7 +90,7 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
         _kick_ladder(str(updated["_id"]))
         return _clean(updated), True
     doc = EscalationModel(session_id=session_id, user_id=user_id, reason=reason,
-                          priority=priority, mention_count=mention_count, **_ladder_start(datetime.utcnow()))
+                          priority=priority, mention_count=mention_count, **_ladder_start(datetime.utcnow(), priority))
     try:
         res = await escalations.insert_one(doc.model_dump(by_alias=True))
     except DuplicateKeyError:
@@ -129,7 +134,8 @@ async def claim_escalation(escalation_id: str, professional_id: str) -> dict:
         [{"$set": {"status": STATUS_CLAIMED, "claimed_by": professional_id, "claimed_at": "$$NOW",
                    # Claim implies ack; keep an earlier ack (by anyone) as the time-to-ack.
                    "acked_at": {"$ifNull": ["$acked_at", "$$NOW"]},
-                   "acked_by": {"$ifNull": ["$acked_by", professional_id]}}}],
+                   "acked_by": {"$ifNull": ["$acked_by", professional_id]},
+                   "first_acked_at": {"$ifNull": ["$first_acked_at", "$$NOW"]}}}],
         return_document=ReturnDocument.AFTER,
     )
     if not claimed:
@@ -151,8 +157,9 @@ async def ack_escalation(escalation_id: str, professional_id: str) -> dict:
     now = datetime.utcnow()
     acked = await get_collection("escalations").find_one_and_update(
         {"_id": doc["_id"], "status": STATUS_OPEN, "acked_at": None},
-        {"$set": {"acked_at": now, "acked_by": professional_id,
-                  "next_alert_at": now + timedelta(seconds=LadderConfig.from_settings().ack_claim_s)}},
+        [{"$set": {"acked_at": now, "acked_by": professional_id,
+                   "first_acked_at": {"$ifNull": ["$first_acked_at", now]},
+                   "next_alert_at": now + timedelta(seconds=LadderConfig.from_settings().ack_claim_s)}}],
         return_document=ReturnDocument.AFTER,
     )
     if acked is None:
@@ -214,10 +221,15 @@ async def release_professional(professional_id: str) -> None:
     reopened = await escalations.find(
         {"status": STATUS_CLAIMED, "claimed_by": professional_id}
     ).to_list(length=500)
-    await escalations.update_many(
-        {"status": STATUS_CLAIMED, "claimed_by": professional_id},
-        {"$set": {"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None}},
-    )
+    now = datetime.utcnow()
+    for doc in reopened:
+        # Back on the queue with a fresh ladder: an old clock would expire it on the next tick.
+        res = await escalations.update_one(
+            {"_id": doc["_id"], "status": STATUS_CLAIMED, "claimed_by": professional_id},
+            {"$set": {"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None,
+                      **_ladder_start(now, doc.get("priority", "high"))}})
+        if res.modified_count:
+            _kick_ladder(str(doc["_id"]))
     held = await get_collection("sessions").find(
         {"taken_over_by": professional_id}, {"session_id": 1, "user_id": 1}
     ).to_list(length=500)
@@ -237,7 +249,8 @@ async def release_professional(professional_id: str) -> None:
             pass
         manager.disconnect(ws, professional_id)
     for doc in reopened:
-        doc.update({"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None})
+        doc.update({"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None,
+                    **_ladder_start(now, doc.get("priority", "high"))})
         await manager.notify_professionals({"type": "escalation", "item": _clean(doc)})
 
 
