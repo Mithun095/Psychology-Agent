@@ -31,7 +31,7 @@ class PlanStepPayload(BaseModel):
 
 
 class SavePlanPayload(BaseModel):
-    steps: List[PlanStepPayload]
+    steps: List[PlanStepPayload] = Field(..., min_length=1)
 
 
 @router.get("/template")
