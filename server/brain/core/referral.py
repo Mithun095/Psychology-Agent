@@ -25,6 +25,8 @@ Ground rules (a clinician will act on this, so accuracy beats completeness):
 - State urgency exactly as the REASON gives it; never upgrade a low/medium flag to "immediate".
 - Describe themes as what the member reports ("reports low mood"), never as diagnoses.
 - Don't mention safety plans, treatment, medication or history unless they are in the input.
+- If the member mentions a method, means at hand (pills, a weapon, a rope...) or a timeline
+  ("tonight"), state each one explicitly under Risk & safety — never minimise them.
 
 Use exactly these four sections, each 1-3 short sentences or bullets:
 **Background** — who they are from their history (recurring themes, key facts, prior risk). Say "No prior history on file." if none.
@@ -58,7 +60,9 @@ async def write_brief(background: str, transcript: Sequence[Tuple[str, str]], re
         with trace.label("referral"):
             resp = await get_llm().ainvoke(
                 [SystemMessage(content=_BRIEF_SYS), HumanMessage(content=prompt)],
-                model=settings.groq_reasoning_model, temperature=0.2, max_tokens=1200,
+                model=settings.groq_reasoning_model, temperature=0.2, max_tokens=2500,
+                # Default effort spent the whole budget on hidden reasoning → empty brief.
+                reasoning_effort="low",
             )
         text = (resp.content or "").strip()
         if "**Why a consultation**" in text:
