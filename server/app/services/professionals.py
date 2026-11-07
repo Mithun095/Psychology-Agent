@@ -151,3 +151,35 @@ async def send_message(professional: dict, session_id: str, content: str) -> dic
         session["user_id"],
     )
     return {"session_id": session_id, "delivered": True, "content": content}
+
+
+# --- on-call availability (handoff ladder recipients) -----------------------
+AVAILABILITY = ("available", "busy", "away")
+
+
+async def set_availability(professional_id: str, availability: str) -> None:
+    if availability not in AVAILABILITY:
+        raise ValueError(f"availability must be one of {AVAILABILITY}")
+    await get_collection("users").update_one(
+        {"_id": ObjectId(professional_id)},
+        {"$set": {"availability": availability, "availability_updated_at": datetime.utcnow()}})
+
+
+_VERIFIED_PRO = {"role": "professional", "is_verified": True, "is_active": {"$ne": False}}
+
+
+async def recipients(audience: str) -> List[str]:
+    """Alert recipients. on_call: verified active professionals marked available (or never
+    set: back-compat). everyone: on-call + busy professionals + active admins."""
+    on_call = {**_VERIFIED_PRO, "availability": {"$in": ["available", None]}}
+    if audience == "on_call":
+        query = on_call
+    else:
+        query = {"$or": [{**_VERIFIED_PRO, "availability": {"$in": ["available", "busy", None]}},
+                         {"role": "admin", "is_active": {"$ne": False}}]}
+    docs = await get_collection("users").find(query, {"_id": 1}).to_list(length=1000)
+    return [str(d["_id"]) for d in docs]
+
+
+async def on_call_count() -> int:
+    return len(await recipients("on_call"))

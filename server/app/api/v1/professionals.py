@@ -49,6 +49,22 @@ async def claim(escalation_id: str, pro: dict = Depends(require_verified_profess
     return escalation
 
 
+class AvailabilityRequest(BaseModel):
+    availability: str = Field(..., pattern="^(available|busy|away)$")
+
+
+@router.put("/me/availability")
+async def set_my_availability(body: AvailabilityRequest, pro: dict = Depends(require_verified_professional)):
+    """On-call status: available (alerted first), busy (alerted from step 2), away (never)."""
+    await prof_svc.set_availability(pro["id"], body.availability)
+    return {"availability": body.availability}
+
+
+@router.get("/me/availability")
+async def get_my_availability(pro: dict = Depends(require_verified_professional)):
+    return {"availability": pro.get("availability") or "available"}
+
+
 @router.post("/escalations/{escalation_id}/ack")
 async def ack(escalation_id: str, pro: dict = Depends(require_verified_professional)):
     """"I'm on it": stop the alert ladder and tell the member a counsellor is coming."""
