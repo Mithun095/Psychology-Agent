@@ -273,7 +273,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 trace.stage("critic", "skipped", "benign smalltalk — review not needed")
             else:
                 reply = await critic.finalize(reply, analysis, messages)
-            if not crisis:
+            if not crisis and settings.enable_deterministic_safety:
                 reply = critic.ensure_care(reply, analysis, messages)
 
     return {

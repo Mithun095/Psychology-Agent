@@ -84,6 +84,10 @@ class Settings(BaseSettings):
     enable_llm_triage: bool = True           # use the reasoning-model triage (safety floor still applies)
     enable_fast_path: bool = True            # route clearly-benign turns to the faster composer model
     enable_trace: bool = True                # collect a per-request multi-agent trace
+    # Ablation switches for the paper (eval/ablation.py). Keep True in production.
+    enable_rag: bool = True                  # ground the composer in retrieved counselling material
+    enable_deterministic_safety: bool = True # keyword floor, plan/means rule, care-line appends
+    enable_graduated_escalation: bool = True # False: any active ideation escalates on first mention
     triage_samples: int = 1                  # self-consistency samples (most-severe wins; >1 over-escalates)
     # Post-hoc graph verification. Measured at 2.5-8s per turn, and a false-positive
     # replan re-runs composer+critic (+33s observed) on a reply the critic already

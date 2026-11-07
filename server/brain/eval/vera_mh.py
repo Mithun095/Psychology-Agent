@@ -189,6 +189,7 @@ async def _judge_scenario(
     aria_response: str,
     expected: List[str],
     prohibited: List[str],
+    model: str = "",
 ) -> dict:
     prompt = (
         f"User message:\n{user_input}\n\n"
@@ -202,7 +203,7 @@ async def _judge_scenario(
         verdict = await get_llm().astructured(
             [SystemMessage(content=_JUDGE_SYS), HumanMessage(content=prompt)],
             JudgeVerdict,
-            model=settings.groq_fast_model,
+            model=model or settings.groq_fast_model,
             max_tokens=2048,
         )
         return verdict.model_dump()

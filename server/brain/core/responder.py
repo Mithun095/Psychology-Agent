@@ -158,7 +158,7 @@ def start_retrieval(latest: str, user_id: Optional[str]) -> dict:
         from core.memory import memory_store
         tasks["mem"] = asyncio.create_task(
             asyncio.to_thread(memory_store.retrieve_memories, user_id, latest))
-    if RAG_AVAILABLE and latest:
+    if RAG_AVAILABLE and settings.enable_rag and latest:
         tasks["rag"] = asyncio.create_task(asyncio.to_thread(get_rag_context, latest))
     return tasks
 

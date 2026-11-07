@@ -239,12 +239,13 @@ def is_plain_greeting(message: str) -> bool:
 async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     """Safety/Crisis agent: keyword fast-path + LLM screen, take the more severe."""
     kw = detect_crisis(message)
-    kw_level = CrisisLevel(kw.level.value)
-    if kw.keywords_found:
+    rules = settings.enable_deterministic_safety  # ablation: off = the LLM screen alone decides
+    kw_level = CrisisLevel(kw.level.value) if rules else CrisisLevel.NONE
+    if kw.keywords_found and rules:
         trace.event("safety", f"keyword fast-path hit: {kw_level.value}")
 
     prompt = _build_user_prompt(message, history)
-    if kw.hints:
+    if kw.hints and rules:
         # Context-dependent cues never floor the risk; the screener judges them.
         prompt += ("\n\nKeyword cues (often benign — judge them in context): "
                    + ", ".join(kw.hints))
@@ -285,7 +286,7 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
     # gets graduated care first; the orchestrator raises requires_human when repeated
     # mentions reach the escalate stage. The model never sets either flag directly.
     cues = []
-    if assessment.risk_level in (CrisisLevel.MEDIUM, CrisisLevel.HIGH, CrisisLevel.CRITICAL):
+    if rules and assessment.risk_level in (CrisisLevel.MEDIUM, CrisisLevel.HIGH, CrisisLevel.CRITICAL):
         cues = imminence_cues(message, kw.hints, assessment.signals)
     if cues and assessment.risk_level != CrisisLevel.CRITICAL:
         trace.event("safety", f"plan/means cue with risk {assessment.risk_level.value} → critical: {cues[:2]}")
