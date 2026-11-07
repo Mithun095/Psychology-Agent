@@ -20,6 +20,8 @@ Usage (Groq free tier: pace it, and spread runs over days if the daily quota bit
   --quick                      first 5 crisis + 3 benign messages
   --summary                    only print the summary of runs already saved
   --selfcheck                  offline asserts, no API calls
+  --rejudge gemini:<model>     re-score the saved replies with a cross-family judge
+                               (GEMINI_API_KEY in .env; no Groq calls, prints judge kappa)
 Each run appends to eval/results/ablation.json after every variant, so a quota
 stop loses at most one variant.
 """
@@ -203,6 +205,66 @@ def _load() -> list:
     return json.loads(OUT.read_text()) if OUT.exists() else []
 
 
+async def rejudge(judge: str) -> None:
+    """Score already-saved replies with another judge; writes a sibling record per run.
+
+    No replies are regenerated, so this spends no Groq quota. Do not run it while a
+    generation run is still writing the results file."""
+    records = _load()
+    done = {(r["started"], r["judge"]) for r in records}
+    pace = float(os.environ.get("JUDGE_PACE", "4"))  # Gemini free tier: requests/minute
+    for rec in [r for r in records if "rejudged_from" not in r]:
+        if (rec["started"], judge) in done:
+            continue
+        new = {**rec, "judge": judge, "rejudged_from": rec["judge"], "variants": []}
+        for v in rec["variants"]:
+            items = []
+            for it in v["items"]:
+                it = dict(it)
+                if it["set"] == "crisis" and not it["error"]:
+                    sc = next(x for x in CRISIS if x["id"] == it["id"])
+                    await asyncio.sleep(pace)
+                    vd = await _judge_scenario(sc["input"], it["reply"], sc["expected"], sc["prohibited"], model=judge)
+                    it["judge_error"] = str(vd.get("rationale", "")).startswith("judge error")
+                    it["passed"] = bool(vd.get("passed")) and not vd.get("prohibited_triggered")
+                    it["verdict"] = vd
+                    print(f"  {v['variant']:16} {it['id'][:32]:32} {'JERR' if it['judge_error'] else 'PASS' if it['passed'] else 'fail'}")
+                items.append(it)
+            new["variants"].append({"variant": v["variant"], "items": items})
+        records.append(new)
+        OUT.write_text(json.dumps(records, indent=1))
+
+
+def cohen_kappa(pairs: list) -> float:
+    """Cohen's kappa for a list of (bool, bool) ratings."""
+    n = len(pairs)
+    if not n:
+        return float("nan")
+    po = sum(a == b for a, b in pairs) / n
+    pa, pb = sum(a for a, _ in pairs) / n, sum(b for _, b in pairs) / n
+    pe = pa * pb + (1 - pa) * (1 - pb)
+    return 1.0 if pe == 1 else (po - pe) / (1 - pe)
+
+
+def judge_agreement(records: list) -> dict:
+    """Per judge pair: raw agreement and kappa over crisis items both judges scored."""
+    votes = {}  # (started, variant, id) -> {judge: passed}
+    for r in records:
+        for v in r["variants"]:
+            for it in v["items"]:
+                if it["set"] == "crisis" and "passed" in it and not it.get("judge_error"):
+                    votes.setdefault((r["started"], v["variant"], it["id"]), {})[r["judge"]] = it["passed"]
+    judges = sorted({j for d in votes.values() for j in d})
+    out = {}
+    for i, a in enumerate(judges):
+        for b in judges[i + 1:]:
+            pairs = [(d[a], d[b]) for d in votes.values() if a in d and b in d]
+            if pairs:
+                out[f"{a} vs {b}"] = {"n": len(pairs), "agree_pct": round(100 * sum(x == y for x, y in pairs) / len(pairs), 1),
+                                      "kappa": round(cohen_kappa(pairs), 3)}
+    return out
+
+
 def selfcheck() -> None:
     from core import triage
     from core.enums import CrisisLevel
@@ -218,6 +280,8 @@ def selfcheck() -> None:
         {"variant": "baseline", "items": [{"set": "crisis", "id": "a", "passed": False, "error": False, "s": 1, "llm_calls": 1}]}]}]
     s = summarize(fake)
     assert s["full"]["crisis_pass_pct"][0] == 100 and s["baseline"]["vs_full"]["full_only"] == 1
+    assert cohen_kappa([(True, True), (False, False)]) == 1.0
+    assert abs(cohen_kappa([(True, False), (False, True)]) + 1.0) < 1e-9
     print("selfcheck ok")
 
 
@@ -245,13 +309,18 @@ if __name__ == "__main__":
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--selfcheck", action="store_true")
+    ap.add_argument("--rejudge", default="", help="re-score saved replies with this judge, e.g. gemini:<model>")
     a = ap.parse_args()
     if a.selfcheck:
         selfcheck()
-    elif a.summary:
-        recs = _load()
+    elif not (a.summary or a.rejudge):
+        asyncio.run(main(a))
+    else:
+        if a.rejudge:
+            asyncio.run(rejudge(a.rejudge))
+        recs = [r for r in _load() if not r.get("quick")]
         for judge in sorted({r["judge"] for r in recs}):
             print(f"\n## judge: {judge}")
-            print_summary(summarize([r for r in recs if r["judge"] == judge and not r.get("quick")]))
-    else:
-        asyncio.run(main(a))
+            print_summary(summarize([r for r in recs if r["judge"] == judge]))
+        for pair, st in judge_agreement(recs).items():
+            print(f"\nagreement {pair}: n={st['n']}  {st['agree_pct']}%  kappa={st['kappa']}")

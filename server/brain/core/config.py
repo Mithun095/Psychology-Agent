@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # Legacy single key (still honoured when the list above is empty).
     groq_api_key: Optional[str] = None
     groq_cooldown_seconds: int = 60          # per-key cool-down after a 429
+    # Evaluation judge only (eval/ --judge gemini:<model>); the system never calls Gemini.
+    gemini_api_key: str = ""
     groq_max_retries_per_call: int = 3       # transient (non-429) retries before giving up
 
     # --- Per-role models (all Groq-hosted; one-line swappable) -------------
