@@ -49,6 +49,14 @@ async def claim(escalation_id: str, pro: dict = Depends(require_verified_profess
     return escalation
 
 
+@router.post("/escalations/{escalation_id}/ack")
+async def ack(escalation_id: str, pro: dict = Depends(require_verified_professional)):
+    """"I'm on it": stop the alert ladder and tell the member a counsellor is coming."""
+    escalation = await escalation_svc.ack_escalation(escalation_id, pro["id"])
+    await manager.notify_professionals({"type": "escalation", "item": escalation})
+    return escalation
+
+
 @router.post("/escalations/{escalation_id}/close")
 async def close(escalation_id: str, pro: dict = Depends(require_verified_professional)):
     """Close an escalation and return control to the bot."""

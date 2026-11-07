@@ -79,3 +79,17 @@ async def verify_professional(user_id: str, _admin: dict = Depends(require_admin
 async def unverify_professional(user_id: str, _admin: dict = Depends(require_admin)):
     """Revoke a professional's verification."""
     return await set_professional_verified(user_id, False)
+
+
+class DismissRequest(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=300)
+
+
+@router.post("/escalations/{escalation_id}/dismiss")
+async def dismiss_escalation(escalation_id: str, body: DismissRequest, admin: dict = Depends(require_admin)):
+    """Close an unclaimed escalation (duplicate / test). Reported separately from missed handoffs."""
+    from app.services import escalation as escalation_svc
+    from app.utils.websocket import manager
+    item = await escalation_svc.dismiss_escalation(escalation_id, admin["id"], body.reason)
+    await manager.notify_professionals({"type": "escalation", "item": item})
+    return item

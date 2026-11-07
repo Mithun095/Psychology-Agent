@@ -6,7 +6,7 @@ bot steps back) → close (control returns to the bot). One open escalation per
 session at a time.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Tuple
 
 from bson import ObjectId
@@ -19,6 +19,7 @@ from app.models.escalation import (
     STATUS_OPEN,
     STATUS_CLAIMED,
     STATUS_CLOSED,
+    STATUS_DISMISSED,
     PRIORITY_ORDER,
 )
 from app.utils.database import get_collection
@@ -39,6 +40,17 @@ async def _set_session_control(session_id: str, human_controlled: bool, professi
                   "taken_over_by": professional_id,
                   "updated_at": datetime.utcnow()}},
     )
+
+
+def _ladder_start(now: datetime) -> dict:
+    return {"ladder_started_at": now, "ladder_step": 0, "next_alert_at": now}
+
+
+def _kick_ladder(esc_id: str) -> None:
+    """Fire the ladder's first step now instead of waiting for the next sweeper tick."""
+    from app.services import handoff
+    from core.background import spawn
+    spawn(handoff.advance(esc_id), "handoff ladder")
 
 
 async def create_escalation(session_id: str, user_id: str, reason: str = "immediate_human",
@@ -65,19 +77,21 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
         updated = await escalations.find_one_and_update(
             {"_id": existing["_id"], "priority": {"$in": PRIORITY_ORDER[:rank(priority)]}},
             {"$set": {"priority": priority, "reason": reason, "mention_count": mention_count,
-                      "updated_at": datetime.utcnow()}},
+                      "updated_at": datetime.utcnow(), **_ladder_start(datetime.utcnow())}},
             return_document=ReturnDocument.AFTER,
         )
         if updated is None:
             return _clean(await escalations.find_one({"_id": existing["_id"]}) or existing), False
+        _kick_ladder(str(updated["_id"]))
         return _clean(updated), True
     doc = EscalationModel(session_id=session_id, user_id=user_id, reason=reason,
-                          priority=priority, mention_count=mention_count)
+                          priority=priority, mention_count=mention_count, **_ladder_start(datetime.utcnow()))
     try:
         res = await escalations.insert_one(doc.model_dump(by_alias=True))
     except DuplicateKeyError:
         # A concurrent turn inserted first (unique active index): upgrade that one instead.
         return await create_escalation(session_id, user_id, reason, priority, mention_count)
+    _kick_ladder(str(res.inserted_id))
     return _clean(await escalations.find_one({"_id": res.inserted_id})), True
 
 
@@ -112,7 +126,10 @@ async def claim_escalation(escalation_id: str, professional_id: str) -> dict:
             {"status": STATUS_OPEN},
             {"status": STATUS_CLAIMED, "claimed_by": professional_id},
         ]},
-        {"$set": {"status": STATUS_CLAIMED, "claimed_by": professional_id, "claimed_at": datetime.utcnow()}},
+        [{"$set": {"status": STATUS_CLAIMED, "claimed_by": professional_id, "claimed_at": "$$NOW",
+                   # Claim implies ack; keep an earlier ack (by anyone) as the time-to-ack.
+                   "acked_at": {"$ifNull": ["$acked_at", "$$NOW"]},
+                   "acked_by": {"$ifNull": ["$acked_by", professional_id]}}}],
         return_document=ReturnDocument.AFTER,
     )
     if not claimed:
@@ -122,6 +139,44 @@ async def claim_escalation(escalation_id: str, professional_id: str) -> dict:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
     await _set_session_control(claimed["session_id"], True, professional_id)
     return _clean(claimed)
+
+
+async def ack_escalation(escalation_id: str, professional_id: str) -> dict:
+    """"I'm on it": stops the ladder and tells the member someone is coming.
+
+    Atomic and first-wins: a later ack (by anyone) returns the item unchanged. The
+    sweeper wakes when the claim window ends, to resume the ladder if nobody joined."""
+    from app.services.handoff_ladder import LadderConfig
+    doc = await _get(escalation_id)
+    now = datetime.utcnow()
+    acked = await get_collection("escalations").find_one_and_update(
+        {"_id": doc["_id"], "status": STATUS_OPEN, "acked_at": None},
+        {"$set": {"acked_at": now, "acked_by": professional_id,
+                  "next_alert_at": now + timedelta(seconds=LadderConfig.from_settings().ack_claim_s)}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if acked is None:
+        current = await _get(escalation_id)
+        if current["status"] not in (STATUS_OPEN, STATUS_CLAIMED):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Escalation is {current['status']}")
+        return _clean(current)
+    from app.services import handoff
+    await handoff.notify_member(_clean(acked), "acknowledged")
+    return _clean(acked)
+
+
+async def dismiss_escalation(escalation_id: str, admin_id: str, reason: str) -> dict:
+    """An admin closes an unclaimed open item (duplicate, test). Not counted as missed."""
+    doc = await _get(escalation_id)
+    out = await get_collection("escalations").find_one_and_update(
+        {"_id": doc["_id"], "status": STATUS_OPEN},
+        {"$set": {"status": STATUS_DISMISSED, "dismissed_by": admin_id, "dismiss_reason": reason,
+                  "closed_at": datetime.utcnow(), "next_alert_at": None}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if out is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only an unclaimed open escalation can be dismissed")
+    return _clean(out)
 
 
 async def close_escalation(escalation_id: str, professional_id: str) -> dict:
