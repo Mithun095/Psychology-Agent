@@ -19,6 +19,7 @@ from app.models.screener import ScreenerResultModel
 from app.services.brain import crisis_resources_for
 from app.services.profile import get_or_create_profile, _resolve_region_for_user
 from app.utils.database import get_collection
+from core.enums import CRISIS_ORDER  # brain package, on sys.path via app.services.brain
 
 
 # Frequency options shared by PHQ-9 and GAD-7 ("over the last 2 weeks…").
@@ -275,13 +276,15 @@ async def submit_screener(user_id: str, screener_id: str, answers: List[int]) ->
     await get_collection("screener_results").insert_one(doc.model_dump(by_alias=True))
 
     # Lightweight risk bridge: reflect an elevated screener on the Profile Card so the
-    # rest of the product (and the next chat turn) is aware. Best-effort.
+    # rest of the product (and the next chat turn) is aware. Best-effort. Only ever
+    # raises the level: a later mild screener must not clear an earlier high one.
     risk = _risk_for_result(result)
     if risk:
         try:
             await get_or_create_profile(user_id)
+            lower = [lvl.value for lvl in CRISIS_ORDER[: CRISIS_ORDER.index(risk)]]
             await get_collection("profiles").update_one(
-                {"user_id": user_id},
+                {"user_id": user_id, "current_risk": {"$in": lower + [None]}},
                 {"$set": {"current_risk": risk, "updated_at": datetime.utcnow()}},
             )
         except Exception as e:  # noqa: BLE001
