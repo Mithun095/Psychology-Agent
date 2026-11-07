@@ -311,6 +311,7 @@ export interface ScreenerResult {
   max_score: number; severity: string; interpretation: string;
   flagged: boolean;
   crisis_resources?: string;
+  escalated?: boolean;
   // History fields
   id?: string; user_id?: string; created_at?: string;
 }

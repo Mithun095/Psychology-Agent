@@ -208,3 +208,11 @@ async def escalated_user_ids() -> List[str]:
         {"status": {"$in": [STATUS_OPEN, STATUS_CLAIMED]}}
     )
     return list({x["user_id"] for x in await cursor.to_list(length=500)})
+
+
+async def brief_escalation(esc_id: str, user_id: str, session_id: str, why: str) -> None:
+    """Attach the clinician-facing referral brief, then re-push the item to the queue."""
+    from app.services.referral import attach_brief  # lazy: referral imports chat services
+    item = await attach_brief("escalations", esc_id, user_id, session_id, why)
+    if item:
+        await manager.notify_professionals({"type": "escalation", "item": item})

@@ -34,7 +34,7 @@ from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
 from core.background import spawn  # brain/ is on sys.path via app.services.brain
 from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention
-from app.services.escalation import create_escalation
+from app.services.escalation import brief_escalation, create_escalation
 from app.utils.websocket import manager
 from app.utils.security import decode_access_token
 from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter, client_ip
@@ -141,19 +141,11 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
         if item and changed:
             await manager.notify_professionals({"type": "escalation", "item": item})
             # Then attach the doctor's summary and push the updated item to the queue.
-            spawn(_brief_escalation(item["id"], user_id, session_id, item.get("reason", ""), priority),
-                  "escalation brief")
-
-
-async def _brief_escalation(esc_id: str, user_id: str, session_id: str, reason: str, priority: str) -> None:
-    from app.services.referral import attach_brief
-    why = ("Aria escalated this conversation for a human now (imminent risk, or suicidal "
-           "thoughts repeated within the week)." if priority == "high" else
-           f"Flagged for clinician awareness at {priority} priority: {reason}. Not yet escalated; "
-           "Aria is continuing to support the member.")
-    item = await attach_brief("escalations", esc_id, user_id, session_id, why)
-    if item:
-        await manager.notify_professionals({"type": "escalation", "item": item})
+            why = ("Aria escalated this conversation for a human now (imminent risk, or suicidal "
+                   "thoughts repeated within the week)." if priority == "high" else
+                   f"Flagged for clinician awareness at {priority} priority: {item.get('reason', '')}. "
+                   "Not yet escalated; Aria is continuing to support the member.")
+            spawn(brief_escalation(item["id"], user_id, session_id, why), "escalation brief")
 
 
 class ChatMessageRequest(BaseModel):

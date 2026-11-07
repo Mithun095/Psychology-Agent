@@ -170,6 +170,9 @@ function ResultScreen({
         <Banner tone="signal">
           <div className="space-y-1">
             <strong>We noticed something important.</strong>
+            {result.escalated && (
+              <p>We&apos;ve let our care team know — a clinician will reach out to you in your chat with Aria. Please stay safe; if you&apos;re in danger right now, call the numbers below.</p>
+            )}
             <RichText text={result.crisis_resources} />
           </div>
         </Banner>

@@ -296,6 +296,16 @@ async def submit_screener(user_id: str, screener_id: str, answers: List[int]) ->
         region = await _resolve_region_for_user(user_id)
         result["crisis_resources"] = crisis_resources_for(region)
 
+    # C-SSRS intent / plan / preparation (graded "high") is imminent risk: like chat, it
+    # goes to the clinician queue, not just a hotline list. Escalations are keyed by chat
+    # session, so it rides on the member's latest conversation (or a new one) — that is
+    # where a clinician who claims it will meet them.
+    if screener_id == "cssrs" and result["severity"] == "high":
+        try:
+            result["escalated"] = await _escalate_screener(user_id)
+        except Exception as e:  # noqa: BLE001 - the result + hotlines must still return
+            print(f"⚠ screener escalation failed: {e}")
+
     return result
 
 
@@ -310,3 +320,24 @@ async def list_results(user_id: str, screener_id: Optional[str] = None, limit: i
         doc["id"] = str(doc.pop("_id"))
         out.append(doc)
     return out
+
+
+async def _escalate_screener(user_id: str) -> bool:
+    from app.services.chat import create_session, get_user_sessions, mark_crisis_detected, mark_escalated
+    from app.services.escalation import brief_escalation, create_escalation
+    from core.background import spawn
+    from app.utils.websocket import manager
+    latest = await get_user_sessions(user_id, 1)
+    session_id = latest[0]["session_id"] if latest else (await create_session(user_id)).session_id
+    await mark_crisis_detected(session_id)
+    await mark_escalated(session_id)
+    item, changed = await create_escalation(
+        session_id, user_id, reason="C-SSRS screener: suicidal intent, plan or preparation endorsed",
+        priority="high")
+    if item and changed:
+        await manager.notify_professionals({"type": "escalation", "item": item})
+        spawn(brief_escalation(item["id"], user_id, session_id,
+                                    "The member endorsed suicidal intent, a plan or preparatory behaviour "
+                                    "on the C-SSRS screener (self-report) — a human should reach out now."),
+                   "escalation brief")
+    return True
