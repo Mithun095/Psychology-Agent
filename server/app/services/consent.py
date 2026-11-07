@@ -33,8 +33,11 @@ def _clean(doc: dict) -> dict:
 
 
 def _normalise_scope(scope: Optional[List[str]]) -> List[str]:
-    scope = [s.strip().lower() for s in (scope or []) if s]
-    scope = [s for s in scope if s in VALID_SCOPES]
+    given = [s.strip().lower() for s in (scope or []) if s]
+    scope = [s for s in given if s in VALID_SCOPES]
+    if given and not scope:
+        # Never silently swap an unknown scope for "profile" (it would overwrite a grant).
+        raise HTTPException(status_code=422, detail=f"Scope must be one of: {', '.join(sorted(VALID_SCOPES))}")
     return scope or [SCOPE_PROFILE]
 
 
@@ -44,8 +47,9 @@ async def _require_professional(professional_id: str) -> dict:
     except Exception:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid professional id")
     prof = await get_collection("users").find_one({"_id": oid})
-    if not prof or prof.get("role") != UserRole.PROFESSIONAL.value:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Professional not found")
+    # Same rule as booking: consent only goes to clinicians an admin has verified.
+    if not prof or prof.get("role") != UserRole.PROFESSIONAL.value or not prof.get("is_verified"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Professional not found or not verified")
     return prof
 
 
