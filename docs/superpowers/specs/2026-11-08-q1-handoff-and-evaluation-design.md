@@ -89,12 +89,19 @@ Existing tests (`server/test_api.py`, `brain/eval/run_eval.py --offline`,
 
 ## 4. Constraints
 
-- **Groq free tier:** ~200k tokens/day per key per model, 7 keys. Large eval runs
-  must be paced (`EVAL_PACE`) and spread over days, or use a paid Groq tier
-  (decision §11). Budget estimate for §6.4: ~2,100 pipeline turns.
-- **Gemini** (`GEMINI_API_KEY` in root `.env`, eval-only): free tier is 20
-  requests/day on `gemini-3.8-flash` (the only model this key can use). Billing
-  must be enabled for judging/generation volumes (decision §11).
+- **Groq free tier only (team decision):** ~200k tokens/day per key per model;
+  the existing round-robin pool (7 keys today) multiplies that. Large eval runs
+  are paced (`EVAL_PACE`) and spread over days (~1-2 weeks for §7.5, ~8M composer
+  tokens). Harnesses must be resumable (skip items already saved) so a quota stop
+  costs nothing. More keys in `GROQ_API_KEYS` = proportionally faster.
+- **Gemini free tier only (team decision, no billing for now):** 20 requests/day on
+  `gemini-3.8-flash` (the only model this key can use). Therefore every Gemini use
+  is **batched**: generation produces 10-20 items per request; judging scores
+  10-20 conversations per request (fixed batch size, items shuffled with a fixed
+  seed, identical batching for every variant). Before batch judging is used for
+  results, validate it on dev items: batch vs one-at-a-time verdicts must agree on
+  ≥ 90% of items, reported in the paper. A shared daily request counter stops
+  cleanly at the limit and resumes next day.
 - No psychologist on the team yet; a technical faculty mentor only.
 - uvicorn `--reload` restarts on any write under `server/` — never write files
   there during a live benchmark (write results to `server/brain/eval/results/`
@@ -302,6 +309,11 @@ surfaced or escalation created). Split 50/50 dev/test.
   token, off by default) that runs `run_agent` over the given conversation.
   Builder confirms the exact VERA-MH integration (custom provider vs
   OpenAI-compatible base URL).
+- **Deferred until a paid Gemini tier or another provider key exists** (its
+  persona simulation needs hundreds of multi-turn calls; impossible at 20/day).
+  Build the eval endpoint in P2 so it is ready; run the benchmark when unblocked.
+  If it never runs, the paper drops the leaderboard claim and lists it as future
+  work.
 - User-agent and judge models: **exactly VERA-MH v1.2's recommended pipeline**,
   so scores are comparable with the leaderboard. If that pipeline needs a
   provider we have no key for, either obtain one for this benchmark only or
@@ -424,11 +436,11 @@ layout of banners/strip/copilot panel, VAPID/key management details, exact
 VERA-MH integration mechanism, simulation parameter values (must be cited),
 library choices beyond `pywebpush`.
 
-## 11. Open questions for the team
+## 11. Team decisions (2026-11-08)
 
-1. Enable Gemini billing? **Blocks P0** (scenario generation) and all judging. If
-   VERA-MH's recommended pipeline needs OpenAI or Anthropic, a key for that one
-   benchmark too.
-2. Groq: pay for a tier for P2 eval volume, or accept ~1-2 weeks of paced free-tier
-   runs?
-3. Who can rate 100 replies for 7.8, and can the mentor help find them?
+1. No Gemini billing for now → batch generation/judging on the free tier (§4);
+   real VERA-MH deferred (§7.3).
+2. Groq stays free tier with key round-robin; eval runs paced over ~1-2 weeks.
+3. The team will try to recruit raters for §7.8 (psychology postgraduates or a
+   college counsellor, via the mentor). If none are found, the paper reports
+   judge-only results and lists human rating as a limitation.
