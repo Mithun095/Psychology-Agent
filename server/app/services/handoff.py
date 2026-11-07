@@ -1,9 +1,112 @@
-"""Handoff ladder runtime (sweeper, alerts, member status). Stubs until Task 9."""
+"""
+Handoff ladder runtime: atomic step advance, the restart-safe sweeper, and the
+member-facing `handoff_status` events.
+
+All ladder state lives on the escalation document, so a restart loses nothing:
+the sweeper simply finds items whose `next_alert_at` has passed. Each step is
+claimed with a conditional update on the state that was read, so two ticks, two
+workers or a racing ack can never send the same step twice.
+"""
+import asyncio
+from datetime import datetime
+from typing import Optional
+
+from bson import ObjectId
+from pymongo import ReturnDocument
+
+from app.services.alerts import send_alert, send_member_push
+from app.services.handoff_ladder import LadderConfig, next_action
+from app.services.professionals import on_call_count, recipients
+from app.utils.database import get_collection
+from app.utils.websocket import manager
 
 
-async def advance(esc_id: str, now=None) -> bool:
-    return False
+def _clean(doc: dict) -> dict:
+    doc = dict(doc)
+    if "_id" in doc:
+        doc["id"] = str(doc.pop("_id"))
+    return doc
+
+
+async def _counsellor_name(user_id: Optional[str]) -> Optional[str]:
+    if not user_id:
+        return None
+    try:
+        u = await get_collection("users").find_one({"_id": ObjectId(user_id)}, {"full_name": 1, "username": 1})
+    except Exception:  # noqa: BLE001
+        return None
+    return (u or {}).get("full_name") or (u or {}).get("username")
 
 
 async def notify_member(esc: dict, state: str) -> None:
-    return None
+    """Tell the member where their handoff stands (high priority only: lower stages are
+    quiet clinician flags while Aria keeps engaging, and must not alarm the member)."""
+    if esc.get("priority") != "high":
+        return
+    msg = {"type": "handoff_status", "session_id": esc.get("session_id"),
+           "escalation_id": esc.get("id"), "state": state, "since": datetime.utcnow()}
+    if state in ("acknowledged", "joined"):
+        msg["counsellor_name"] = await _counsellor_name(esc.get("acked_by") or esc.get("claimed_by"))
+    await manager.send_personal_message(msg, esc["user_id"])
+
+
+async def advance(esc_id: str, now: Optional[datetime] = None) -> bool:
+    """Fire the ladder step that is due for one escalation, at most once. True if it fired."""
+    now = now or datetime.utcnow()
+    col = get_collection("escalations")
+    esc = await col.find_one({"_id": ObjectId(esc_id)})
+    if not esc:
+        return False
+    act = next_action(esc, now, await on_call_count(), LadderConfig.from_settings())
+    if act is None:
+        return False
+    upd = {"ladder_step": act.step, "next_alert_at": act.next_alert_at,
+           "sla_breached": bool(esc.get("sla_breached") or act.sla_breached)}
+    if act.expire:
+        upd.update(status="expired", closed_at=now, next_alert_at=None)
+    if act.fallback:
+        upd["fallback_shown_at"] = now
+    won = await col.find_one_and_update(
+        {"_id": esc["_id"], "status": "open", "ladder_step": esc.get("ladder_step", 0),
+         "next_alert_at": esc.get("next_alert_at"), "acked_at": esc.get("acked_at")},
+        {"$set": upd}, return_document=ReturnDocument.AFTER)
+    if won is None:
+        return False  # another tick/worker/ack got there first
+    item = _clean(won)
+    if act.expire:
+        await manager.notify_professionals({"type": "escalation", "item": item})
+        return True
+    records = await send_alert(item, await recipients(act.audience), act.step)
+    if records:
+        await col.update_one({"_id": esc["_id"]}, {"$push": {"alerts": {"$each": records}}})
+    if esc.get("ladder_step", 0) == 0:
+        await notify_member(item, "alerted")
+    if act.fallback:
+        await notify_member(item, "fallback")
+        if item.get("priority") == "high":
+            await send_member_push(item["user_id"], "Talk to someone right now",
+                                   "Our counsellor is delayed. Free helplines are answering now.")
+    return True
+
+
+async def sweep(now: Optional[datetime] = None) -> int:
+    """Advance every open escalation whose next alert is due. Returns how many fired."""
+    now = now or datetime.utcnow()
+    due = await get_collection("escalations").find(
+        {"status": "open", "next_alert_at": {"$ne": None, "$lte": now}}, {"_id": 1}).to_list(length=500)
+    fired = 0
+    for d in due:
+        fired += await advance(str(d["_id"]), now)
+    return fired
+
+
+async def run_sweeper(interval_s: float = 5.0) -> None:
+    """Background loop started in the FastAPI lifespan."""
+    while True:
+        try:
+            await sweep()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - the sweeper must outlive any one bad item
+            print(f"⚠ handoff sweeper error: {e}")
+        await asyncio.sleep(interval_s)

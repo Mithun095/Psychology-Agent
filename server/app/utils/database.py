@@ -31,6 +31,8 @@ async def create_indexes():
         await db["share_tokens"].create_index("token", unique=True)
         # escalations: index on session_id and status
         await db["escalations"].create_index([("session_id", 1), ("status", 1)])
+        # handoff sweeper: open items whose next alert is due
+        await db["escalations"].create_index([("status", 1), ("next_alert_at", 1)])
         # appointments: index on user_id and professional_id
         await db["appointments"].create_index("user_id")
         await db["appointments"].create_index("professional_id")

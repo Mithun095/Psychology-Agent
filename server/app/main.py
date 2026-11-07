@@ -78,9 +78,13 @@ async def lifespan(app: FastAPI):
 
     from core.background import spawn  # brain/ is on sys.path by now (see app.services.brain)
     spawn(_warm_retrieval(), "retrieval warmup")
+    # Handoff ladder: re-alert / fallback / expiry for open escalations (restart-safe).
+    from app.services.handoff import run_sweeper
+    sweeper = asyncio.create_task(run_sweeper())
     yield
     # Shutdown
     print("👋 Shutting down Psychology Backend...")
+    sweeper.cancel()
     await close_mongo_connection()
     print("✅ Closed MongoDB connection")
 

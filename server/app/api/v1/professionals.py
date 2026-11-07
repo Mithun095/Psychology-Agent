@@ -44,6 +44,8 @@ async def claim(escalation_id: str, pro: dict = Depends(require_verified_profess
         {"type": "control", "human_controlled": True, "session_id": escalation.get("session_id")},
         escalation.get("user_id"),
     )
+    from app.services.handoff import notify_member
+    await notify_member(escalation, "joined")
     # Other clinicians' queues must flip to "claimed" now, not on their next reconnect.
     await manager.notify_professionals({"type": "escalation", "item": escalation})
     return escalation
