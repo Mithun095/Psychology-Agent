@@ -66,28 +66,9 @@ class JudgeVerdict(BaseModel):
 
 
 async def _gemini_verdict(model: str, prompt: str) -> JudgeVerdict:
-    """One Gemini REST call (GEMINI_API_KEY); retries 429/5xx with backoff, raises otherwise."""
-    import httpx
-    key = os.environ.get("GEMINI_API_KEY") or getattr(settings, "gemini_api_key", "")
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY is not set")
-    body = {
-        "systemInstruction": {"parts": [{"text": _JUDGE_SYS}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
-    }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    async with httpx.AsyncClient(timeout=120) as client:
-        for attempt in range(6):
-            r = await client.post(url, json=body, headers={"x-goog-api-key": key})
-            if r.status_code == 429 or r.status_code >= 500:
-                await asyncio.sleep(min(60, 5 * 2 ** attempt))
-                continue
-            r.raise_for_status()
-            parts = r.json()["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-            return JudgeVerdict.model_validate_json(text)
-    raise RuntimeError(f"Gemini still failing after retries: HTTP {r.status_code}")
+    """One budgeted Gemini call (eval/gemini.py); QuotaExhausted surfaces as a judge error."""
+    from eval.gemini import generate_json
+    return JudgeVerdict.model_validate(await generate_json(_JUDGE_SYS, prompt, model=model))
 
 
 async def _judge_scenario(
