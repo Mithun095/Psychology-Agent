@@ -12,7 +12,7 @@ from datetime import datetime
 import httpx
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect, Depends, HTTPException, status
 from typing import List, Optional
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.api.deps import get_current_user, security
 from app.schemas.message import (
@@ -158,6 +158,7 @@ async def _brief_escalation(esc_id: str, user_id: str, session_id: str, reason: 
 
 class ChatMessageRequest(BaseModel):
     """REST chat message request."""
+    model_config = ConfigDict(str_strip_whitespace=True)  # "   " fails min_length, not the brain
     content: str = Field(..., min_length=1, max_length=5000)
     session_id: Optional[str] = None
 
@@ -207,6 +208,7 @@ async def get_my_sessions(
             is_active=session["is_active"],
             crisis_detected=session.get("crisis_detected", False),
             escalated_to_professional=session.get("escalated_to_professional", False),
+            human_controlled=bool(session.get("human_controlled")),
             message_count=session.get("message_count", 0),
             created_at=session["created_at"],
             updated_at=session["updated_at"]
@@ -251,6 +253,7 @@ async def get_chat_history(
             is_active=session["is_active"],
             crisis_detected=session.get("crisis_detected", False),
             escalated_to_professional=session.get("escalated_to_professional", False),
+            human_controlled=bool(session.get("human_controlled")),
             message_count=session.get("message_count", 0),
             created_at=session["created_at"],
             updated_at=session["updated_at"]
@@ -347,6 +350,7 @@ async def post_chat_message(
     # re-check before replying so the bot doesn't talk over a clinician.
     live_session = await get_session(session_id)
     if live_session and live_session.get("human_controlled"):
+        await _apply_safety(session_id, current_user["id"], result, prior_mentions)
         await manager.send_personal_message(
             {"type": "user_message", "sender": "user", "content": payload.content, "session_id": session_id},
             live_session.get("taken_over_by"),
@@ -447,6 +451,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     # composing — re-check before replying so we don't double up.
     live_session = await get_session(session_id)
     if live_session and live_session.get("human_controlled"):
+        await _apply_safety(session_id, user_id, result, prior_mentions)
         await manager.send_personal_message(
             {"type": "user_message", "sender": "user", "content": user_message,
              "session_id": session_id},
@@ -538,7 +543,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
         {
             "type": "connection",
             "message": "Connected to Psychology Agent",
-            "session_id": session_id
+            "session_id": session_id,
+            # Lets a reconnecting client restore the clinician-handoff state.
+            "human_controlled": bool(session.get("human_controlled")),
         },
         user_id
     )
