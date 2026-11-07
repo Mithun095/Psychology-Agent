@@ -416,6 +416,10 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     # If a professional has taken over, relay to them and skip the bot.
     live_session = await get_session(session_id)
     if live_session and live_session.get("human_controlled"):
+        # Tell this member too: a tab that missed the control frame is otherwise stuck
+        # on the typing indicator with Send disabled.
+        await manager.send_personal_message(
+            {"type": "control", "human_controlled": True, "session_id": session_id}, user_id)
         await manager.send_personal_message(
             {"type": "user_message", "sender": "user", "content": user_message,
              "session_id": session_id},
