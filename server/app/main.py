@@ -72,7 +72,7 @@ async def lifespan(app: FastAPI):
                 get_local_index().get_context("feeling anxious and overwhelmed")
 
             await asyncio.to_thread(_warm)
-            print("✅ Retrieval stack warm (embeddings + Pinecone + local index + reranker)")
+            print("✅ Retrieval warmup done (components that failed to load are logged above)")
         except Exception as e:  # noqa: BLE001 - warmup is best-effort
             print(f"⚠️  Retrieval warmup skipped: {e}")
 
