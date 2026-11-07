@@ -19,6 +19,7 @@ from app.models.screener import ScreenerResultModel
 from app.services.brain import crisis_resources_for
 from app.services.profile import get_or_create_profile, _resolve_region_for_user
 from app.utils.database import get_collection
+from core.enums import CRISIS_ORDER  # brain package, on sys.path via app.services.brain
 
 
 # Frequency options shared by PHQ-9 and GAD-7 ("over the last 2 weeks…").
@@ -146,6 +147,9 @@ _CSSRS = {
         (2, 3, "moderate", "Your answers suggest some suicidal thoughts. Please consider speaking with a mental health professional soon."),
         (4, 6, "high", "Your answers indicate serious risk. Please reach out to a crisis line or a professional right now — you deserve support."),
     ],
+    # Graded by the most severe item endorsed (Columbia screener triage), not by the
+    # count of yeses: the band value is the 1-based index of the highest "Yes".
+    "band_by_highest_item": True,
     # Any of Q2-Q6 (indices 1-5, 0-based) endorsed triggers immediate crisis resources.
     "safety_item": None,
     "safety_items": [1, 2, 3, 4, 5],
@@ -209,7 +213,11 @@ def score_answers(screener_id: str, answers: List[int]) -> dict:
         norm.append(v)
 
     score = sum(norm)
-    label, interp = _band_for(defn, score)
+    if defn.get("band_by_highest_item"):
+        top = max((i + 1 for i, v in enumerate(norm) if v), default=0)
+        label, interp = _band_for(defn, top)
+    else:
+        label, interp = _band_for(defn, score)
 
     # Safety flag: a specific item (or any of several items) endorsed at any level
     # triggers the crisis-resource bridge, independent of the total score.
@@ -268,13 +276,15 @@ async def submit_screener(user_id: str, screener_id: str, answers: List[int]) ->
     await get_collection("screener_results").insert_one(doc.model_dump(by_alias=True))
 
     # Lightweight risk bridge: reflect an elevated screener on the Profile Card so the
-    # rest of the product (and the next chat turn) is aware. Best-effort.
+    # rest of the product (and the next chat turn) is aware. Best-effort. Only ever
+    # raises the level: a later mild screener must not clear an earlier high one.
     risk = _risk_for_result(result)
     if risk:
         try:
             await get_or_create_profile(user_id)
+            lower = [lvl.value for lvl in CRISIS_ORDER[: CRISIS_ORDER.index(risk)]]
             await get_collection("profiles").update_one(
-                {"user_id": user_id},
+                {"user_id": user_id, "current_risk": {"$in": lower + [None]}},
                 {"$set": {"current_risk": risk, "updated_at": datetime.utcnow()}},
             )
         except Exception as e:  # noqa: BLE001

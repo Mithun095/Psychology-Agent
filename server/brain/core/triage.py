@@ -82,6 +82,8 @@ def escalation_stage(risk: CrisisLevel, imminent: bool, prior_mentions: int) -> 
         return ESCALATE
     if risk != CrisisLevel.HIGH:
         return ""
+    if not settings.enable_graduated_escalation:  # ablation: escalate on first mention
+        return ESCALATE
     mention = prior_mentions + 1
     return ENGAGE_1 if mention == 1 else ENGAGE_2 if mention < ESCALATE_AT_MENTION else ESCALATE
 

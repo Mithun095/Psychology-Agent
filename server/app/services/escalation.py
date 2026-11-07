@@ -12,6 +12,7 @@ from typing import List, Optional, Tuple
 from bson import ObjectId
 from fastapi import HTTPException, status
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from app.models.escalation import (
     EscalationModel,
@@ -54,16 +55,29 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
     if existing:
         rank = PRIORITY_ORDER.index
         if rank(priority) <= rank(existing.get("priority", "high")):
+            if mention_count > existing.get("mention_count", 0):
+                await escalations.update_one({"_id": existing["_id"]},
+                                             {"$set": {"mention_count": mention_count}})
+                existing["mention_count"] = mention_count
             return _clean(existing), False
+        # Conditional on a lower priority, so of N concurrent upgrades exactly one wins
+        # (one clinician notification + one brief), the rest see no change.
         updated = await escalations.find_one_and_update(
-            {"_id": existing["_id"]},
-            {"$set": {"priority": priority, "reason": reason, "mention_count": mention_count}},
+            {"_id": existing["_id"], "priority": {"$in": PRIORITY_ORDER[:rank(priority)]}},
+            {"$set": {"priority": priority, "reason": reason, "mention_count": mention_count,
+                      "updated_at": datetime.utcnow()}},
             return_document=ReturnDocument.AFTER,
         )
+        if updated is None:
+            return _clean(await escalations.find_one({"_id": existing["_id"]}) or existing), False
         return _clean(updated), True
     doc = EscalationModel(session_id=session_id, user_id=user_id, reason=reason,
                           priority=priority, mention_count=mention_count)
-    res = await escalations.insert_one(doc.model_dump(by_alias=True))
+    try:
+        res = await escalations.insert_one(doc.model_dump(by_alias=True))
+    except DuplicateKeyError:
+        # A concurrent turn inserted first (unique active index): upgrade that one instead.
+        return await create_escalation(session_id, user_id, reason, priority, mention_count)
     return _clean(await escalations.find_one({"_id": res.inserted_id})), True
 
 
@@ -159,6 +173,14 @@ async def release_professional(professional_id: str) -> None:
                 s["user_id"],
             )
     manager.unregister_professional(professional_id)
+    # Drop their live feed too: an open socket would otherwise sit silently unsubscribed
+    # (no "disconnected" banner), and stay deaf even after a re-verify.
+    for ws in list(manager.active_connections.get(professional_id, [])):
+        try:
+            await ws.close(code=1008)
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+        manager.disconnect(ws, professional_id)
     for doc in reopened:
         doc.update({"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None})
         await manager.notify_professionals({"type": "escalation", "item": _clean(doc)})

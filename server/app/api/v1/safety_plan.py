@@ -10,7 +10,7 @@ Reference: https://sprc.org/resources/stanley-brown-safety-plan/
 
 from typing import List, Dict
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.deps import get_current_user
 from app.services.safety_plan import (
@@ -31,7 +31,14 @@ class PlanStepPayload(BaseModel):
 
 
 class SavePlanPayload(BaseModel):
-    steps: List[PlanStepPayload]
+    steps: List[PlanStepPayload] = Field(..., min_length=1)
+
+    @field_validator("steps")
+    @classmethod
+    def _unique_steps(cls, v):
+        if len({s.step_number for s in v}) != len(v):
+            raise ValueError("each step_number may appear only once")
+        return v
 
 
 @router.get("/template")

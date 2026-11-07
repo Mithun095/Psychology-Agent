@@ -8,6 +8,7 @@ bare "exception was never retrieved".
 """
 
 import asyncio
+import contextvars
 from typing import Set
 
 _TASKS: Set[asyncio.Task] = set()
@@ -15,7 +16,10 @@ _TASKS: Set[asyncio.Task] = set()
 
 def spawn(coro, label: str = "background") -> asyncio.Task:
     """Run `coro` detached from the caller, keeping a strong reference to it."""
-    task = asyncio.ensure_future(coro)
+    # Fresh context: detached work must not inherit the turn's trace (and its WS
+    # on_progress hook), or it emits stray agent_progress frames after the turn ends.
+    task = (asyncio.get_running_loop().create_task(coro, context=contextvars.Context())
+            if asyncio.iscoroutine(coro) else asyncio.ensure_future(coro))
     _TASKS.add(task)
 
     def _done(t: asyncio.Task) -> None:

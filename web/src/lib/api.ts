@@ -155,7 +155,11 @@ async function request<T>(path: string, opts: Opts = {}): Promise<T> {
       if (typeof window !== 'undefined') window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     let detail = `Request failed (${res.status})`;
-    try { const j = await res.json(); detail = j.detail || detail; } catch { /* ignore */ }
+    try {
+      const j = await res.json();
+      // FastAPI 422s send detail as [{msg, ...}] — never show "[object Object]".
+      detail = Array.isArray(j.detail) ? j.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join('; ') || detail : (j.detail || detail);
+    } catch { /* ignore */ }
     throw new ApiError(detail, res.status);
   }
   if (res.status === 204) return undefined as T;
@@ -210,6 +214,9 @@ export async function getGreeting(): Promise<{ greeting: string; returning: bool
 }
 export async function sendChatMessage(content: string, sessionId: string | null): Promise<ChatReply> {
   return request('/api/v1/chat/message', { method: 'POST', body: { content, session_id: sessionId } });
+}
+export async function listSessions(limit = 1): Promise<{ session_id: string; human_controlled?: boolean; crisis_detected?: boolean; escalated_to_professional?: boolean }[]> {
+  return request(`/api/v1/chat/sessions?limit=${limit}`);
 }
 export async function getHistory(sessionId: string): Promise<{ session: unknown; messages: ChatMessage[] }> {
   return request(`/api/v1/chat/sessions/${sessionId}/history`);
@@ -282,9 +289,14 @@ export function decideAppointment(id: string, decision: 'confirm' | 'decline'): 
   return request(`/api/v1/appointments/${id}/${decision}`, { method: 'POST', body: {} });
 }
 export function cancelAppointment(id: string): Promise<Appointment> { return request(`/api/v1/appointments/${id}/cancel`, { method: 'POST' }); }
-export function appointmentIcsUrl(id: string): string {
-  // A plain href can't send an Authorization header; the endpoint accepts ?token=.
-  return `${API_BASE}/api/v1/appointments/${id}/ics?token=${encodeURIComponent(getToken() || '')}`;
+export async function downloadAppointmentIcs(id: string): Promise<void> {
+  // fetch with the Authorization header — a ?token= URL leaks the JWT into server logs/history.
+  const res = await fetch(`${API_BASE}/api/v1/appointments/${id}/ics`, { headers: { Authorization: `Bearer ${getToken() || ''}` } });
+  if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url; a.download = `appointment_${id}.ics`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------------------------------------------------------------- screeners

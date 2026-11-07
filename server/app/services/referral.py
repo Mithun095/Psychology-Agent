@@ -33,7 +33,12 @@ async def build_brief(user_id: str, session_id: Optional[str], reason: str) -> s
         risk += f"; suicidal thoughts mentioned {mentions} time(s) in the last {days} days"
     if latest_risk and latest_risk.get("triage_rationale"):
         risk += f"; triage note: {latest_risk['triage_rationale']}"
-    return await write_brief(_profile_context(profile), transcript, reason, risk)
+    # The Profile Card is built from chat turns, so for a brand-new member it only echoes
+    # THIS conversation — passing it as "history" made the brief invent a past pattern.
+    has_past = await get_collection("sessions").find_one(
+        {"user_id": user_id, "session_id": {"$ne": session_id}, "message_count": {"$gt": 0}})
+    background = _profile_context(profile) if has_past else ""
+    return await write_brief(background, transcript, reason, risk)
 
 
 async def attach_brief(collection: str, doc_id: str, user_id: str, session_id: Optional[str], reason: str) -> Optional[dict]:

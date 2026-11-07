@@ -91,6 +91,7 @@ class AgentState(TypedDict):
     # Active-ideation turns this user had in the recent window (from their Profile
     # Card) — drives graduated escalation (core/triage.escalation_stage).
     prior_risk_mentions: int
+    recent_risk: bool
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -236,6 +237,9 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             simple_turn = (
                 settings.enable_fast_path
                 and risk == CrisisLevel.NONE
+                # "I'll be okay, making tea" right after a crisis is not smalltalk: keep the
+                # heavy composer + critic so the reply stays gently attentive.
+                and not state.get("recent_risk")
                 and guard_allowed
                 and action == TriageAction.CONTINUE
                 and analysis.signals.mood not in NEGATIVE_MOODS
@@ -263,6 +267,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 # Reuse the lookups started at the top of the turn, but never on a
                 # supervisor replan (those tasks were already consumed).
                 prefetch=None if replan else state.get("prefetch"),
+                recent_risk=bool(state.get("recent_risk")),
             )
             # Reply Critic: a second thinking model reviews/revises every composed
             # reply (~0.5s on Groq). Only two kinds of turn skip it: crisis replies
@@ -272,9 +277,11 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             elif simple_turn:
                 trace.stage("critic", "skipped", "benign smalltalk — review not needed")
             else:
-                reply = await critic.finalize(reply, analysis, messages)
-            if not crisis:
-                reply = critic.ensure_care(reply, analysis, messages)
+                reply = await critic.finalize(reply, analysis, messages,
+                                              profile_context=state.get("profile_context", ""))
+            if not crisis and settings.enable_deterministic_safety:
+                reply = critic.ensure_care(reply, analysis, messages,
+                                           recent_risk=bool(state.get("recent_risk")))
 
     return {
         "messages": removed + [AIMessage(content=reply)],
@@ -378,6 +385,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         verification_replans=0,
         supervisor_feedback="",
         fast_greeting=False,
+        recent_risk=False,
         prefetch=None,
         prior_risk_mentions=0,
     )
@@ -415,8 +423,10 @@ async def run_agent(
     # Greeting fast path — only when nothing in the recent user turns trips the keyword
     # crisis net (a "hi" right after a disclosure still gets the full screen).
     recent_user = [m.content for m in state["messages"] if isinstance(m, HumanMessage)][-3:]
-    state["fast_greeting"] = is_plain_greeting(message) and not any(
+    # Risk earlier in this conversation, or recent suicidal-ideation turns on the profile.
+    state["recent_risk"] = state.get("prior_risk_mentions", 0) > 0 or any(
         detect_crisis(m).keywords_found or detect_crisis(m).hints for m in recent_user)
+    state["fast_greeting"] = is_plain_greeting(message) and not state["recent_risk"]
     state["prefetch"] = {} if state["fast_greeting"] else start_retrieval(message, state.get("user_id"))
 
     result = await agent.ainvoke(state)

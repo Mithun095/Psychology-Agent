@@ -60,6 +60,9 @@ async def book(user_id: str, professional_id: str, preferred_date: datetime, not
     if not prof or prof.get("role") != UserRole.PROFESSIONAL.value or not prof.get("is_verified"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clinician not found or not verified")
 
+    # Only link the member's OWN conversation (don't store another user's session id).
+    if session_id and not await get_collection("sessions").find_one({"session_id": session_id, "user_id": user_id}):
+        session_id = None
     appts = get_collection("appointments")
     appt = AppointmentModel(user_id=user_id, professional_id=professional_id, preferred_date=preferred_date,
                             note=note.strip()[:500], session_id=session_id)
@@ -131,5 +134,11 @@ async def cancel(appt_id: str, user_id: str) -> dict:
     if doc["user_id"] != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your appointment")
     appts = get_collection("appointments")
-    await appts.update_one({"_id": doc["_id"]}, {"$set": {"status": STATUS_CANCELLED, "decided_at": datetime.utcnow()}})
+    # Only an open appointment can be cancelled (not a declined/already-cancelled one).
+    res = await appts.update_one(
+        {"_id": doc["_id"], "status": {"$in": [STATUS_REQUESTED, STATUS_CONFIRMED]}},
+        {"$set": {"status": STATUS_CANCELLED, "decided_at": datetime.utcnow()}},
+    )
+    if not res.matched_count:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Appointment is already {doc['status']}")
     return (await _enrich([_clean(await appts.find_one({"_id": doc["_id"]}))]))[0]

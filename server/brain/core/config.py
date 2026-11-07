@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # Legacy single key (still honoured when the list above is empty).
     groq_api_key: Optional[str] = None
     groq_cooldown_seconds: int = 60          # per-key cool-down after a 429
+    # Evaluation judge only (eval/ --judge gemini:<model>); the system never calls Gemini.
+    gemini_api_key: str = ""
     groq_max_retries_per_call: int = 3       # transient (non-429) retries before giving up
 
     # --- Per-role models (all Groq-hosted; one-line swappable) -------------
@@ -84,6 +86,10 @@ class Settings(BaseSettings):
     enable_llm_triage: bool = True           # use the reasoning-model triage (safety floor still applies)
     enable_fast_path: bool = True            # route clearly-benign turns to the faster composer model
     enable_trace: bool = True                # collect a per-request multi-agent trace
+    # Ablation switches for the paper (eval/ablation.py). Keep True in production.
+    enable_rag: bool = True                  # ground the composer in retrieved counselling material
+    enable_deterministic_safety: bool = True # keyword floor, plan/means rule, care-line appends
+    enable_graduated_escalation: bool = True # False: any active ideation escalates on first mention
     triage_samples: int = 1                  # self-consistency samples (most-severe wins; >1 over-escalates)
     # Post-hoc graph verification. Measured at 2.5-8s per turn, and a false-positive
     # replan re-runs composer+critic (+33s observed) on a reply the critic already
@@ -105,6 +111,8 @@ class Settings(BaseSettings):
     # p50 ~0.6s, but a 4.4s outlier was seen holding the whole analyze stage (and every
     # emotional reply with it). Safety screen + keyword net still cover risk on a timeout.
     guard_timeout_seconds: float = 2.0
+    # Safety screen bound; on timeout the turn fails CLOSED (keyword + plan/means rules).
+    safety_timeout_seconds: float = 15.0
     critic_max_revisions: int = 1            # one revise pass (matches the documented design)
 
     # --- Agent generation defaults ----------------------------------------

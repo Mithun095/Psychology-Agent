@@ -1,7 +1,7 @@
 """
 Safety audit API routes.
 
-GET /api/v1/safety/violations          - recent safety violations feed (admin/pro)
+GET /api/v1/safety/violations          - recent safety violations feed (admin)
 GET /api/v1/safety/sessions/{id}/ctrs  - CTRS fidelity score for a session
 GET /api/v1/safety/stats               - aggregate safety statistics
 """
@@ -42,9 +42,9 @@ class CTRSOut(BaseModel):
 
 
 def _is_privileged(user: dict) -> bool:
-    # Self-registered professionals stay locked out until an admin verifies them.
-    role = user.get("role")
-    return role == "admin" or (role == "professional" and user.get("is_verified", False))
+    # Admin only: these feeds span every user with no consent check or access log,
+    # so professionals (even verified) must go through the consent-gated pro routes.
+    return user.get("role") == "admin"
 
 
 @router.get("/violations", response_model=List[ViolationOut])
@@ -52,7 +52,7 @@ async def get_violations(
     limit: int = Query(default=50, ge=1, le=200),
     current_user: dict = Depends(get_current_user),
 ):
-    """Return the most recent safety violations. Admin/professional only."""
+    """Return the most recent safety violations. Admin only."""
     if not _is_privileged(current_user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
@@ -81,7 +81,7 @@ async def get_ctrs_score(
     session_id: str,
     current_user: dict = Depends(get_current_user),
 ):
-    """Return the CTRS fidelity score for a session. Admin/professional only."""
+    """Return the CTRS fidelity score for a session. Admin only."""
     if not _is_privileged(current_user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 

@@ -8,7 +8,7 @@ import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, getGreeting, getHistory, getSkillModules, sendChatMessage, Trace } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
 import type { DbtModule, LiveStages, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
@@ -43,6 +43,8 @@ export default function ChatPage() {
   const [escalated, setEscalated] = useState(false);
   const [humanControlled, setHumanControlled] = useState(false);
   const [showConsult, setShowConsult] = useState(false);
+  // Banner hotlines follow the member's region; India numbers only for India.
+  const [region, setRegion] = useState('india');
   const [skillModules, setSkillModules] = useState<DbtModule[] | null>(null);
   const [openSkill, setOpenSkill] = useState<{ msgId: string; skill: SuggestedSkill; serverId?: string } | null>(null);
 
@@ -62,6 +64,22 @@ export default function ChatPage() {
   const MAX_RECONNECT = 6;
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, thinking]);
+
+  // Pull clinician messages the socket missed (poll fallback, and after every reconnect).
+  const seenProRef = useRef<Set<string>>(new Set());
+  const syncPro = async (sid: string) => {
+    try {
+      const { messages: hist } = await getHistory(sid);
+      const fresh = hist.filter(h => h.sender_type === 'professional' && !seenProRef.current.has(h.id));
+      if (!fresh.length) return;
+      fresh.forEach(h => seenProRef.current.add(h.id));
+      setMessages(m => {
+        const shown = new Set(m.filter(x => x.sender === 'professional').map(x => x.content));
+        const add = fresh.filter(h => !shown.has(h.content));
+        return add.length ? [...m, ...add.map(h => ({ id: uid(), sender: 'professional' as Sender, content: h.content }))] : m;
+      });
+    } catch { /* best effort */ }
+  };
 
   const openSocket = (sid: string) => {
     // Don't stack sockets: if one is already live or connecting, leave it.
@@ -99,7 +117,12 @@ export default function ChatPage() {
       // The server fans out to every socket this user has open; ignore other tabs' sessions.
       if (data.session_id && data.session_id !== sessionRef.current) return;
       const type = data.type as string;
-      if (type === 'agent_progress') {
+      if (type === 'connection') {
+        // (Re)connected: restore handoff state the socket may have missed while down.
+        const hc = Boolean(data.human_controlled);
+        setHumanControlled(hc);
+        if (hc) { setThinking(false); syncPro(sid); }
+      } else if (type === 'agent_progress') {
         const agent = String(data.agent || ''), status = String(data.status || '');
         // A late "done" must not overwrite a richer outcome (e.g. critic: revised).
         if (agent) setLive(l => (status === 'done' && l[agent] && l[agent] !== 'running') ? l : { ...l, [agent]: status });
@@ -153,11 +176,32 @@ export default function ChatPage() {
     (async () => {
       if (!user) { try { await startAnonymous('Guest'); } catch { if (!cancelled) setFatal('Could not start a private session.'); return; } }
       if (cancelled) return; // a newer run owns the session (StrictMode double-mount)
-      let sid: string;
-      try { sid = (await createSession()).session_id; } catch { if (!cancelled) setFatal('Could not open a conversation.'); return; }
+      // A reload mid-handoff must land back in the clinician's session, not a fresh bot one.
+      let sid = '';
+      let resumed = false;
+      try {
+        const [last] = await listSessions(1);
+        if (last?.human_controlled) {
+          const { messages: hist } = await getHistory(last.session_id);
+          if (cancelled) return;
+          sid = last.session_id;
+          hist.filter(h => h.sender_type === 'professional').forEach(h => seenProRef.current.add(h.id));
+          setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content })));
+          setHumanControlled(true);
+          if (last.crisis_detected || last.escalated_to_professional) setEscalated(true); // keep the hotline banner
+          setGreetingLoading(false);
+          resumed = true;
+        }
+      } catch { /* fall through to a new session */ }
       if (cancelled) return;
+      if (!sid) {
+        try { sid = (await createSession()).session_id; } catch { if (!cancelled) setFatal('Could not open a conversation.'); return; }
+        if (cancelled) return;
+      }
       sessionRef.current = sid;
       openSocket(sid);
+      getMyProfile().then(p => { if (!cancelled && p.region) setRegion(p.region); }).catch(() => {});
+      if (resumed) return; // history is already on screen: no greeting
       // Personalised opening line from the Profile Card (continuity for returning
       // members). We show a typing indicator until it arrives, then reveal it ONCE —
       // no generic-then-swap flicker. Falls back to the generic WELCOME on error.
@@ -281,23 +325,10 @@ export default function ChatPage() {
 
   // Clinician messages only arrive over the WebSocket; while it's down during a
   // takeover, poll the transcript so a REST-only user still sees them.
-  const seenProRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!humanControlled || connected || !sessionRef.current) return;
     const sid = sessionRef.current;
-    const poll = async () => {
-      try {
-        const { messages: hist } = await getHistory(sid);
-        const fresh = hist.filter(h => h.sender_type === 'professional' && !seenProRef.current.has(h.id));
-        if (!fresh.length) return;
-        fresh.forEach(h => seenProRef.current.add(h.id));
-        setMessages(m => {
-          const shown = new Set(m.filter(x => x.sender === 'professional').map(x => x.content));
-          const add = fresh.filter(h => !shown.has(h.content));
-          return add.length ? [...m, ...add.map(h => ({ id: uid(), sender: 'professional' as Sender, content: h.content }))] : m;
-        });
-      } catch { /* keep polling */ }
-    };
+    const poll = () => syncPro(sid);
     poll();
     const t = setInterval(poll, 5000);
     return () => clearInterval(t);
@@ -335,8 +366,10 @@ export default function ChatPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <strong>You don't have to handle this alone.</strong> A real person can help right now. In immediate
-              danger, call your local emergency number. In India: <span className="font-mono">Tele-MANAS 14416</span>,{' '}
-              <span className="font-mono">iCall 9152987821</span>.
+              danger, call your local emergency number.{' '}
+              {region === 'india'
+                ? <>In India: <span className="font-mono">Tele-MANAS 14416</span> (24/7).</>
+                : <>The helplines in Aria&apos;s message above are for your region.</>}
             </div>
             <Button size="sm" variant="danger" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
           </div>
@@ -353,8 +386,10 @@ export default function ChatPage() {
               This has felt heavy for a little while now. Talking with a real consultant could help more than I can on
               my own — I can connect you with one whenever you're ready.
               <span className="mt-1 block text-[12px] opacity-80">
-                Need someone right now? <span className="font-mono">iCall 9152987821</span> ·{' '}
-                <span className="font-mono">Vandrevala 1860-2662-345</span> (24/7).
+                {region === 'india'
+                  ? <>Need someone right now? <span className="font-mono">Tele-MANAS 14416</span> ·{' '}
+                    <span className="font-mono">Vandrevala 1860-2662-345</span> (24/7).</>
+                  : <>Need someone right now? Call your local emergency number or crisis line.</>}
               </span>
             </div>
             <Button size="sm" variant="warm" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
@@ -369,9 +404,9 @@ export default function ChatPage() {
       )}
       {fatal && <Banner tone="signal" className="mb-3">{fatal}</Banner>}
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_330px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_330px]">
         {/* Conversation */}
-        <div className="flex min-h-0 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-col">
           <div className="scroll-soft flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite" aria-atomic="false">
             {messages.map(m => (
               <div key={m.id} className={cx('flex animate-rise', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
@@ -442,7 +477,7 @@ export default function ChatPage() {
                     : (reconnecting ? 'Reconnecting…' : 'Connecting…')
                 }
                 disabled={!!fatal}
-                className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] text-ink placeholder:text-muted/70 focus:outline-none focus-visible:shadow-none"
+                className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] text-ink placeholder:text-muted/70 focus:outline-none focus-visible:shadow-none"
               />
               <VoiceConversation
                 onTranscript={onTranscript}

@@ -49,6 +49,7 @@ class SessionResponse(BaseModel):
     is_active: bool
     crisis_detected: bool
     escalated_to_professional: bool
+    human_controlled: bool = False  # a clinician has taken over (client restores the banner)
     message_count: int
     created_at: datetime
     updated_at: datetime

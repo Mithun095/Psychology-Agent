@@ -39,6 +39,15 @@ async def create_indexes():
         print("✅ Database indexes verified/created successfully.")
     except Exception as e:
         print(f"⚠️ Failed to create database indexes: {e}")
+    try:
+        # One open/claimed escalation per session, enforced by the DB: concurrent turns
+        # otherwise both insert and split a crisis takeover between two clinicians.
+        # Separate try: pre-existing duplicates must not block the indexes above.
+        await db["escalations"].create_index(
+            "session_id", unique=True, name="one_active_escalation_per_session",
+            partialFilterExpression={"status": {"$in": ["open", "claimed"]}})
+    except Exception as e:
+        print(f"⚠️ Could not create unique active-escalation index (close duplicates first): {e}")
 
 
 async def connect_to_mongo():

@@ -5,12 +5,12 @@ Members book a session with a verified clinician; the clinician confirms or
 declines. Both sides see their list. Lightweight scheduling for the demo.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from app.api.deps import get_current_user, get_current_user_query, require_verified_professional
+from app.api.deps import get_current_user, require_verified_professional
 from app.models.appointment import STATUS_CONFIRMED, STATUS_DECLINED
 from app.services import appointments as svc
 
@@ -22,6 +22,15 @@ class BookRequest(BaseModel):
     preferred_date: datetime
     note: str = Field(default="", max_length=500)
     session_id: Optional[str] = Field(default=None, max_length=100)  # chat to summarise for the clinician
+
+    @field_validator("preferred_date")
+    @classmethod
+    def _not_in_past(cls, v: datetime) -> datetime:
+        # Naive datetimes are treated as UTC (as stored); aware ones are normalised to it.
+        utc = v.astimezone(timezone.utc).replace(tzinfo=None) if v.tzinfo else v
+        if utc < datetime.utcnow():
+            raise ValueError("preferred_date must be in the future")
+        return v
 
 
 @router.get("/clinicians")
@@ -73,7 +82,7 @@ def _ics_escape(text: str) -> str:
 
 
 @router.get("/{appointment_id}/ics")
-async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_user_query)):
+async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_user)):
     """Generate an ICS calendar invite for an appointment."""
     from fastapi.responses import Response
     from datetime import timedelta
@@ -87,7 +96,8 @@ async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_
     now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
     note = _ics_escape(appt.get("note") or "Therapy session")
     clinician = _ics_escape(appt.get("clinician_name") or "Clinician")
-    appt_status = appt.get("status", "confirmed").upper()
+    # RFC 5545 VEVENT STATUS is TENTATIVE | CONFIRMED | CANCELLED.
+    appt_status = {"requested": "TENTATIVE", "confirmed": "CONFIRMED"}.get(appt.get("status"), "CANCELLED")
 
     ics_content = f"""BEGIN:VCALENDAR
 VERSION:2.0

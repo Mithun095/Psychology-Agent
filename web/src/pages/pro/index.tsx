@@ -81,7 +81,7 @@ export default function ProDashboard() {
       if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
       else if (d.type === 'escalation') {
         const item = d.item as Escalation;
-        setEscalations(p => [item, ...p.filter(e => e.id !== item.id)]);
+        setEscalations(p => item.status === 'closed' ? p.filter(e => e.id !== item.id) : [item, ...p.filter(e => e.id !== item.id)]);
         // The brief arrives a moment after the alert: refresh the open detail panel too.
         setSel(cur => (cur?.kind === 'escalation' && cur.esc.id === item.id ? { kind: 'escalation', esc: item } : cur));
       }
@@ -225,7 +225,7 @@ export default function ProDashboard() {
                 )}
                 {a.status === 'confirmed' && (
                   <div className="mt-3 flex gap-2">
-                    <a href={api.appointmentIcsUrl(a.id)} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</a>
+                    <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</button>
                   </div>
                 )}
               </Card>

@@ -6,9 +6,9 @@ categories, key facts — plus their self-logged mood journal. All private by de
 only the user reads it here. Professional/shared access is consent-gated elsewhere.
 """
 
-from typing import List
+from typing import Annotated, List
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.deps import get_current_user
 from app.services.profile import get_or_create_profile, set_region
@@ -19,7 +19,8 @@ router = APIRouter()
 
 
 class MoodCheckin(BaseModel):
-    mood: str = Field(..., description="A mood label, e.g. anxious, hopeful, overwhelmed")
+    mood: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] = Field(
+        ..., description="A mood label, e.g. anxious, hopeful, overwhelmed")
     note: str = Field(default="", max_length=500)
 
 

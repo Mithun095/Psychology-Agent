@@ -104,7 +104,9 @@ def _signals_context(analysis: Analysis) -> str:
         parts.append(f"- Lifestyle cues: {', '.join(s.fitness_signals)}")
 
     parts.append(f"- Detected Language: {s.language.upper()}")
-    parts.append(f"\nCRITICAL: You MUST write your reply entirely in {s.language.upper()}. Do NOT reply in English unless the user is speaking English.")
+    parts.append(f"\nCRITICAL: Reply in {s.language.upper()}, in the SAME script and code-mix the user "
+                 "wrote in — romanized Hinglish (\"yaar bahut udaas hoon\") gets romanized Hinglish, "
+                 "never Devanagari. Do NOT reply in English unless the user is speaking English.")
 
     return (
         "## Signals from analysis (use these to tailor your reply; do not list them back mechanically)\n"
@@ -158,8 +160,12 @@ def start_retrieval(latest: str, user_id: Optional[str]) -> dict:
         from core.memory import memory_store
         tasks["mem"] = asyncio.create_task(
             asyncio.to_thread(memory_store.retrieve_memories, user_id, latest))
-    if RAG_AVAILABLE and latest:
+    if RAG_AVAILABLE and settings.enable_rag and latest:
         tasks["rag"] = asyncio.create_task(asyncio.to_thread(get_rag_context, latest))
+    # Crisis-template / redirect / replan turns never await these; mark any error as
+    # retrieved so it isn't logged as "Task exception was never retrieved".
+    for t in tasks.values():
+        t.add_done_callback(lambda t: t.cancelled() or t.exception())
     return tasks
 
 
@@ -176,6 +182,7 @@ async def compose(
     model: Optional[str] = None,
     user_id: Optional[str] = None,
     prefetch: Optional[dict] = None,
+    recent_risk: bool = False,
 ) -> str:
     """Compose the assistant's reply for this turn.
 
@@ -200,7 +207,7 @@ async def compose(
     # Smalltalk / one-word replies / casual openers bypass the therapeutic phase
     # guidance entirely.  Injecting "ask ONE open question" for "Okay." or "lol" is
     # what makes Aria sound robotic.  Instead give a short, natural, human reply.
-    if is_smalltalk:
+    if is_smalltalk and not recent_risk:
         phase_block = (
             "## CASUAL / SMALLTALK TURN\n"
             "The user is making small talk, a casual remark, a brief acknowledgement, "
@@ -400,6 +407,16 @@ async def compose(
                 "statistics, or medication details you cannot verify."
             )
 
+    if recent_risk:
+        context_blocks.append(
+            "## RECENT RISK CONTEXT (overrides casual-reply guidance)\n"
+            "Earlier in this conversation (or in recent days) the user shared thoughts of "
+            "suicide or self-harm. Even if this message sounds light or reassuring, do NOT "
+            "treat it as ordinary small talk. Stay warm and brief (2-3 sentences), and end with "
+            "ONE gentle question checking how they are feeling or whether they feel safe right "
+            "now; let them know you're here if things feel heavy again. No hotline numbers "
+            "unless they ask."
+        )
     include_context = "\n\n".join(b for b in context_blocks if b)
 
     # Engage stages (early ideation mentions) must NOT get the crisis prompt: it orders
