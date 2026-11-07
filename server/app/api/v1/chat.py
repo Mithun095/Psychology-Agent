@@ -441,7 +441,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
         return
 
     # Get conversation history
-    messages = await get_session_messages(session_id, limit=10)
+    messages = await get_session_messages(session_id, limit=20)  # same window as REST: transport must not change what Aria remembers
     conversation_history = [
         {"role": msg["sender_type"], "content": msg["content"]}
         for msg in messages[:-1]  # Exclude the just-sent message
