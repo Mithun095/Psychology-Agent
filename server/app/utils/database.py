@@ -48,6 +48,15 @@ async def create_indexes():
             partialFilterExpression={"status": {"$in": ["open", "claimed"]}})
     except Exception as e:
         print(f"⚠️ Could not create unique active-escalation index (close duplicates first): {e}")
+    try:
+        # Deployments that seeded an admin before the bootstrap marker existed: close
+        # the one-shot route now, or it reopens if that admin later deletes themselves.
+        if (await db["users"].find_one({"role": "admin"}, {"_id": 1})
+                and not await db["meta"].find_one({"_id": "admin_bootstrap"})):
+            await db["meta"].update_one({"_id": "admin_bootstrap"},
+                                        {"$setOnInsert": {"backfilled": True}}, upsert=True)
+    except Exception as e:
+        print(f"⚠️ Admin bootstrap marker backfill skipped: {e}")
 
 
 async def connect_to_mongo():
