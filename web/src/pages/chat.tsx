@@ -188,6 +188,7 @@ export default function ChatPage() {
           hist.filter(h => h.sender_type === 'professional').forEach(h => seenProRef.current.add(h.id));
           setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content })));
           setHumanControlled(true);
+          if (last.crisis_detected || last.escalated_to_professional) setEscalated(true); // keep the hotline banner
           setGreetingLoading(false);
           resumed = true;
         }

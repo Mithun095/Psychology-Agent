@@ -215,7 +215,7 @@ export async function getGreeting(): Promise<{ greeting: string; returning: bool
 export async function sendChatMessage(content: string, sessionId: string | null): Promise<ChatReply> {
   return request('/api/v1/chat/message', { method: 'POST', body: { content, session_id: sessionId } });
 }
-export async function listSessions(limit = 1): Promise<{ session_id: string; human_controlled?: boolean }[]> {
+export async function listSessions(limit = 1): Promise<{ session_id: string; human_controlled?: boolean; crisis_detected?: boolean; escalated_to_professional?: boolean }[]> {
   return request(`/api/v1/chat/sessions?limit=${limit}`);
 }
 export async function getHistory(sessionId: string): Promise<{ session: unknown; messages: ChatMessage[] }> {
