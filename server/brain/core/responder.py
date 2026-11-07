@@ -10,7 +10,7 @@ import re
 import asyncio
 from typing import List, Optional, Sequence
 
-from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
+from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, BaseMessage
 
 from core.config import settings
 from core.llm import get_llm
@@ -29,6 +29,16 @@ from prompts.templates import (
     emergency_number,
     situation_cues,
     situation_lines,
+    top_crisis_lines,
+)
+
+# First words of the full crisis template: seeing them in recent history means the
+# member already has the whole resource block, so the next crisis turn gets the follow-up.
+_CRISIS_OPENER = RESPONSE_TEMPLATES["crisis_immediate"].split(",")[0]
+_FOLLOWUP_OPENERS = (
+    "I'm still right here with you, and I'm still really worried about your safety. 💛",
+    "I'm not going anywhere — I'm here, and your safety matters more than anything right now. 💛",
+    "Thank you for still talking to me. I'm staying right here with you. 💛",
 )
 
 try:
@@ -194,6 +204,15 @@ async def compose(
     # Crisis (escalate stage): deterministic, safe template (no LLM in the loop).
     if analysis.safety.requires_human or risk == CrisisLevel.CRITICAL:
         steps = situation_lines(_latest_text(messages), region)
+        recent_ai = [str(m.content) for m in list(messages)[-6:] if isinstance(m, AIMessage)]
+        if any(c.startswith(_CRISIS_OPENER) for c in recent_ai):
+            n = sum(c.startswith(_FOLLOWUP_OPENERS) for c in recent_ai)
+            return RESPONSE_TEMPLATES["crisis_followup"].format(
+                opener=_FOLLOWUP_OPENERS[n % len(_FOLLOWUP_OPENERS)],
+                emergency=emergency_number(region),
+                situation="".join(f"- {line}\n" for line in steps),
+                top_lines=top_crisis_lines(region),
+            )
         return RESPONSE_TEMPLATES["crisis_immediate"].format(
             emergency=emergency_number(region),
             situation="".join(f"- {line}\n" for line in steps),
