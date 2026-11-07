@@ -5,7 +5,7 @@ Register, login, anonymous user creation
 Author: Vignesh (Backend Developer)
 """
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.schemas.user import (
     UserRegister,
@@ -19,9 +19,17 @@ from app.services.auth import (
     login_user
 )
 from app.utils.ratelimit import signup_limiter, client_ip
+from app.utils.security import issue_ws_ticket
+from app.api.deps import get_current_user
 
 
 router = APIRouter()
+
+
+@router.post("/ws-ticket")
+async def ws_ticket(current_user: dict = Depends(get_current_user)):
+    """Single-use, 60s ticket for opening a WebSocket (keeps the JWT out of URLs)."""
+    return {"ticket": issue_ws_ticket(current_user["id"])}
 
 
 def _check_signup_quota(request: Request) -> None:

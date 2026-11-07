@@ -235,17 +235,17 @@ is no separate agent service.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| `POST` | `/api/v1/auth/register` · `/login` · `/anonymous` | auth (JWT) |
+| `POST` | `/api/v1/auth/register` · `/login` · `/anonymous` · `/ws-ticket` | auth (JWT); ws-ticket trades the JWT for a 60s single-use WebSocket ticket |
 | `POST` | `/api/v1/chat/sessions` | create a chat session |
 | `POST` | `/api/v1/chat/message` | send a message → reply + analysis + **orchestration trace** |
-| `WS` | `/api/v1/chat/ws/{session_id}?token=JWT` | real-time chat (emits the trace per turn) |
+| `WS` | `/api/v1/chat/ws/{session_id}?ticket=T` | real-time chat (emits the trace per turn) |
 | `GET` | `/api/v1/chat/sessions/{id}/history` | transcript + persisted analysis |
 | `GET` | `/api/v1/profile/me` | the user's own rolling Profile Card |
 | `POST` | `/api/v1/consent/grant` · `/share-token` · `/redeem` · `/{id}/revoke` | user-controlled sharing |
 | `GET` | `/api/v1/consent/access-logs` | who accessed your data (audit) |
 | `GET·POST` | `/api/v1/professionals/escalations` · `/{id}/claim` · `/{id}/close` | escalation queue + live takeover |
 | `GET` | `/api/v1/professionals/clients` · `/clients/{id}/profile` · `/sessions/{id}/transcript` | dashboard (consent/claim-gated, logged) |
-| `WS` | `/api/v1/professionals/ws?token=JWT` | real-time escalation feed |
+| `WS` | `/api/v1/professionals/ws?ticket=T` | real-time escalation feed |
 | `POST` | `/api/v1/admin/bootstrap` · `/professionals/{id}/verify` | seed admin · verify clinicians |
 | `GET` | `/api/v1/admin/skill-outcomes` | read-only per-skill "did this help?" report (suggested vs self-selected, 95% CIs) |
 

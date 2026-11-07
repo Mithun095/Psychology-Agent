@@ -81,12 +81,36 @@ export default function ChatPage() {
     } catch { /* best effort */ }
   };
 
-  const openSocket = (sid: string) => {
-    // Don't stack sockets: if one is already live or connecting, leave it.
+  const openingRef = useRef(false);
+  // Unexpected drop (or failed ticket fetch): retry with backoff before ever going fatal.
+  const retryLater = () => {
+    if (cancelledRef.current) return; // intentional teardown (unmount / nav away)
+    if (reconnectAttempts.current < MAX_RECONNECT) {
+      reconnectAttempts.current += 1;
+      setReconnecting(true);
+      const delay = Math.min(800 * reconnectAttempts.current, 5000);
+      setTimeout(() => {
+        if (!cancelledRef.current && sessionRef.current) openSocket(sessionRef.current);
+      }, delay);
+    } else {
+      setReconnecting(false);
+      setFatal('Connection lost. Please refresh to continue.');
+    }
+  };
+
+  const openSocket = async (sid: string) => {
+    // Don't stack sockets: if one is already live, connecting, or fetching its ticket, leave it.
     const existing = socketRef.current;
     if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) return;
+    if (openingRef.current) return;
+    openingRef.current = true;
+    let url: string;
+    try { url = await chatWsUrl(sid); }
+    catch { openingRef.current = false; retryLater(); return; }
+    openingRef.current = false;
+    if (cancelledRef.current) return;
 
-    const socket = new WebSocket(chatWsUrl(sid));
+    const socket = new WebSocket(url);
     socketRef.current = socket;
     socket.onopen = () => {
       setConnected(true);
@@ -97,19 +121,7 @@ export default function ChatPage() {
     socket.onerror = () => setConnected(false);
     socket.onclose = () => {
       setConnected(false);
-      if (cancelledRef.current) return; // intentional teardown (unmount / nav away)
-      // Unexpected drop: retry with backoff before ever going fatal.
-      if (reconnectAttempts.current < MAX_RECONNECT) {
-        reconnectAttempts.current += 1;
-        setReconnecting(true);
-        const delay = Math.min(800 * reconnectAttempts.current, 5000);
-        setTimeout(() => {
-          if (!cancelledRef.current && sessionRef.current) openSocket(sessionRef.current);
-        }, delay);
-      } else {
-        setReconnecting(false);
-        setFatal('Connection lost. Please refresh to continue.');
-      }
+      retryLater();
     };
     socket.onmessage = (ev) => {
       let data: Record<string, unknown>;

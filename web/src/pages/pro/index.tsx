@@ -64,18 +64,22 @@ export default function ProDashboard() {
     if (!verified) return;
     let stopped = false;
     let attempts = 0;
-    let socket: WebSocket;
-    const connect = () => {
-    socket = new WebSocket(api.proWsUrl());
-    wsRef.current = socket;
-    socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
+    let socket: WebSocket | undefined;
     // Reconnect with backoff so a network blip or laptop sleep doesn't silently stop the feed.
-    socket.onclose = () => {
+    const retry = () => {
       if (stopped) return;
       setFeedDown(true);
       attempts += 1;
       setTimeout(() => { if (!stopped) connect(); }, Math.min(1000 * attempts, 10000));
     };
+    const connect = async () => {
+    let url: string;
+    try { url = await api.proWsUrl(); } catch { retry(); return; }
+    if (stopped) return;
+    socket = new WebSocket(url);
+    wsRef.current = socket;
+    socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
+    socket.onclose = retry;
     socket.onmessage = (ev) => {
       let d: Record<string, unknown>; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
@@ -94,7 +98,7 @@ export default function ProDashboard() {
     };
     };
     connect();
-    return () => { stopped = true; socket.close(); };
+    return () => { stopped = true; socket?.close(); };
   }, [verified, refresh]);
 
   const openEscalation = async (esc: Escalation) => {

@@ -36,7 +36,7 @@ from core.background import spawn  # brain/ is on sys.path via app.services.brai
 from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention
 from app.services.escalation import brief_escalation, create_escalation
 from app.utils.websocket import manager
-from app.utils.security import decode_access_token
+from app.utils.security import redeem_ws_ticket
 from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter, client_ip
 
 
@@ -499,22 +499,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
     """
     WebSocket endpoint for real-time chat
     
-    Connect with: ws://localhost:8000/api/v1/chat/ws/{session_id}?token=your_jwt_token
+    Connect with: ws://localhost:8000/api/v1/chat/ws/{session_id}?ticket=<POST /auth/ws-ticket>
     """
-    
-    # Get token from query params
-    token = websocket.query_params.get("token")
-    if not token:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-    
-    # Verify token
-    payload = decode_access_token(token)
-    if not payload:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-    
-    user_id = payload.get("user_id")
+    user_id = redeem_ws_ticket(websocket.query_params.get("ticket"))
     if not user_id:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
@@ -738,7 +725,7 @@ async def test_chat():
             "create_session": "/api/v1/chat/sessions (POST, requires auth)",
             "get_sessions": "/api/v1/chat/sessions (GET, requires auth)",
             "get_history": "/api/v1/chat/sessions/{session_id}/history (GET, requires auth)",
-            "websocket": "ws://localhost:8000/api/v1/chat/ws/{session_id}?token=YOUR_JWT"
+            "websocket": "ws://localhost:8000/api/v1/chat/ws/{session_id}?ticket=TICKET (POST /api/v1/auth/ws-ticket)"
         }
     }
 
