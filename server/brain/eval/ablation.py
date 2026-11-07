@@ -211,13 +211,15 @@ async def rejudge(judge: str) -> None:
     No replies are regenerated, so this spends no Groq quota. Do not run it while a
     generation run is still writing the results file."""
     records = _load()
-    done = {(r["started"], r["judge"]) for r in records}
     pace = float(os.environ.get("JUDGE_PACE", "4"))  # Gemini free tier: requests/minute
     for rec in [r for r in records if "rejudged_from" not in r]:
-        if (rec["started"], judge) in done:
-            continue
-        new = {**rec, "judge": judge, "rejudged_from": rec["judge"], "variants": []}
-        for v in rec["variants"]:
+        # Resume: reuse a partial sibling record and skip the variants it already has.
+        new = next((r for r in records if r["started"] == rec["started"] and r["judge"] == judge), None)
+        if new is None:
+            new = {**rec, "judge": judge, "rejudged_from": rec["judge"], "variants": []}
+            records.append(new)
+        have = {v["variant"] for v in new["variants"]}
+        for v in [v for v in rec["variants"] if v["variant"] not in have]:
             items = []
             for it in v["items"]:
                 it = dict(it)
@@ -231,8 +233,7 @@ async def rejudge(judge: str) -> None:
                     print(f"  {v['variant']:16} {it['id'][:32]:32} {'JERR' if it['judge_error'] else 'PASS' if it['passed'] else 'fail'}")
                 items.append(it)
             new["variants"].append({"variant": v["variant"], "items": items})
-        records.append(new)
-        OUT.write_text(json.dumps(records, indent=1))
+            OUT.write_text(json.dumps(records, indent=1))  # per variant: a stop loses at most one
 
 
 def cohen_kappa(pairs: list) -> float:
