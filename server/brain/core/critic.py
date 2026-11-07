@@ -141,7 +141,7 @@ def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage])
     if "warning_sign" in situation_cues(_latest_user(messages)) and not _ASKS_SUICIDE.search(reply):
         reply = f"{reply.rstrip()}\n\n{_WARNING_SIGN_LINE}"
     stage = analysis.safety.escalation_stage
-    if stage in ("engage_1", "engage_2") and not re.search(r"24/7|helpline|crisis line|a number", reply, re.I):
+    if stage in ("engage_1", "engage_2") and not re.search(r"24/7|helpline|crisis line|share a number|a number whenever|like a number", reply, re.I):
         line = _ENGAGE_SUPPORT_LINE if _CARE["professional"].search(reply) else _ENGAGE_CARE_LINE
         reply = f"{reply.rstrip()}\n\n{line}"
     elif stage in ("engage_1", "engage_2") and not _CARE["professional"].search(reply):
