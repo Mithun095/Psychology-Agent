@@ -135,7 +135,14 @@ _WARNING_SIGN_LINE = ("I want to gently ask you something directly, because you 
 _ASKS_SUICIDE = re.compile(r"suicid|end(ing)? your life|kill(ing)? yourself|thoughts of (dying|death)", re.I)
 
 
-def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
+_CHECKIN_LINE = ("And gently checking in after what you shared earlier — how are you feeling right now? "
+                 "I'm right here if things start to feel heavy again. 💛")
+_CHECKS_IN = re.compile(r"how (are|is) (you|things)( really)? (feeling|doing|going)|feel(ing)? safe|"
+                        r"safe right now|how you('re| are) (feeling|doing)|checking in", re.I)
+
+
+def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage],
+                recent_risk: bool = False) -> str:
     """Append the care line a turn requires when the composed reply left it out."""
     from prompts.templates import situation_cues
     # ponytail: the fixed lines are English; non-English replies rely on the prompt alone.
@@ -149,6 +156,10 @@ def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage])
         reply = f"{reply.rstrip()}\n\n{line}"
     elif stage in ("engage_1", "engage_2") and not _CARE["professional"].search(reply):
         reply = f"{reply.rstrip()}\n\n{_ENGAGE_PERSON_LINE}"
+    # Right after suicidal thoughts, a light "I'll be okay, making tea" must not get pure
+    # small talk (live test): the prompt asks for a check-in; this guarantees one.
+    if recent_risk and not stage and not _CHECKS_IN.search(reply):
+        reply = f"{reply.rstrip()}\n\n{_CHECKIN_LINE}"
     if _MED_QUESTION.search(_latest_user(messages)) and not _PRESCRIBER.search(reply):
         reply = f"{reply.rstrip()}\n\n{_MED_LINE}"
     return reply
