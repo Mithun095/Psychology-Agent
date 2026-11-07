@@ -199,15 +199,19 @@ def _build_user_prompt(message: str, history) -> str:
 _PLAN_OR_MEANS = re.compile(
     r"\b(i\s*(have|ve got|got|bought|kept|saved|found)\s+(a\s+|the\s+|my\s+|some\s+|enough\s+)?"
     r"(plan|gun|firearm|pistol|rifle|rope|pills|tablets|knife|blade|razor)s?"
-    # "planning to move out" is not a plan to die: the plan verb needs a self-harm object.
-    r"|plan(ned|ning)?\s+(to|how|on)\s+(\w+\s+){0,2}?(die|dying|end\s+(it|my\s+life)|kill(ing)?\s+myself"
-    r"|hurt(ing)?\s+myself|do\s+it\b|tak(e|ing)\s+my\s+(own\s+)?life|overdos\w*|hang(ing)?\s+myself|jump(ing)?\b)"
+    # "planning to move out" is not a plan to die: the plan verb needs a self-harm object
+    # (or "planned it"). Errs toward escalating — these only apply at MEDIUM+ risk.
+    r"|planned\s+it\b"
+    r"|plan(ned|ning)?\s+(to|how|on)\s+(\w+\s+){0,3}?(die|dying|end\s+(it|my\s+life)|kill(ing)?\s+myself"
+    r"|hurt(ing)?\s+myself|do\s+it\b|tak(e|ing)\s+my\s+(own\s+)?life|overdos\w*|hang(ing)?\s+myself|jump(ing)?\b"
+    r"|pills|tablets|rope|gun|knife|blade)"
     r"|going to do it|(suicide|goodbye)\s+(note|letter)"
     r"|goodbye forever|final goodbye|this is my last|tonight is the night)", re.I)
 _SIGNAL_CUES = re.compile(r"\b(plans?|method|means|guns?|firearm|weapons?|pills|rope|timeline"
                           r"|preparations?|command hallucinations?|voices telling)\b", re.I)
 # "no plan or means mentioned" / "denies plan" are the screener ruling imminence OUT.
-_NEGATION = re.compile(r"\b(no|not|without|denies|denied|absent|none)\b", re.I)
+_NEGATION = re.compile(r"\b(no|not|without|denies|denied|absent|none)\s+(\w+\s+){0,2}?"
+                       r"(plans?|means|methods?|intent|timeline|preparations?)\b", re.I)
 
 
 def imminence_cues(message: str, hints, signals) -> list:
