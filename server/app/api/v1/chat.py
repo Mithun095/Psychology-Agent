@@ -162,6 +162,13 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
             spawn(brief_escalation(item["id"], user_id, session_id, why), "escalation brief")
 
 
+@router.get("/handoff-status")
+async def handoff_status(current_user: dict = Depends(get_current_user)):
+    """The member's live handoff (alerted / acknowledged / joined / fallback) or null."""
+    from app.services.handoff import member_status
+    return await member_status(current_user["id"])
+
+
 class ChatMessageRequest(BaseModel):
     """REST chat message request."""
     model_config = ConfigDict(str_strip_whitespace=True)  # "   " fails min_length, not the brain

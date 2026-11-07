@@ -240,6 +240,14 @@ export async function chatWsUrl(sessionId: string): Promise<string> {
 
 // ---------------------------------------------------------------- profile + consent
 export interface MoodLog { id: string; mood: string; valence: number; note: string; at: string }
+export type HandoffState = 'alerted' | 'acknowledged' | 'joined' | 'fallback';
+export interface HandoffStatus {
+  escalation_id: string; session_id?: string; state: HandoffState; counsellor_name?: string | null;
+  region: string; emergency: string; resources: { name: string; contact: string }[];
+}
+/** The member's live crisis handoff (or null): powers the warm-wait strip and helpline fallback. */
+export function getHandoffStatus(): Promise<HandoffStatus | null> { return request('/api/v1/chat/handoff-status'); }
+
 export function getMyProfile(): Promise<Profile> { return request('/api/v1/profile/me'); }
 export function logMood(mood: string, note = ''): Promise<MoodLog> { return request('/api/v1/profile/mood', { method: 'POST', body: { mood, note } }); }
 export function getMoodJournal(): Promise<MoodLog[]> { return request('/api/v1/profile/mood'); }

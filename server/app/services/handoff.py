@@ -110,3 +110,30 @@ async def run_sweeper(interval_s: float = 5.0) -> None:
         except Exception as e:  # noqa: BLE001 - the sweeper must outlive any one bad item
             print(f"⚠ handoff sweeper error: {e}")
         await asyncio.sleep(interval_s)
+
+
+async def member_status(user_id: str) -> Optional[dict]:
+    """The member's current high-priority handoff (for next-visit delivery), or None."""
+    esc = await get_collection("escalations").find_one(
+        {"user_id": user_id, "priority": "high", "status": {"$in": ["open", "claimed"]}},
+        sort=[("created_at", -1)])
+    if not esc:
+        return None
+    if esc["status"] == "claimed":
+        state = "joined"
+    elif esc.get("fallback_shown_at"):
+        state = "fallback"
+    elif esc.get("acked_at"):
+        state = "acknowledged"
+    else:
+        state = "alerted"
+    from app.services.brain import _resolve_region
+    from prompts.templates import CRISIS_RESOURCES, emergency_number, normalize_region
+    profile = await get_collection("profiles").find_one({"user_id": user_id})
+    region = normalize_region(_resolve_region(profile))
+    lines = CRISIS_RESOURCES.get(region, CRISIS_RESOURCES["international"])
+    return {"escalation_id": str(esc["_id"]), "session_id": esc.get("session_id"), "state": state,
+            "since": esc.get("ladder_started_at"), "fallback_shown_at": esc.get("fallback_shown_at"),
+            "counsellor_name": await _counsellor_name(esc.get("claimed_by") or esc.get("acked_by")),
+            "region": region, "emergency": emergency_number(region),
+            "resources": [{"name": k, "contact": v} for k, v in lines.items()]}
