@@ -158,7 +158,7 @@ def test_chat(token):
             print(f"   Messages: {len(history['messages'])}")
         
         print(f"\n4. WebSocket endpoint:")
-        print(f"   ws://localhost:8000/api/v1/chat/ws/{session_id}?token={token[:30]}...")
+        print(f"   ws://localhost:8000/api/v1/chat/ws/{session_id}?ticket=<POST /api/v1/auth/ws-ticket>")
         print(f"   (Use browser/Postman to test WebSocket)")
         
     else:

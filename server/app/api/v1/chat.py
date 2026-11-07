@@ -5,7 +5,9 @@ WebSocket chat, session management, message history
 Author: Vignesh (Backend Developer)
 """
 
+import asyncio
 import os
+import weakref
 import random
 from datetime import datetime
 
@@ -34,9 +36,9 @@ from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
 from core.background import spawn  # brain/ is on sys.path via app.services.brain
 from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention
-from app.services.escalation import create_escalation
+from app.services.escalation import brief_escalation, create_escalation
 from app.utils.websocket import manager
-from app.utils.security import decode_access_token
+from app.utils.security import redeem_ws_ticket
 from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter, client_ip
 
 
@@ -114,6 +116,18 @@ def _flags_crisis(result: dict) -> bool:
     return not (unverified and level == "medium")
 
 
+# ponytail: in-process per-user locks (single instance, like the rate limiter); a Redis
+# lock if the API ever runs as several replicas. Weak values: idle users' locks vanish.
+_turn_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+def _turn_lock(user_id: str) -> asyncio.Lock:
+    lock = _turn_locks.get(user_id)
+    if lock is None:
+        lock = _turn_locks[user_id] = asyncio.Lock()
+    return lock
+
+
 # Graduated escalation: care stage -> clinician-queue priority.
 _STAGE_PRIORITY = {"engage_1": "low", "engage_2": "medium", "escalate": "high"}
 
@@ -141,19 +155,11 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
         if item and changed:
             await manager.notify_professionals({"type": "escalation", "item": item})
             # Then attach the doctor's summary and push the updated item to the queue.
-            spawn(_brief_escalation(item["id"], user_id, session_id, item.get("reason", ""), priority),
-                  "escalation brief")
-
-
-async def _brief_escalation(esc_id: str, user_id: str, session_id: str, reason: str, priority: str) -> None:
-    from app.services.referral import attach_brief
-    why = ("Aria escalated this conversation for a human now (imminent risk, or suicidal "
-           "thoughts repeated within the week)." if priority == "high" else
-           f"Flagged for clinician awareness at {priority} priority: {reason}. Not yet escalated; "
-           "Aria is continuing to support the member.")
-    item = await attach_brief("escalations", esc_id, user_id, session_id, why)
-    if item:
-        await manager.notify_professionals({"type": "escalation", "item": item})
+            why = ("Aria escalated this conversation for a human now (imminent risk, or suicidal "
+                   "thoughts repeated within the week)." if priority == "high" else
+                   f"Flagged for clinician awareness at {priority} priority: {item.get('reason', '')}. "
+                   "Not yet escalated; Aria is continuing to support the member.")
+            spawn(brief_escalation(item["id"], user_id, session_id, why), "escalation brief")
 
 
 class ChatMessageRequest(BaseModel):
@@ -319,6 +325,13 @@ async def post_chat_message(
         new_session = await create_session(current_user["id"])
         session_id = new_session.session_id
 
+    # One turn per user at a time: two quick messages would otherwise both read the
+    # same suicidal-ideation count and both be treated as a first mention.
+    async with _turn_lock(current_user["id"]):
+        return await _rest_turn(session_id, current_user, payload)
+
+
+async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRequest) -> dict:
     # Persist the user message.
     await save_message(session_id, "user", payload.content)
 
@@ -428,7 +441,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
         return
 
     # Get conversation history
-    messages = await get_session_messages(session_id, limit=10)
+    messages = await get_session_messages(session_id, limit=20)  # same window as REST: transport must not change what Aria remembers
     conversation_history = [
         {"role": msg["sender_type"], "content": msg["content"]}
         for msg in messages[:-1]  # Exclude the just-sent message
@@ -507,22 +520,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
     """
     WebSocket endpoint for real-time chat
     
-    Connect with: ws://localhost:8000/api/v1/chat/ws/{session_id}?token=your_jwt_token
+    Connect with: ws://localhost:8000/api/v1/chat/ws/{session_id}?ticket=<POST /auth/ws-ticket>
     """
-    
-    # Get token from query params
-    token = websocket.query_params.get("token")
-    if not token:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-    
-    # Verify token
-    payload = decode_access_token(token)
-    if not payload:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-    
-    user_id = payload.get("user_id")
+    user_id = redeem_ws_ticket(websocket.query_params.get("ticket"))
     if not user_id:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
@@ -580,7 +580,8 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
 
             # One failed turn (e.g. an LLM outage) must not kill the socket.
             try:
-                await _ws_turn(session_id, user_id, user_message)
+                async with _turn_lock(user_id):
+                    await _ws_turn(session_id, user_id, user_message)
             except WebSocketDisconnect:
                 raise
             except Exception as e:  # noqa: BLE001
@@ -612,7 +613,9 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             print(f"⚠ post-session tasks skipped: {e}")
 
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        # A tab closed mid-handshake (page nav / StrictMode double mount) is not an error.
+        if "not connected" not in str(e):
+            print(f"WebSocket error: {e}")
         manager.disconnect(websocket, user_id)
 
 
@@ -746,7 +749,7 @@ async def test_chat():
             "create_session": "/api/v1/chat/sessions (POST, requires auth)",
             "get_sessions": "/api/v1/chat/sessions (GET, requires auth)",
             "get_history": "/api/v1/chat/sessions/{session_id}/history (GET, requires auth)",
-            "websocket": "ws://localhost:8000/api/v1/chat/ws/{session_id}?token=YOUR_JWT"
+            "websocket": "ws://localhost:8000/api/v1/chat/ws/{session_id}?ticket=TICKET (POST /api/v1/auth/ws-ticket)"
         }
     }
 

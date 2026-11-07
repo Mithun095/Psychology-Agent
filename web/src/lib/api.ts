@@ -229,8 +229,13 @@ export interface ChatMessage {
   metadata?: Record<string, unknown> | null;
   created_at: string;
 }
-export function chatWsUrl(sessionId: string): string {
-  return `${WS_BASE}/api/v1/chat/ws/${sessionId}?token=${encodeURIComponent(getToken() || '')}`;
+// WebSockets can't send headers: trade the JWT (in a header) for a 60s single-use
+// ticket, so the token itself never appears in a URL / server log.
+async function wsTicket(): Promise<string> {
+  return (await request<{ ticket: string }>('/api/v1/auth/ws-ticket', { method: 'POST' })).ticket;
+}
+export async function chatWsUrl(sessionId: string): Promise<string> {
+  return `${WS_BASE}/api/v1/chat/ws/${sessionId}?ticket=${encodeURIComponent(await wsTicket())}`;
 }
 
 // ---------------------------------------------------------------- profile + consent
@@ -261,14 +266,17 @@ export function claimEscalation(id: string): Promise<Escalation> { return reques
 export function closeEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/close`, { method: 'POST', body: {} }); }
 export function getClients(): Promise<Client[]> { return request('/api/v1/professionals/clients'); }
 export function getClientProfile(userId: string): Promise<Profile> { return request(`/api/v1/professionals/clients/${userId}/profile`); }
+export function getClientSessions(userId: string): Promise<{ session_id: string; created_at: string; message_count: number }[]> {
+  return request(`/api/v1/professionals/clients/${userId}/sessions`);
+}
 export function getTranscript(sessionId: string): Promise<{ session_id: string; user_id: string; messages: ChatMessage[] }> {
   return request(`/api/v1/professionals/sessions/${sessionId}/transcript`);
 }
 export function proSendMessage(sessionId: string, content: string): Promise<unknown> {
   return request(`/api/v1/professionals/sessions/${sessionId}/message`, { method: 'POST', body: { content } });
 }
-export function proWsUrl(): string {
-  return `${WS_BASE}/api/v1/professionals/ws?token=${encodeURIComponent(getToken() || '')}`;
+export async function proWsUrl(): Promise<string> {
+  return `${WS_BASE}/api/v1/professionals/ws?ticket=${encodeURIComponent(await wsTicket())}`;
 }
 
 // ---------------------------------------------------------------- appointments
@@ -311,6 +319,7 @@ export interface ScreenerResult {
   max_score: number; severity: string; interpretation: string;
   flagged: boolean;
   crisis_resources?: string;
+  escalated?: boolean;
   // History fields
   id?: string; user_id?: string; created_at?: string;
 }

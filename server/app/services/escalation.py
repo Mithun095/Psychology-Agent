@@ -202,9 +202,19 @@ async def is_user_claimed_by(professional_id: str, user_id: str) -> bool:
     return doc is not None
 
 
-async def escalated_user_ids() -> List[str]:
-    """User ids with an open/claimed escalation (for the professional client list)."""
-    cursor = get_collection("escalations").find(
-        {"status": {"$in": [STATUS_OPEN, STATUS_CLAIMED]}}
-    )
+async def escalated_user_ids(professional_id: str) -> List[str]:
+    """User ids escalated to this professional's view: open (anyone may claim) or
+    claimed by them — not members another clinician is already handling."""
+    cursor = get_collection("escalations").find({"$or": [
+        {"status": STATUS_OPEN},
+        {"status": STATUS_CLAIMED, "claimed_by": professional_id},
+    ]})
     return list({x["user_id"] for x in await cursor.to_list(length=500)})
+
+
+async def brief_escalation(esc_id: str, user_id: str, session_id: str, why: str) -> None:
+    """Attach the clinician-facing referral brief, then re-push the item to the queue."""
+    from app.services.referral import attach_brief  # lazy: referral imports chat services
+    item = await attach_brief("escalations", esc_id, user_id, session_id, why)
+    if item:
+        await manager.notify_professionals({"type": "escalation", "item": item})

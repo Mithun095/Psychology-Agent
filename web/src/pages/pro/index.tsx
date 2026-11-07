@@ -64,18 +64,22 @@ export default function ProDashboard() {
     if (!verified) return;
     let stopped = false;
     let attempts = 0;
-    let socket: WebSocket;
-    const connect = () => {
-    socket = new WebSocket(api.proWsUrl());
-    wsRef.current = socket;
-    socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
+    let socket: WebSocket | undefined;
     // Reconnect with backoff so a network blip or laptop sleep doesn't silently stop the feed.
-    socket.onclose = () => {
+    const retry = () => {
       if (stopped) return;
       setFeedDown(true);
       attempts += 1;
       setTimeout(() => { if (!stopped) connect(); }, Math.min(1000 * attempts, 10000));
     };
+    const connect = async () => {
+    let url: string;
+    try { url = await api.proWsUrl(); } catch { retry(); return; }
+    if (stopped) return;
+    socket = new WebSocket(url);
+    wsRef.current = socket;
+    socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
+    socket.onclose = retry;
     socket.onmessage = (ev) => {
       let d: Record<string, unknown>; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
@@ -94,7 +98,7 @@ export default function ProDashboard() {
     };
     };
     connect();
-    return () => { stopped = true; socket.close(); };
+    return () => { stopped = true; socket?.close(); };
   }, [verified, refresh]);
 
   const openEscalation = async (esc: Escalation) => {
@@ -124,9 +128,18 @@ export default function ProDashboard() {
       setInput('');
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not send'); }
   };
+  const [clientSessions, setClientSessions] = useState<{ session_id: string; created_at: string; message_count: number }[]>([]);
+  const [openSessionId, setOpenSessionId] = useState('');
   const openClient = async (client: Client) => {
     setSel({ kind: 'client', client }); setTranscript([]); setClientProfile(null); setNote('');
+    setClientSessions([]); setOpenSessionId('');
+    if (client.transcript_access) { api.getClientSessions(client.user_id).then(setClientSessions).catch(() => {}); }
     if (client.profile_access) { try { setClientProfile(await api.getClientProfile(client.user_id)); } catch (e) { setNote(e instanceof Error ? e.message : 'No access'); } }
+  };
+  const openClientSession = async (sid: string) => {
+    setOpenSessionId(sid);
+    try { setTranscript((await api.getTranscript(sid)).messages); }
+    catch (e) { setTranscript([]); setNote(e instanceof Error ? e.message : 'No access'); }
   };
   const doRedeem = async () => {
     if (!redeem.trim()) return;
@@ -343,6 +356,30 @@ export default function ProDashboard() {
                 </div>
               ) : (
                 <p className="mt-4 text-[13px] text-muted">You don’t have consent to view this client’s card.</p>
+              )}
+              {sel.client.transcript_access && (
+                <div className="mt-6 border-t border-line pt-4">
+                  <span className="eyebrow">Conversations</span>
+                  {clientSessions.length === 0 && <p className="mt-2 text-[13px] text-muted">No conversations yet.</p>}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {clientSessions.map(cs => (
+                      <button key={cs.session_id} type="button" onClick={() => openClientSession(cs.session_id)}
+                        className={cx('rounded-lg border px-2.5 py-1 text-[12px]', openSessionId === cs.session_id ? 'border-primary bg-primary-soft/40' : 'border-line hover:border-primary/40')}>
+                        {new Date(cs.created_at).toLocaleDateString()} · {cs.message_count} msgs
+                      </button>
+                    ))}
+                  </div>
+                  {openSessionId && (
+                    <div className="scroll-soft mt-3 max-h-96 space-y-2 overflow-y-auto rounded-xl border border-line p-3">
+                      {transcript.map(m => (
+                        <div key={m.id} className="text-[13px] leading-relaxed">
+                          <span className="mr-1 text-[10px] uppercase tracking-wide text-muted">{m.sender_type === 'agent' ? 'Aria' : m.sender_type === 'user' ? 'Member' : 'Clinician'}</span>
+                          {m.content}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </Card>
           )}

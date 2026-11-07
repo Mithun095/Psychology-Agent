@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 from pymongo import ReturnDocument
 
 from app.models.profile import ProfileModel
-from app.services.brain import refresh_profile_narrative, normalize_region, default_region
+from app.services.brain import refresh_profile_narrative, normalize_region, default_region, risk_mention_window_days
 from app.utils.database import get_collection
 
 _MOOD_TREND_CAP = 50
@@ -125,6 +125,10 @@ async def _update_profile_after_turn(
     mood = brain_result.get("mood") or signals.get("mood", "neutral")
     valence = float(signals.get("mood_valence", 0.0) or 0.0)
     crisis = brain_result.get("crisis_level") or "none"
+    # "I'm safe right now" right after suicidal thoughts must not reset the risk chip to
+    # none: while ideation was mentioned within the window, the card stays at least medium.
+    if crisis in ("none", "low") and recent_risk_mentions(current, risk_mention_window_days()):
+        crisis = "medium"
     turn_summary = signals.get("summary", "")
 
     # Deterministic merges.

@@ -68,6 +68,12 @@ async def member(c, tok=None):
     return tok, sid
 
 
+async def chat_ws(c, ws_url, tok, sid):
+    """WebSocket URL with a single-use ticket (the server no longer accepts ?token=JWT)."""
+    t = (await c.post(BASE + "/api/v1/auth/ws-ticket", headers={"Authorization": f"Bearer {tok}"})).json()["ticket"]
+    return f"{ws_url}/api/v1/chat/ws/{sid}?ticket={t}"
+
+
 async def turn(ws, text):
     t = time.perf_counter()
     await ws.send(json.dumps({"content": text}))
@@ -100,7 +106,7 @@ async def main():
             for m in msgs:
                 # Fresh member only where history matters (first ideation mention).
                 tok, sid = await member(c, None if kind == "ideation_first" else shared)
-                async with websockets.connect(f"{ws_url}/api/v1/chat/ws/{sid}?token={tok}") as ws:
+                async with websockets.connect(await chat_ws(c, ws_url, tok, sid)) as ws:
                     if kind == "follow_up":
                         await turn(ws, "I've been stressed about work lately")
                     rows.append(await turn(ws, m))
@@ -113,7 +119,7 @@ async def main():
             print(kind, out["turns"][kind]["latency_s"], out["turns"][kind]["stages"])
         for conv in SESSIONS:
             tok, sid = await member(c, shared)
-            async with websockets.connect(f"{ws_url}/api/v1/chat/ws/{sid}?token={tok}") as ws:
+            async with websockets.connect(await chat_ws(c, ws_url, tok, sid)) as ws:
                 for m in conv:
                     await turn(ws, m)
                     await asyncio.sleep(20)

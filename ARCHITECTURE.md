@@ -104,7 +104,7 @@ internal network hop to secure.
 What happens when a user sends *"I've been overwhelmed at work and can't sleep"*:
 
 1. **Web → server.** The chat page holds an authenticated **WebSocket**
-   (`/api/v1/chat/ws/{session_id}?token=JWT`). The user message is sent over it (REST
+   (`/api/v1/chat/ws/{session_id}?ticket=T`, a 60s single-use ticket from `POST /api/v1/auth/ws-ticket`). The user message is sent over it (REST
    `POST /api/v1/chat/message` is the equivalent one-shot path).
 2. **Persist + guard.** The server saves the user message, checks the per-user rate
    limit, and — if a clinician has taken the session over — relays to them and stops

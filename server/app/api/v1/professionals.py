@@ -16,7 +16,7 @@ from app.api.deps import require_verified_professional
 from app.services import escalation as escalation_svc
 from app.services import professionals as prof_svc
 from app.services.auth import get_user_by_id
-from app.utils.security import decode_access_token
+from app.utils.security import redeem_ws_ticket
 from app.utils.websocket import manager
 
 router = APIRouter()
@@ -74,6 +74,12 @@ async def client_profile(user_id: str, pro: dict = Depends(require_verified_prof
     return await prof_svc.view_profile(pro, user_id)
 
 
+@router.get("/clients/{user_id}/sessions")
+async def client_sessions(user_id: str, pro: dict = Depends(require_verified_professional)):
+    """A client's conversations (transcript consent required)."""
+    return await prof_svc.list_client_sessions(pro, user_id)
+
+
 @router.get("/sessions/{session_id}/transcript")
 async def session_transcript(session_id: str, pro: dict = Depends(require_verified_professional)):
     """View a session transcript (consent or active claim required; logged)."""
@@ -94,15 +100,14 @@ async def send_session_message(
 async def professional_feed(websocket: WebSocket):
     """Real-time escalation feed for verified professionals.
 
-    Connect: ws://.../api/v1/professionals/ws?token=JWT
+    Connect: ws://.../api/v1/professionals/ws?ticket=<POST /auth/ws-ticket>
     """
-    token = websocket.query_params.get("token")
-    payload = decode_access_token(token) if token else None
-    if not payload:
+    uid = redeem_ws_ticket(websocket.query_params.get("ticket"))
+    if not uid:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    user = await get_user_by_id(payload.get("user_id", ""))
+    user = await get_user_by_id(uid)
     if (
         not user
         or not user.get("is_active", True)

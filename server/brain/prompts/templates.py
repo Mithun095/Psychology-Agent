@@ -332,6 +332,13 @@ def situation_lines(message: str, region: str) -> List[str]:
     return lines
 
 
+def top_crisis_lines(region: str = "india", n: int = 2) -> str:
+    """The first `n` helplines for a region, as markdown bullets (short follow-up form)."""
+    region = normalize_region(region)
+    resources = CRISIS_RESOURCES.get(region, CRISIS_RESOURCES["international"])
+    return "\n".join(f"- {name}: {_linkify_contact(contact)}" for name, contact in list(resources.items())[:n])
+
+
 def format_crisis_resources(region: str = "india") -> str:
     """Format crisis resources for a specific region (region is normalized here)."""
     region = normalize_region(region)
@@ -371,6 +378,17 @@ How are you feeling today?""",
 {coping_and_safety}
 
 Would you be willing to reach out to one of these helplines right now? They have trained counselors who can help in ways I can't. I'll still be here, but your safety comes first.""",
+
+    # Consecutive crisis turns: repeating the full block word for word reads as robotic
+    # (live test). Same safety content — emergency number, top helplines, a direct
+    # safety question — in a shorter, still-deterministic form.
+    "crisis_followup": """{opener}
+
+🚨 **If you're in immediate danger, call {emergency} now.**
+{situation}
+{top_lines}
+
+Are you somewhere safe right now, and is anyone with you? If you can, please call one of those numbers while we keep talking — you don't have to get through this moment alone.""",
 
     "escalation_gentle": """I've noticed you're going through something really significant. While I'm here to support you, I think it might be helpful to talk to a professional who can offer more specialized help.
 
