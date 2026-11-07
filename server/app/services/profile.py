@@ -12,6 +12,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
+from pymongo import ReturnDocument
+
 from app.models.profile import ProfileModel
 from app.services.brain import refresh_profile_narrative, normalize_region, default_region
 from app.utils.database import get_collection
@@ -57,13 +59,13 @@ async def record_risk_mention(user_id: str) -> None:
 
 async def get_or_create_profile(user_id: str) -> dict:
     """Return the user's profile card, creating an empty one if needed."""
-    profiles = get_collection("profiles")
-    doc = await profiles.find_one({"user_id": user_id})
-    if doc:
-        return _clean(doc)
-    new = ProfileModel(user_id=user_id)
-    await profiles.insert_one(new.model_dump(by_alias=True))
-    doc = await profiles.find_one({"user_id": user_id})
+    # One atomic upsert: concurrent first calls can't race into a DuplicateKeyError.
+    doc = await get_collection("profiles").find_one_and_update(
+        {"user_id": user_id},
+        {"$setOnInsert": ProfileModel(user_id=user_id).model_dump(by_alias=True)},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
     return _clean(doc)
 
 
