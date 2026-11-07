@@ -208,7 +208,7 @@ function ScreenerPicker({
         {screeners.map(s => {
           const lastResult = history.find(r => r.screener === s.id);
           return (
-            <div key={s.id} className="card group relative overflow-hidden p-6 cursor-pointer hover:shadow-lift transition-shadow"
+            <button type="button" key={s.id} className="card group relative w-full overflow-hidden p-6 text-left cursor-pointer hover:shadow-lift transition-shadow"
               onClick={() => onSelect(s)}>
               <div className="flex items-start justify-between">
                 <div>
@@ -235,7 +235,7 @@ function ScreenerPicker({
                 </div>
               )}
               <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-primary/0 via-primary/40 to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </div>
+            </button>
           );
         })}
       </div>

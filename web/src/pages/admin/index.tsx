@@ -40,7 +40,7 @@ export default function AdminDashboard() {
 
   const setVerified = async (p: User, verify: boolean) => {
     setBusyId(p.id);
-    try { await api.adminVerify(p.id, verify); await load(); }
+    try { await api.adminVerify(p.id, verify); await load(); api.adminMetrics().then(setMetrics).catch(() => {}); }
     catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not update verification'); }
     finally { setBusyId(''); }
   };

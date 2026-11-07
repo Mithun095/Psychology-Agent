@@ -58,9 +58,13 @@ export default function ProfilePage() {
     finally { setLoading(false); }
   }, []);
 
+  // Actions surface failures in the page banner instead of an unhandled rejection.
+  const fail = (e: unknown) => setLoadError(e instanceof Error ? e.message : 'Something went wrong — please try again.');
+
   const saveRegion = async (region: string) => {
     setSavingRegion(true);
     try { const p = await api.setRegion(region); setProfile(p); }
+    catch (e) { fail(e); }
     finally { setSavingRegion(false); }
   };
 
@@ -68,6 +72,7 @@ export default function ProfilePage() {
     if (!pickMood) return;
     setLogging(true);
     try { const entry = await api.logMood(pickMood, moodNote); setJournal(j => [entry, ...j]); setPickMood(''); setMoodNote(''); }
+    catch (e) { fail(e); }
     finally { setLogging(false); }
   };
 
@@ -86,10 +91,12 @@ export default function ProfilePage() {
       const sc = [scope.profile && 'profile', scope.transcript && 'transcript'].filter(Boolean) as string[];
       const t = await api.createShareToken({ scope: sc.length ? sc : ['profile'], ttl_hours: 24 });
       setToken({ token: t.token, expires_at: t.expires_at });
-    } finally { setBusy(false); }
+    } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
-  const revoke = async (id: string) => { await api.revokeConsent(id); setConsents(c => c.filter(x => x.id !== id)); };
+  const revoke = async (id: string) => {
+    try { await api.revokeConsent(id); setConsents(c => c.filter(x => x.id !== id)); } catch (e) { fail(e); }
+  };
   const deleteAccount = async () => {
     if (!window.confirm('Permanently delete your account and all your data? This cannot be undone.')) return;
     // Sign out only once the data is really gone — a failed delete must not look like success.
