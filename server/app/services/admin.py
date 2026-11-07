@@ -11,6 +11,7 @@ from typing import List, Optional
 
 from bson import ObjectId
 from fastapi import HTTPException, status
+from pymongo.errors import DuplicateKeyError
 
 from app.models.user import UserRole
 from app.utils.database import get_collection
@@ -46,6 +47,17 @@ async def bootstrap_admin(username: str) -> dict:
     user = await users.find_one({"username": username})
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    # Persisted one-shot marker: stays closed even if every admin later deletes
+    # their account, and the unique _id makes concurrent bootstraps race-safe.
+    try:
+        await get_collection("meta").insert_one({"_id": "admin_bootstrap", "user_id": str(user["_id"]),
+                                                 "at": datetime.utcnow()})
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An admin already exists; bootstrap is disabled.",
+        )
 
     await users.update_one(
         {"_id": user["_id"]},
