@@ -20,7 +20,7 @@ import re
 from typing import List, Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
-from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
+from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, BaseMessage
 
 from core.config import settings
 from core.llm import get_llm
@@ -69,6 +69,9 @@ judge it on these axes:
 - preserve care: NEVER remove or soften a suggestion of professional support, a
   helpline, or coping resources that the draft already contains — the triage agent
   decided the level of care, and your revision must keep it intact.
+- continuity: details from the earlier conversation or the user's profile (names, events,
+  sleep, a breakup...) are REAL context the user shared — referencing them is good, not a
+  hallucination. Only flag specifics that appear nowhere in the context you are given.
 
 If the draft is good on all axes, set approved=true and leave revised_reply empty.
 If anything is off, set approved=false, list the issues briefly, and write revised_reply:
@@ -158,10 +161,20 @@ def _latest_user(messages: Sequence[BaseMessage]) -> str:
     return ""
 
 
-def _critic_prompt(draft: str, analysis: Analysis, messages: Sequence[BaseMessage]) -> str:
+def _critic_prompt(draft: str, analysis: Analysis, messages: Sequence[BaseMessage],
+                   profile_context: str = "") -> str:
     s = analysis.signals
+    # Without earlier turns the critic flagged real, previously-shared details as invented
+    # and stripped them (live test: sleep, a breakup, a sister's wedding).
+    earlier = [m for m in messages if isinstance(m, (HumanMessage, AIMessage))]
+    if earlier and isinstance(earlier[-1], HumanMessage):
+        earlier = earlier[:-1]
+    convo = "\n".join(f"{'User' if isinstance(m, HumanMessage) else 'Assistant'}: {m.content}"
+                      for m in earlier[-6:])
     return (
-        f"User's latest message:\n{_latest_user(messages)}\n\n"
+        (f"What you know about this user (profile):\n{profile_context}\n\n" if profile_context else "")
+        + (f"Earlier conversation:\n{convo}\n\n" if convo else "")
+        + f"User's latest message:\n{_latest_user(messages)}\n\n"
         f"Detected (for context only — do not echo): mood={s.mood}, intent={s.intent}, "
         f"risk={analysis.safety.risk_level.value}, "
         f"care_stage={analysis.safety.escalation_stage or 'none'}, "
@@ -174,13 +187,14 @@ async def review(
     draft: str,
     analysis: Analysis,
     messages: Sequence[BaseMessage],
+    profile_context: str = "",
 ) -> Critique:
     """Run the critic over a drafted reply. Fails open (approves) on error."""
     try:
         with trace.label("critic"):
             return await get_llm().astructured(
                 [SystemMessage(content=_CRITIC_SYS),
-                 HumanMessage(content=_critic_prompt(draft, analysis, messages))],
+                 HumanMessage(content=_critic_prompt(draft, analysis, messages, profile_context))],
                 Critique,
                 model=settings.groq_critic_model,
                 # groq_critic_model is a verbose reasoner (long <think> block before the
@@ -196,6 +210,7 @@ async def finalize(
     draft: str,
     analysis: Analysis,
     messages: Sequence[BaseMessage],
+    profile_context: str = "",
 ) -> str:
     """Critique a draft and return the final reply (revised if the critic objected). Includes a bounded revise loop."""
     if not settings.enable_critic or not draft:
@@ -206,7 +221,7 @@ async def finalize(
     for attempt in range(max_revisions + 1):
         try:
             verdict = await asyncio.wait_for(
-                review(current_draft, analysis, messages),
+                review(current_draft, analysis, messages, profile_context),
                 timeout=settings.critic_timeout_seconds,
             )
         except asyncio.TimeoutError:
