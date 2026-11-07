@@ -6,6 +6,7 @@ import * as api from '../../lib/api';
 import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
 import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 import { RichText } from '../../components/RichText';
+import { enablePush } from '../../lib/push';
 
 // Queue priority: graduated ideation flags (low/medium) sit below real escalations.
 const PRIO = ['low', 'medium', 'high'];
@@ -38,6 +39,39 @@ export default function ProDashboard() {
   const [redeem, setRedeem] = useState('');
   const [note, setNote] = useState('');
   const [feedDown, setFeedDown] = useState(false);
+  // Guaranteed handoff: on-call status, live alerts until acked/claimed, device push.
+  const [availability, setAvailability] = useState<api.Availability>('available');
+  const [alerts, setAlerts] = useState<Record<string, { esc: Escalation; step: number }>>({});
+  const [pushOn, setPushOn] = useState(false);
+  useEffect(() => { api.getMyAvailability().then(r => setAvailability(r.availability)).catch(() => {}); }, []);
+  const changeAvailability = async (a: api.Availability) => {
+    try { setAvailability((await api.setMyAvailability(a)).availability); } catch { setNote('Could not update your status'); }
+  };
+  const turnOnPush = async () => {
+    try { const ok = await enablePush(); setPushOn(ok); if (!ok) setNote('Alerts on this device are blocked or unsupported by the browser.'); }
+    catch { setNote('Could not enable alerts on this device'); }
+  };
+  // Short beep every 10 s while any alert is unanswered (Web Audio, no asset).
+  useEffect(() => {
+    if (Object.keys(alerts).length === 0) return;
+    const beep = () => {
+      try {
+        const ctx = new AudioContext(); const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.4); o.onended = () => ctx.close();
+      } catch { /* autoplay blocked until the page is clicked */ }
+    };
+    beep();
+    const t = setInterval(beep, 10000);
+    return () => clearInterval(t);
+  }, [alerts]);
+  const ack = async (esc: Escalation) => {
+    try {
+      const updated = await api.ackEscalation(esc.id);
+      setEscalations(p => p.map(e => e.id === esc.id ? updated : e));
+      setAlerts(a => { const n = { ...a }; delete n[esc.id]; return n; });
+    } catch (e) { setNote(e instanceof Error ? e.message : 'Could not acknowledge'); }
+  };
   const wsRef = useRef<WebSocket | null>(null);
   const selRef = useRef<Selection>(null);
   selRef.current = sel;
@@ -83,9 +117,15 @@ export default function ProDashboard() {
     socket.onmessage = (ev) => {
       let d: Record<string, unknown>; try { d = JSON.parse(ev.data); } catch { return; }
       if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
+      else if (d.type === 'escalation_alert') {
+        const item = d.item as Escalation;
+        if (!item.acked_at && item.status === 'open') setAlerts(a => ({ ...a, [item.id]: { esc: item, step: Number(d.step) || 1 } }));
+      }
       else if (d.type === 'escalation') {
         const item = d.item as Escalation;
-        setEscalations(p => item.status === 'closed' ? p.filter(e => e.id !== item.id) : [item, ...p.filter(e => e.id !== item.id)]);
+        const gone = ['closed', 'expired', 'dismissed'].includes(item.status);
+        if (gone || item.acked_at || item.status !== 'open') setAlerts(a => { const n = { ...a }; delete n[item.id]; return n; });
+        setEscalations(p => gone ? p.filter(e => e.id !== item.id) : [item, ...p.filter(e => e.id !== item.id)]);
         // The brief arrives a moment after the alert: refresh the open detail panel too.
         setSel(cur => (cur?.kind === 'escalation' && cur.esc.id === item.id ? { kind: 'escalation', esc: item } : cur));
       }
@@ -170,12 +210,36 @@ export default function ProDashboard() {
           <span className="eyebrow">Clinician dashboard</span>
           <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">People who need you</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Your on-call status" value={availability} onChange={e => changeAvailability(e.target.value as api.Availability)}
+            className="field h-10 w-36">
+            <option value="available">Available</option>
+            <option value="busy">Busy</option>
+            <option value="away">Away</option>
+          </select>
+          {!pushOn && <Button variant="outline" size="sm" onClick={turnOnPush}>Enable alerts on this device</Button>}
           <Input value={redeem} onChange={e => setRedeem(e.target.value)} placeholder="Redeem share code" className="h-10 w-48" />
           <Button variant="outline" size="sm" onClick={doRedeem}>Redeem</Button>
         </div>
       </div>
 
+      {Object.values(alerts).map(({ esc, step }) => (
+        <Banner key={esc.id} tone="signal" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <strong>{(esc.priority || 'high').toUpperCase()} — a member needs a counsellor now.</strong>{' '}
+              {esc.reason}
+              <span className="block text-[12px] opacity-80">
+                Alert step {step}{esc.ladder_started_at ? ` · waiting since ${new Date(esc.ladder_started_at).toLocaleTimeString()}` : ''}
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => ack(esc)}>I&apos;m on it</Button>
+              <Button size="sm" variant="danger" onClick={() => { openEscalation(esc); claim(esc); }}>Join now</Button>
+            </div>
+          </div>
+        </Banner>
+      ))}
       {note && <Banner tone="info" className="mb-4">{note}</Banner>}
 
       <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
@@ -258,6 +322,7 @@ export default function ProDashboard() {
                   <div className="text-[11px] text-muted">status: {sel.esc.status}</div>
                 </div>
                 <div className="flex gap-2">
+                  {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)}>I&apos;m on it</Button>}
                   {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)}>Take over</Button>}
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)}>Hand back to Aria</Button>}
                 </div>

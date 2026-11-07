@@ -97,14 +97,22 @@ export interface Escalation {
   session_id: string;
   user_id: string;
   reason: string;
-  status: 'open' | 'claimed' | 'closed';
+  status: 'open' | 'claimed' | 'closed' | 'expired' | 'dismissed';
   // low: first mention of suicidal thoughts · medium: second · high: escalated
   priority?: 'low' | 'medium' | 'high';
   mention_count?: number;
   brief?: string;  // clinician-facing referral summary (markdown)
   claimed_by?: string | null;
   created_at: string;
+  // Acknowledgement ladder (guaranteed handoff)
+  acked_at?: string | null;
+  acked_by?: string | null;
+  ladder_step?: number;
+  ladder_started_at?: string | null;
+  fallback_shown_at?: string | null;
+  sla_breached?: boolean;
 }
+export type Availability = 'available' | 'busy' | 'away';
 
 export interface Client {
   user_id: string;
@@ -271,6 +279,15 @@ export function redeemShareToken(token: string): Promise<Consent> {
 // ---------------------------------------------------------------- professionals
 export function getEscalations(): Promise<Escalation[]> { return request('/api/v1/professionals/escalations'); }
 export function claimEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/claim`, { method: 'POST', body: {} }); }
+export function ackEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/ack`, { method: 'POST', body: {} }); }
+export function getMyAvailability(): Promise<{ availability: Availability }> { return request('/api/v1/professionals/me/availability'); }
+export function setMyAvailability(availability: Availability): Promise<{ availability: Availability }> {
+  return request('/api/v1/professionals/me/availability', { method: 'PUT', body: { availability } });
+}
+export function getVapidKey(): Promise<{ key: string | null }> { return request('/api/v1/push/vapid-public-key'); }
+export function savePushSubscription(sub: PushSubscriptionJSON): Promise<unknown> {
+  return request('/api/v1/push/subscriptions', { method: 'POST', body: sub });
+}
 export function closeEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/close`, { method: 'POST', body: {} }); }
 export function getClients(): Promise<Client[]> { return request('/api/v1/professionals/clients'); }
 export function getClientProfile(userId: string): Promise<Profile> { return request(`/api/v1/professionals/clients/${userId}/profile`); }
