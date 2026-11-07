@@ -86,11 +86,10 @@ def _parse_json_object(text: str) -> dict:
     t = re.sub(r"<think>.*?</think>", "", t, flags=re.DOTALL).strip()
     t = re.sub(r"^```(?:json)?", "", t).strip()
     t = re.sub(r"```$", "", t).strip()
-    m = re.search(r"\{.*\}", t, re.DOTALL)
-    if m:
-        t = m.group(0)
+    start = t.find("{")
     try:
-        return json.loads(t)
+        # raw_decode stops at the end of the first object, so trailing "(see {x})" is ignored.
+        return json.JSONDecoder().raw_decode(t, start if start >= 0 else 0)[0]
     except Exception:
         return {}
 
