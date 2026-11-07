@@ -18,13 +18,14 @@ export default function Landing() {
   const { user, loading, startAnonymous } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => { if (!loading && user) router.replace(homeForRole(user.role)); }, [loading, user, router]);
 
   const start = async () => {
     setBusy(true);
     try { await startAnonymous('Guest'); router.push('/chat'); }
-    catch { setBusy(false); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not start — please try again.'); setBusy(false); }
   };
 
   return (
@@ -55,6 +56,7 @@ export default function Landing() {
               <Button size="lg" onClick={start} disabled={busy}>{busy ? 'Opening a space…' : 'Start talking — no sign-up'}</Button>
               <Link href="/register"><Button size="lg" variant="outline">Create an account</Button></Link>
             </div>
+            {error && <p role="alert" className="mt-3 text-[13px] text-signal">{error}</p>}
             <p className="mt-4 text-[13px] text-muted">
               Private by default · Anonymous if you want · A human when it matters
             </p>
