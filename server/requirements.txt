@@ -37,3 +37,4 @@ rank-bm25>=0.2.2              # sparse BM25 retrieval for hybrid RAG
 datasets>=2.14.0
 pandas>=2.0.0
 kaggle>=1.5.0
+pywebpush>=2.0
