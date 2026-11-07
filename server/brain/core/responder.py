@@ -160,6 +160,10 @@ def start_retrieval(latest: str, user_id: Optional[str]) -> dict:
             asyncio.to_thread(memory_store.retrieve_memories, user_id, latest))
     if RAG_AVAILABLE and settings.enable_rag and latest:
         tasks["rag"] = asyncio.create_task(asyncio.to_thread(get_rag_context, latest))
+    # Crisis-template / redirect / replan turns never await these; mark any error as
+    # retrieved so it isn't logged as "Task exception was never retrieved".
+    for t in tasks.values():
+        t.add_done_callback(lambda t: t.cancelled() or t.exception())
     return tasks
 
 
