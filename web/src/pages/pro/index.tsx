@@ -228,7 +228,7 @@ export default function ProDashboard() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <strong>{(esc.priority || 'high').toUpperCase()} — a member needs a counsellor now.</strong>{' '}
-              {esc.reason}
+              {esc.reason === 'immediate_human' ? 'Imminent risk or repeated suicidal thoughts.' : esc.reason}
               <span className="block text-[12px] opacity-80">
                 Alert step {step}{esc.ladder_started_at ? ` · waiting since ${new Date(esc.ladder_started_at).toLocaleTimeString()}` : ''}
               </span>
