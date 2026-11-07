@@ -60,6 +60,9 @@ async def book(user_id: str, professional_id: str, preferred_date: datetime, not
     if not prof or prof.get("role") != UserRole.PROFESSIONAL.value or not prof.get("is_verified"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clinician not found or not verified")
 
+    # Only link the member's OWN conversation (don't store another user's session id).
+    if session_id and not await get_collection("sessions").find_one({"session_id": session_id, "user_id": user_id}):
+        session_id = None
     appts = get_collection("appointments")
     appt = AppointmentModel(user_id=user_id, professional_id=professional_id, preferred_date=preferred_date,
                             note=note.strip()[:500], session_id=session_id)

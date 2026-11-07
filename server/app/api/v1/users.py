@@ -108,7 +108,10 @@ async def update_my_profile(
     
     update_data = {}
     if display_name is not None:
-        update_data["display_name"] = display_name[:100]
+        display_name = display_name.strip()
+        if not display_name or len(display_name) > 100:
+            raise HTTPException(status_code=422, detail="Display name must be 1-100 characters")
+        update_data["display_name"] = display_name
     if avatar_url is not None:
         update_data["avatar_url"] = avatar_url[:500]
     
