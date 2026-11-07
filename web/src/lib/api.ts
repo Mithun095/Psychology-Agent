@@ -266,6 +266,9 @@ export function claimEscalation(id: string): Promise<Escalation> { return reques
 export function closeEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/close`, { method: 'POST', body: {} }); }
 export function getClients(): Promise<Client[]> { return request('/api/v1/professionals/clients'); }
 export function getClientProfile(userId: string): Promise<Profile> { return request(`/api/v1/professionals/clients/${userId}/profile`); }
+export function getClientSessions(userId: string): Promise<{ session_id: string; created_at: string; message_count: number }[]> {
+  return request(`/api/v1/professionals/clients/${userId}/sessions`);
+}
 export function getTranscript(sessionId: string): Promise<{ session_id: string; user_id: string; messages: ChatMessage[] }> {
   return request(`/api/v1/professionals/sessions/${sessionId}/transcript`);
 }

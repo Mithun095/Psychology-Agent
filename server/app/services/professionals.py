@@ -113,6 +113,20 @@ async def view_transcript(professional: dict, session_id: str) -> dict:
     return {"session_id": session_id, "user_id": owner_id, "messages": messages}
 
 
+async def list_client_sessions(professional: dict, user_id: str) -> List[dict]:
+    """A consenting client's conversations (transcript scope required) — the entry point
+    to view_transcript, which re-checks consent and logs each read."""
+    if not await consent_svc.has_consent(user_id, professional["id"], SCOPE_TRANSCRIPT):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="No consent to view this client's conversations")
+    cursor = get_collection("sessions").find(
+        {"user_id": user_id, "message_count": {"$gt": 0}},
+        {"session_id": 1, "created_at": 1, "message_count": 1},
+    ).sort("created_at", -1).limit(20)
+    return [{"session_id": s["session_id"], "created_at": s.get("created_at"),
+             "message_count": s.get("message_count", 0)} for s in await cursor.to_list(length=20)]
+
+
 async def send_message(professional: dict, session_id: str, content: str) -> dict:
     """Professional replies in a session they've taken over; pushes to the user live."""
     session = await get_session(session_id)

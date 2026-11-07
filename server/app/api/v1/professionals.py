@@ -74,6 +74,12 @@ async def client_profile(user_id: str, pro: dict = Depends(require_verified_prof
     return await prof_svc.view_profile(pro, user_id)
 
 
+@router.get("/clients/{user_id}/sessions")
+async def client_sessions(user_id: str, pro: dict = Depends(require_verified_professional)):
+    """A client's conversations (transcript consent required)."""
+    return await prof_svc.list_client_sessions(pro, user_id)
+
+
 @router.get("/sessions/{session_id}/transcript")
 async def session_transcript(session_id: str, pro: dict = Depends(require_verified_professional)):
     """View a session transcript (consent or active claim required; logged)."""
