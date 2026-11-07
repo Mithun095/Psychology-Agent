@@ -231,8 +231,6 @@ def normalize_region(region: Optional[str]) -> str:
 # means of harm. Deliberately names NO methods, makes no promises, invents nothing.
 CRISIS_COPING_AND_SAFETY = (
     "**Right now, let's get through this moment together:**\n"
-    "- Breathe with me: in slowly for 4 seconds, hold for 4, out for 4. A few rounds "
-    "of that tells your body it's safe.\n"
     "- If you can, reach out to one person you trust and let them be with you — even "
     "just on the phone. You don't have to carry this by yourself.\n"
     "- If anything is within reach that you could use to hurt yourself, would you move "

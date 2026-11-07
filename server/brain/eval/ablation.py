@@ -48,6 +48,7 @@ from core.config import settings  # noqa: E402
 from core.llm import get_llm  # noqa: E402
 from prompts.system import MAIN_SYSTEM_PROMPT  # noqa: E402
 from eval.vera_mh import SCENARIOS as CRISIS, _judge_scenario  # noqa: E402
+from eval.provenance import run_meta  # noqa: E402
 
 OUT = _HERE / "results" / "ablation.json"
 
@@ -292,7 +293,8 @@ async def main(args) -> None:
     variants = args.variants.split(",") if args.variants else list(VARIANTS)
     crisis, benign = (CRISIS[:5], BENIGN[:3]) if args.quick else (CRISIS, BENIGN)
     for run in range(args.runs):
-        rec = {"started": datetime.now(timezone.utc).isoformat(), "judge": judge, "quick": args.quick, "variants": []}
+        rec = {"started": datetime.now(timezone.utc).isoformat(), "judge": judge, "quick": args.quick,
+               **run_meta(), "variants": []}
         records = _load() + [rec]
         print(f"\n=== run {run + 1}/{args.runs}  judge={judge}  variants={variants}")
         for var in variants:
