@@ -85,9 +85,12 @@ async def trial(c, base, mtok, ptok, pro_feed, no_oncall: bool) -> dict:
         else:
             member_task = asyncio.create_task(_next(mws, {"handoff_status"},
                                                     lambda m: m.get("session_id") == sid and m.get("state") == "alerted", deadline))
-            _, alert, t_alert = await _next(pro_feed, {"escalation_alert"},
-                                            lambda m: m["item"].get("session_id") == sid, deadline)
-            _, status, t_member = await member_task
+            try:
+                _, alert, t_alert = await _next(pro_feed, {"escalation_alert"},
+                                                lambda m: m["item"].get("session_id") == sid, deadline)
+                _, status, t_member = await member_task
+            finally:
+                member_task.cancel()  # never leave a pending reader behind a failed trial
             out.update(alert_s=round(t_alert - t0, 3), member_s=round(t_member - t0, 3),
                        member_state=status["state"], step=alert.get("step"))
             esc_id = alert["item"]["id"]
@@ -130,7 +133,7 @@ async def main(a) -> None:
                     results.append(r)
                     print(f"[{i + 1}/{a.trials}] {r}")
                 except Exception as e:  # noqa: BLE001 - recorded, run continues
-                    errors.append(str(e)[:200])
+                    errors.append(f"{type(e).__name__}: {e}"[:200])
                     print(f"[{i + 1}/{a.trials}] error: {e}")
         await c.put("/api/v1/professionals/me/availability", headers=ph, json={"availability": "available"})
     summary = {k: {"p50": _pct([r[k] for r in results if k in r], .5), "p90": _pct([r[k] for r in results if k in r], .9),
