@@ -40,7 +40,7 @@ def calls(monkeypatch, tmp_path):
 
 
 def _today():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return gemini.quota_day()
 
 
 def test_budget_blocks_at_limit(calls):
@@ -85,3 +85,10 @@ def test_client_forces_ipv4(calls, monkeypatch):
     asyncio.run(gemini.generate_json("s", "p", usage_file=calls["usage"], daily_limit=20))
     pool = seen["transport"]._pool
     assert pool._local_address == "0.0.0.0"
+
+
+def test_quota_day_rolls_over_at_midnight_pacific():
+    from datetime import datetime, timezone
+    before = datetime(2026, 11, 9, 7, 59, tzinfo=timezone.utc)   # 23:59 PST, Nov 8
+    after = datetime(2026, 11, 9, 8, 1, tzinfo=timezone.utc)     # 00:01 PST, Nov 9
+    assert gemini.quota_day(before) == "2026-11-08" and gemini.quota_day(after) == "2026-11-09"

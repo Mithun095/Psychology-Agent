@@ -33,8 +33,14 @@ def _key() -> str:
     return key
 
 
+def quota_day(now: datetime | None = None) -> str:
+    """Google's free-tier daily quota resets at midnight Pacific time, not UTC."""
+    from zoneinfo import ZoneInfo
+    return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
+
+
 def _spend_one(usage_file: Path, daily_limit: int) -> None:
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = quota_day()
     usage = json.loads(usage_file.read_text()) if usage_file.exists() else {}
     if usage.get(today, 0) >= daily_limit:
         raise QuotaExhausted(f"Gemini budget used ({usage[today]}/{daily_limit} today); resume tomorrow")
