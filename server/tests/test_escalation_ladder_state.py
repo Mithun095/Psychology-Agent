@@ -8,6 +8,13 @@ from app.services import escalation as svc
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(autouse=True)
+def _no_kick(monkeypatch):
+    # These tests assert raw ladder state; the real first-step kick (a background
+    # handoff.advance) would race them and move ladder_step 0 -> 1.
+    monkeypatch.setattr(svc, "_kick_ladder", lambda _id: None)
+
+
 async def test_insert_starts_ladder(db):
     item, changed = await svc.create_escalation("s1", "u1", priority="high")
     doc = await db["escalations"].find_one({"session_id": "s1"})
