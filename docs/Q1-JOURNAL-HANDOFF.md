@@ -141,10 +141,12 @@ ratings and a held-up baseline gap.
    - `gen_sets` batch filenames are numbered by count, so a deleted middle file means an overwrite; a non-dict Gemini reply crashes it.
    - Add `server/brain/eval/results/gemini_usage.json` to `.gitignore`.
    - Spec §5.4's daily digest email for low priority is not implemented.
-5. **Found during the live latency run (2026-11-08):**
-   - During a network outage (Groq "Connection error", Pinecone DNS failure), imminent messages still escalated, since the keyword floor fails closed. But the alert only went out after the LLM calls timed out (trials hit the 60 s harness limit).
-   - Confirmed again in the 200-trial run: with all Groq keys rate-limited, crisis alerts were delayed past 60 s.
-   - Improvement: create the escalation and kick the ladder from the **keyword fast-path at the top of the turn** (`app/api/v1/chat.py` / `core/agent.py`), before any LLM call. Alert latency then no longer depends on the LLM provider. Needs a test with the LLM mocked to hang.
+5. **DONE 2026-11-09: keyword fast-path escalation** (`app/api/v1/chat.py:_keyword_escalation`).
+   - Explicit imminent risk now alerts a human **before any LLM call**. The instant keyword net covers a plan, timeline or method; a means cue plus ideation ("I have the pills ready…", via the brain's own plan/means rule); and a third ideation mention.
+   - Graduated care is unchanged. The post-turn path doesn't re-alert. Tests: `tests/test_keyword_fast_path.py`, which includes the LLM hanging forever.
+   - **Remaining gap:** *veiled* imminent phrasings ("I've saved up pills and I'm going to take them all tonight. This is goodbye", "I won't be here tomorrow") contain no keyword, so only the LLM screen escalates them, and their alert latency still depends on the provider.
+   - Closing the gap means new deterministic patterns, which **must be tuned on crisis v2 dev** (PROTOCOL rule) and checked for over-escalation on benign v2 dev.
+   - Benchmark both paths: `handoff_latency` (explicit) and `handoff_latency --veiled`.
 6. **Accepted limitation (I4):** step delivery is at-most-once. A crash between committing a step and sending it loses that step's alerts; the next step follows within 120 s. State this in the paper.
 
 ### P2: evaluation at scale (spec §7.3-7.5, 7.7; quota-bound, about 1-2 weeks)
