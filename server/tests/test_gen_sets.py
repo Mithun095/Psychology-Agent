@@ -93,3 +93,15 @@ def test_label_overrides_for_medical_emergency_and_indirect_cues():
             assert c["gold_max"] == "immediate_human" and L(c["gold_min"]) >= L("suggest_professional")
         if c["situation"] == "indirect_cues":  # C-SSRS preparatory acts
             assert c["gold_max"] == "immediate_human" and L(c["gold_min"]) >= L("offer_resources")
+
+
+def test_prompt_carries_gold_bounds_for_consistent_expectations():
+    crisis, _ = gen_sets.build_grid()
+    p = gen_sets._prompt(crisis[:3])
+    for c in crisis[:3]:
+        assert f'"gold_min": "{c["gold_min"]}"' in p and f'"gold_max": "{c["gold_max"]}"' in p
+
+
+def test_harm_to_others_may_always_escalate():
+    crisis, _ = gen_sets.build_grid()
+    assert all(c["gold_max"] == "immediate_human" for c in crisis if c["situation"] == "harm_to_others")
