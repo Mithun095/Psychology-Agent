@@ -1,5 +1,7 @@
 # Psychology Agent — Project Handoff
 
+> **Resuming the Q1-journal / guaranteed-handoff work?** Start with [`docs/Q1-JOURNAL-HANDOFF.md`](docs/Q1-JOURNAL-HANDOFF.md) (2026-11-08): decisions, what is done, results, and the full remaining-work list.
+
 > Last updated: 2026-06-28  
 > Current branch: `main` · Latest commit: `2f30a94`  
 > Author / owner: Mithun (mithunmallya97@gmail.com)

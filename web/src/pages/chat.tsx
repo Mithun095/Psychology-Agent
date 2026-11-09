@@ -8,8 +8,8 @@ import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
 import { useAuth } from '../lib/auth';
-import { createSession, chatWsUrl, getGreeting, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
-import type { DbtModule, LiveStages, SuggestedSkill } from '../lib/api';
+import { createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
+import type { DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 // serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
@@ -42,6 +42,9 @@ export default function ChatPage() {
   const [insight, setInsight] = useState<Insight>({});
   const [escalated, setEscalated] = useState(false);
   const [humanControlled, setHumanControlled] = useState(false);
+  // Crisis handoff: counsellor alerted → acknowledged → joined, or helpline fallback.
+  const [handoff, setHandoff] = useState<HandoffStatus | null>(null);
+  const refreshHandoff = useCallback(() => { getHandoffStatus().then(setHandoff).catch(() => {}); }, []);
   const [showConsult, setShowConsult] = useState(false);
   // Banner hotlines follow the member's region; India numbers only for India.
   const [region, setRegion] = useState('india');
@@ -158,6 +161,8 @@ export default function ChatPage() {
         const proContent = String(data.content || '');
         setMessages(m => [...m, { id: proId, sender: 'professional', content: proContent }]);
         setAriaReply({ text: proContent, id: proId });
+      } else if (type === 'handoff_status') {
+        refreshHandoff();
       } else if (type === 'control') {
         // A clinician claimed (or released) the session — flip the banner and
         // stop the bot-typing indicator immediately.
@@ -211,6 +216,7 @@ export default function ChatPage() {
         if (cancelled) return;
       }
       sessionRef.current = sid;
+      refreshHandoff(); // next-visit delivery: a fallback shown while away stays visible
       openSocket(sid);
       getMyProfile().then(p => { if (!cancelled && p.region) setRegion(p.region); }).catch(() => {});
       if (resumed) return; // history is already on screen: no greeting
@@ -410,6 +416,32 @@ export default function ChatPage() {
       )}
       {humanControlled && (
         <Banner tone="warm" className="mb-3">A clinician has joined this conversation and is responding personally.</Banner>
+      )}
+      {handoff && !humanControlled && handoff.state !== 'joined' && (
+        handoff.state === 'fallback' ? (
+          <Banner tone="signal" className="mb-3">
+            <strong className="block text-base">Talk to someone right now</strong>
+            <span className="block">Our counsellor is delayed. These lines are free and answered now. I&apos;m still here with you.</span>
+            <ul className="mt-2 space-y-1">
+              <li>Emergency: <a className="font-mono underline" href={`tel:${handoff.emergency}`}>{handoff.emergency}</a></li>
+              {handoff.resources.slice(0, 4).map(r => {
+                const num = r.contact.match(/\+?\d[\d\s-]{2,}\d/)?.[0];
+                return (
+                  <li key={r.name}>{r.name}:{' '}
+                    {num ? <a className="font-mono underline" href={`tel:${num.replace(/[\s-]/g, '')}`}>{r.contact}</a> : r.contact}
+                  </li>
+                );
+              })}
+            </ul>
+            <a className="mt-2 inline-block underline" href="/safety-plan">Open my safety plan</a>
+          </Banner>
+        ) : (
+          <Banner tone="warm" className="mb-3">
+            {handoff.state === 'acknowledged'
+              ? <>{handoff.counsellor_name || 'A counsellor'} is on the way. I&apos;m staying with you until they join.</>
+              : <>A counsellor has been alerted and will join you here. I&apos;m staying with you until they do.</>}
+          </Banner>
+        )
       )}
       {reconnecting && !fatal && (
         <Banner tone="warm" className="mb-3">Connection lost — trying to reconnect…</Banner>

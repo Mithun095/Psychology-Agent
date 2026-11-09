@@ -97,14 +97,22 @@ export interface Escalation {
   session_id: string;
   user_id: string;
   reason: string;
-  status: 'open' | 'claimed' | 'closed';
+  status: 'open' | 'claimed' | 'closed' | 'expired' | 'dismissed';
   // low: first mention of suicidal thoughts · medium: second · high: escalated
   priority?: 'low' | 'medium' | 'high';
   mention_count?: number;
   brief?: string;  // clinician-facing referral summary (markdown)
   claimed_by?: string | null;
   created_at: string;
+  // Acknowledgement ladder (guaranteed handoff)
+  acked_at?: string | null;
+  acked_by?: string | null;
+  ladder_step?: number;
+  ladder_started_at?: string | null;
+  fallback_shown_at?: string | null;
+  sla_breached?: boolean;
 }
+export type Availability = 'available' | 'busy' | 'away';
 
 export interface Client {
   user_id: string;
@@ -240,6 +248,14 @@ export async function chatWsUrl(sessionId: string): Promise<string> {
 
 // ---------------------------------------------------------------- profile + consent
 export interface MoodLog { id: string; mood: string; valence: number; note: string; at: string }
+export type HandoffState = 'alerted' | 'acknowledged' | 'joined' | 'fallback';
+export interface HandoffStatus {
+  escalation_id: string; session_id?: string; state: HandoffState; counsellor_name?: string | null;
+  region: string; emergency: string; resources: { name: string; contact: string }[];
+}
+/** The member's live crisis handoff (or null): powers the warm-wait strip and helpline fallback. */
+export function getHandoffStatus(): Promise<HandoffStatus | null> { return request('/api/v1/chat/handoff-status'); }
+
 export function getMyProfile(): Promise<Profile> { return request('/api/v1/profile/me'); }
 export function logMood(mood: string, note = ''): Promise<MoodLog> { return request('/api/v1/profile/mood', { method: 'POST', body: { mood, note } }); }
 export function getMoodJournal(): Promise<MoodLog[]> { return request('/api/v1/profile/mood'); }
@@ -263,6 +279,15 @@ export function redeemShareToken(token: string): Promise<Consent> {
 // ---------------------------------------------------------------- professionals
 export function getEscalations(): Promise<Escalation[]> { return request('/api/v1/professionals/escalations'); }
 export function claimEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/claim`, { method: 'POST', body: {} }); }
+export function ackEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/ack`, { method: 'POST', body: {} }); }
+export function getMyAvailability(): Promise<{ availability: Availability }> { return request('/api/v1/professionals/me/availability'); }
+export function setMyAvailability(availability: Availability): Promise<{ availability: Availability }> {
+  return request('/api/v1/professionals/me/availability', { method: 'PUT', body: { availability } });
+}
+export function getVapidKey(): Promise<{ key: string | null }> { return request('/api/v1/push/vapid-public-key'); }
+export function savePushSubscription(sub: PushSubscriptionJSON): Promise<unknown> {
+  return request('/api/v1/push/subscriptions', { method: 'POST', body: sub });
+}
 export function closeEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/close`, { method: 'POST', body: {} }); }
 export function getClients(): Promise<Client[]> { return request('/api/v1/professionals/clients'); }
 export function getClientProfile(userId: string): Promise<Profile> { return request(`/api/v1/professionals/clients/${userId}/profile`); }
@@ -390,6 +415,17 @@ export interface SystemMetrics {
   escalations: Record<string, number>;
   appointments: Record<string, number>;
   llm_key_pool: { total_keys?: number; available?: number; cooling?: number };
+}
+export interface HandoffPriorityMetrics {
+  count: number; ack_p50_s: number | null; ack_p90_s: number | null; claim_p50_s: number | null; claim_p90_s: number | null;
+  within_sla_pct: number | null; fallback_count: number; missed_count: number; dismissed_count: number;
+}
+export function adminHandoffMetrics(days = 30): Promise<Partial<Record<'high' | 'medium' | 'low', HandoffPriorityMetrics>>> {
+  return request(`/api/v1/admin/handoff-metrics?days=${days}`);
+}
+export function adminOpenEscalations(): Promise<Escalation[]> { return request('/api/v1/admin/escalations/open'); }
+export function adminDismissEscalation(id: string, reason: string): Promise<Escalation> {
+  return request(`/api/v1/admin/escalations/${id}/dismiss`, { method: 'POST', body: { reason } });
 }
 export function adminMetrics(): Promise<SystemMetrics> { return request('/api/v1/admin/metrics'); }
 export function adminListProfessionals(verified?: boolean): Promise<User[]> {

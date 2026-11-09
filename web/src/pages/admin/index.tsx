@@ -24,6 +24,19 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [handoff, setHandoff] = useState<Awaited<ReturnType<typeof api.adminHandoffMetrics>>>({});
+  const [openEsc, setOpenEsc] = useState<api.Escalation[]>([]);
+  const loadHandoff = useCallback(() => {
+    api.adminHandoffMetrics().then(setHandoff).catch(() => {});
+    api.adminOpenEscalations().then(setOpenEsc).catch(() => {});
+  }, []);
+  useEffect(() => { loadHandoff(); }, [loadHandoff]);
+  const dismiss = async (id: string) => {
+    const reason = window.prompt('Why dismiss this escalation? (e.g. duplicate, test)');
+    if (!reason) return;
+    try { await api.adminDismissEscalation(id, reason); loadHandoff(); } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not dismiss'); }
+  };
+  const secs = (v: number | null | undefined) => (v == null ? '—' : v < 120 ? `${v}s` : `${Math.round(v / 60)}m`);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,6 +70,33 @@ export default function AdminDashboard() {
         <p className="mt-1 text-[14px] text-muted">Only verified clinicians can see escalations or any client data. Verify with care.</p>
       </div>
 
+      {handoff.high && (
+        <div className="mb-7">
+          <span className="eyebrow mb-2 block">Crisis handoff · high priority · last 30 days</span>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            <Stat label="Escalations" value={handoff.high.count} />
+            <Stat label="Ack p50 / p90" value={`${secs(handoff.high.ack_p50_s)} / ${secs(handoff.high.ack_p90_s)}`} />
+            <Stat label="Joined p50" value={secs(handoff.high.claim_p50_s)} />
+            <Stat label="Acked ≤ 60 s" value={handoff.high.within_sla_pct == null ? '—' : `${handoff.high.within_sla_pct}%`} />
+            <Stat label="Helpline fallbacks" value={handoff.high.fallback_count} />
+            <Stat label="Missed" value={handoff.high.missed_count} />
+            <Stat label="Dismissed" value={handoff.high.dismissed_count} />
+          </div>
+        </div>
+      )}
+      {openEsc.length > 0 && (
+        <div className="mb-7">
+          <span className="eyebrow mb-2 block">Unclaimed escalations</span>
+          <div className="space-y-2">
+            {openEsc.map(e => (
+              <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-[13px]">
+                <span><span className="font-mono">session · {e.session_id.slice(-6)}</span> · {e.priority} · {new Date(e.created_at).toLocaleString()}</span>
+                <Button size="sm" variant="outline" onClick={() => dismiss(e.id)}>Dismiss</Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {metrics && (
         <div className="mb-7">
           <div className="mb-2 flex items-center justify-between">

@@ -79,3 +79,33 @@ async def verify_professional(user_id: str, _admin: dict = Depends(require_admin
 async def unverify_professional(user_id: str, _admin: dict = Depends(require_admin)):
     """Revoke a professional's verification."""
     return await set_professional_verified(user_id, False)
+
+
+class DismissRequest(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=300)
+
+
+@router.post("/escalations/{escalation_id}/dismiss")
+async def dismiss_escalation(escalation_id: str, body: DismissRequest, admin: dict = Depends(require_admin)):
+    """Close an unclaimed escalation (duplicate / test). Reported separately from missed handoffs."""
+    from app.services import escalation as escalation_svc
+    from app.utils.websocket import manager
+    item = await escalation_svc.dismiss_escalation(escalation_id, admin["id"], body.reason)
+    await manager.notify_professionals({"type": "escalation", "item": item})
+    return item
+
+
+@router.get("/handoff-metrics")
+async def get_handoff_metrics(days: int = 30, _admin: dict = Depends(require_admin)):
+    """Time-to-ack / time-to-claim / SLA / fallback / missed, per priority, last `days` days."""
+    from datetime import datetime, timedelta
+    from app.services.handoff_metrics import handoff_metrics
+    end = datetime.utcnow()
+    return await handoff_metrics(end - timedelta(days=max(1, min(days, 365))), end + timedelta(minutes=1))
+
+
+@router.get("/escalations/open")
+async def open_escalations(_admin: dict = Depends(require_admin)):
+    """Unclaimed open escalations (admins may dismiss duplicates / tests)."""
+    from app.services import escalation as escalation_svc
+    return await escalation_svc.list_escalations("open")

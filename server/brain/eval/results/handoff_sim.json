@@ -1,0 +1,410 @@
+{
+ "git_sha": "afa3fcf103bcf7fba1ec4138a64d129bebab37c2",
+ "date": "2026-11-07T21:07:50.223464+00:00",
+ "models": {
+  "groq_fast_model": "openai/gpt-oss-20b",
+  "groq_model": "openai/gpt-oss-20b",
+  "groq_reasoning_model": "openai/gpt-oss-120b",
+  "groq_simple_model": "openai/gpt-oss-20b",
+  "groq_triage_model": "openai/gpt-oss-20b",
+  "groq_critic_model": "qwen/qwen3.8-27b",
+  "groq_guard_model": "openai/gpt-oss-safeguard-20b"
+ },
+ "ladder": {
+  "ack_s": 60,
+  "fallback_s": 180,
+  "realert_s": 120,
+  "expire_s": 1800,
+  "ack_claim_s": 180,
+  "medium_admin_s": 900
+ },
+ "scenarios": {
+  "thin_988": {
+   "config": {
+    "n_counsellors": 2,
+    "p_available": 0.5,
+    "p_busy": 0.5,
+    "p_dashboard": 0.5,
+    "notice_p": 0.8,
+    "response_mu": 3.5553480614894135,
+    "response_sigma": 0.8,
+    "n": 10000,
+    "seed": 7
+   },
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 63.57,
+    "acked_pct": 36.43,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 34.0,
+    "ack_p90_s": 94.4,
+    "human_contact_p50_s": 34.0,
+    "human_contact_p90_s": 94.4
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 6.11,
+    "acked_pct": 93.89,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 37.0,
+    "ack_p90_s": 106.5,
+    "human_contact_p50_s": 37.0,
+    "human_contact_p90_s": 106.5
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 94.09,
+    "helpline_first_pct": 16.52,
+    "ack_p50_s": 36.4,
+    "ack_p90_s": 105.5,
+    "human_contact_p50_s": 32.6,
+    "human_contact_p90_s": 91.6
+   }
+  },
+  "thin_glasner": {
+   "config": {
+    "n_counsellors": 2,
+    "p_available": 0.5,
+    "p_busy": 0.5,
+    "p_dashboard": 0.5,
+    "notice_p": 0.8,
+    "response_mu": 6.074814499476309,
+    "response_sigma": 0.9332136315408605,
+    "n": 10000,
+    "seed": 7
+   },
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 65.74,
+    "acked_pct": 34.26,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 391.2,
+    "ack_p90_s": 1083.3,
+    "human_contact_p50_s": 391.2,
+    "human_contact_p90_s": 1083.3
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 6.06,
+    "acked_pct": 93.94,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 280.1,
+    "ack_p90_s": 532.2,
+    "human_contact_p50_s": 280.1,
+    "human_contact_p90_s": 532.2
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 94.07,
+    "helpline_first_pct": 69.7,
+    "ack_p50_s": 274.1,
+    "ack_p90_s": 529.9,
+    "human_contact_p50_s": 190.3,
+    "human_contact_p90_s": 243.9
+   }
+  },
+  "typical_988": {
+   "config": {
+    "n_counsellors": 4,
+    "p_available": 0.7,
+    "p_busy": 0.5,
+    "p_dashboard": 0.5,
+    "notice_p": 0.8,
+    "response_mu": 3.5553480614894135,
+    "response_sigma": 0.8,
+    "n": 10000,
+    "seed": 7
+   },
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 26.84,
+    "acked_pct": 73.16,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 27.4,
+    "ack_p90_s": 75.6,
+    "human_contact_p50_s": 27.4,
+    "human_contact_p90_s": 75.6
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.08,
+    "acked_pct": 99.92,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 22.0,
+    "ack_p90_s": 61.1,
+    "human_contact_p50_s": 22.0,
+    "human_contact_p90_s": 61.1
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 99.92,
+    "helpline_first_pct": 0.39,
+    "ack_p50_s": 22.0,
+    "ack_p90_s": 62.1,
+    "human_contact_p50_s": 21.9,
+    "human_contact_p90_s": 61.6
+   }
+  },
+  "typical_glasner": {
+   "config": {
+    "n_counsellors": 4,
+    "p_available": 0.7,
+    "p_busy": 0.5,
+    "p_dashboard": 0.5,
+    "notice_p": 0.8,
+    "response_mu": 6.074814499476309,
+    "response_sigma": 0.9332136315408605,
+    "n": 10000,
+    "seed": 7
+   },
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 29.34,
+    "acked_pct": 70.66,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 315.3,
+    "ack_p90_s": 919.9,
+    "human_contact_p50_s": 315.3,
+    "human_contact_p90_s": 919.9
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.05,
+    "acked_pct": 99.95,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 184.7,
+    "ack_p90_s": 342.0,
+    "human_contact_p50_s": 184.7,
+    "human_contact_p90_s": 342.0
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 99.97,
+    "helpline_first_pct": 36.63,
+    "ack_p50_s": 186.5,
+    "ack_p90_s": 338.1,
+    "human_contact_p50_s": 184.2,
+    "human_contact_p90_s": 232.2
+   }
+  },
+  "well_staffed_988": {
+   "config": {
+    "n_counsellors": 8,
+    "p_available": 0.8,
+    "p_busy": 0.5,
+    "p_dashboard": 0.5,
+    "notice_p": 0.8,
+    "response_mu": 3.5553480614894135,
+    "response_sigma": 0.8,
+    "n": 10000,
+    "seed": 7
+   },
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 4.17,
+    "acked_pct": 95.83,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 20.0,
+    "ack_p90_s": 50.1,
+    "human_contact_p50_s": 20.0,
+    "human_contact_p90_s": 50.1
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 100.0,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 14.1,
+    "ack_p90_s": 27.9,
+    "human_contact_p50_s": 14.1,
+    "human_contact_p90_s": 27.9
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 100.0,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 14.1,
+    "ack_p90_s": 27.9,
+    "human_contact_p50_s": 14.1,
+    "human_contact_p90_s": 27.9
+   }
+  },
+  "well_staffed_glasner": {
+   "config": {
+    "n_counsellors": 8,
+    "p_available": 0.8,
+    "p_busy": 0.5,
+    "p_dashboard": 0.5,
+    "notice_p": 0.8,
+    "response_mu": 6.074814499476309,
+    "response_sigma": 0.9332136315408605,
+    "n": 10000,
+    "seed": 7
+   },
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 5.37,
+    "acked_pct": 94.63,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 223.5,
+    "ack_p90_s": 622.5,
+    "human_contact_p50_s": 223.5,
+    "human_contact_p90_s": 622.5
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 100.0,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 132.2,
+    "ack_p90_s": 227.8,
+    "human_contact_p50_s": 132.2,
+    "human_contact_p90_s": 227.8
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 100.0,
+    "helpline_first_pct": 11.88,
+    "ack_p50_s": 132.6,
+    "ack_p90_s": 227.5,
+    "human_contact_p50_s": 132.6,
+    "human_contact_p90_s": 205.7
+   }
+  }
+ },
+ "notice_sweep": {
+  "0.5": {
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 48.23,
+    "acked_pct": 51.77,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 343.6,
+    "ack_p90_s": 1000.6,
+    "human_contact_p50_s": 343.6,
+    "human_contact_p90_s": 1000.6
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.05,
+    "acked_pct": 99.95,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 236.9,
+    "ack_p90_s": 450.6,
+    "human_contact_p50_s": 236.9,
+    "human_contact_p90_s": 450.6
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 99.93,
+    "helpline_first_pct": 52.96,
+    "ack_p50_s": 234.6,
+    "ack_p90_s": 446.3,
+    "human_contact_p50_s": 197.4,
+    "human_contact_p90_s": 245.0
+   }
+  },
+  "0.7": {
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 34.53,
+    "acked_pct": 65.47,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 324.7,
+    "ack_p90_s": 936.6,
+    "human_contact_p50_s": 324.7,
+    "human_contact_p90_s": 936.6
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.07,
+    "acked_pct": 99.93,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 200.4,
+    "ack_p90_s": 363.5,
+    "human_contact_p50_s": 200.4,
+    "human_contact_p90_s": 363.5
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 99.95,
+    "helpline_first_pct": 42.31,
+    "ack_p50_s": 200.8,
+    "ack_p90_s": 362.3,
+    "human_contact_p50_s": 189.8,
+    "human_contact_p90_s": 236.3
+   }
+  },
+  "0.9": {
+   "broadcast": {
+    "policy": "broadcast",
+    "n": 10000,
+    "missed_pct": 24.15,
+    "acked_pct": 75.85,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 303.1,
+    "ack_p90_s": 904.4,
+    "human_contact_p50_s": 303.1,
+    "human_contact_p90_s": 904.4
+   },
+   "ladder": {
+    "policy": "ladder",
+    "n": 10000,
+    "missed_pct": 0.06,
+    "acked_pct": 99.94,
+    "helpline_first_pct": 0.0,
+    "ack_p50_s": 173.8,
+    "ack_p90_s": 313.3,
+    "human_contact_p50_s": 173.8,
+    "human_contact_p90_s": 313.3
+   },
+   "ladder_fallback": {
+    "policy": "ladder_fallback",
+    "n": 10000,
+    "missed_pct": 0.0,
+    "acked_pct": 99.94,
+    "helpline_first_pct": 32.61,
+    "ack_p50_s": 176.6,
+    "ack_p90_s": 316.5,
+    "human_contact_p50_s": 175.4,
+    "human_contact_p90_s": 228.9
+   }
+  }
+ },
+ "sources": {
+  "988": "SAMHSA 988 Lifeline performance metrics (2024): ~32-40 s average speed to answer",
+  "glasner": "Glasner et al., JMIR Formative Research 2026;e106118: clinician outreach 11.2 +/- 13.2 min"
+ }
+}

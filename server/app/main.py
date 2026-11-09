@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.config import settings
-from app.api.v1 import auth, chat, users, appointments, admin, profile, consent, professionals, screeners, safety_plan, safety, skills
+from app.api.v1 import auth, chat, users, appointments, admin, profile, consent, professionals, screeners, safety_plan, safety, skills, push
 from app.utils.database import connect_to_mongo, close_mongo_connection
 from app.utils.utc_json import UTCJSONResponse
 
@@ -78,9 +78,13 @@ async def lifespan(app: FastAPI):
 
     from core.background import spawn  # brain/ is on sys.path by now (see app.services.brain)
     spawn(_warm_retrieval(), "retrieval warmup")
+    # Handoff ladder: re-alert / fallback / expiry for open escalations (restart-safe).
+    from app.services.handoff import run_sweeper
+    sweeper = asyncio.create_task(run_sweeper())
     yield
     # Shutdown
     print("👋 Shutting down Psychology Backend...")
+    sweeper.cancel()
     await close_mongo_connection()
     print("✅ Closed MongoDB connection")
 
@@ -132,6 +136,7 @@ async def health_check():
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["Users"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Chat"])
+app.include_router(push.router, prefix="/api/v1/push", tags=["Push"])
 app.include_router(appointments.router, prefix="/api/v1/appointments", tags=["Appointments"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 app.include_router(profile.router, prefix="/api/v1/profile", tags=["Profile"])

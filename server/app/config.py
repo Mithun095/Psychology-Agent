@@ -47,6 +47,18 @@ class Settings(BaseSettings):
     ]
     
     # App Settings
+    # Handoff alerts (app/services/alerts.py). Push needs VAPID keys (generate with
+    # `vapid --gen`); email needs SMTP. Unset = that channel is skipped.
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_SUBJECT: str = "mailto:admin@example.com"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    PUBLIC_WEB_URL: str = "http://localhost:3000"
+
     APP_NAME: str = "Psychology Agent"
     API_V1_PREFIX: str = "/api/v1"
 

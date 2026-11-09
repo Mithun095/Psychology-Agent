@@ -44,7 +44,33 @@ async def claim(escalation_id: str, pro: dict = Depends(require_verified_profess
         {"type": "control", "human_controlled": True, "session_id": escalation.get("session_id")},
         escalation.get("user_id"),
     )
+    from app.services.handoff import notify_member
+    await notify_member(escalation, "joined")
     # Other clinicians' queues must flip to "claimed" now, not on their next reconnect.
+    await manager.notify_professionals({"type": "escalation", "item": escalation})
+    return escalation
+
+
+class AvailabilityRequest(BaseModel):
+    availability: str = Field(..., pattern="^(available|busy|away)$")
+
+
+@router.put("/me/availability")
+async def set_my_availability(body: AvailabilityRequest, pro: dict = Depends(require_verified_professional)):
+    """On-call status: available (alerted first), busy (alerted from step 2), away (never)."""
+    await prof_svc.set_availability(pro["id"], body.availability)
+    return {"availability": body.availability}
+
+
+@router.get("/me/availability")
+async def get_my_availability(pro: dict = Depends(require_verified_professional)):
+    return {"availability": pro.get("availability") or "busy"}  # never set = busy (not on call)
+
+
+@router.post("/escalations/{escalation_id}/ack")
+async def ack(escalation_id: str, pro: dict = Depends(require_verified_professional)):
+    """"I'm on it": stop the alert ladder and tell the member a counsellor is coming."""
+    escalation = await escalation_svc.ack_escalation(escalation_id, pro["id"])
     await manager.notify_professionals({"type": "escalation", "item": escalation})
     return escalation
 
