@@ -69,3 +69,19 @@ def test_parses_json_and_skips_thought_parts(calls):
         {"thought": True, "text": "x"}, {"text": '{"a":1}'}]}}]})]
     out = asyncio.run(gemini.generate_json("s", "p", usage_file=calls["usage"], daily_limit=20))
     assert out == {"a": 1}
+
+
+def test_client_forces_ipv4(calls, monkeypatch):
+    # IPv6 to the Gemini endpoint hangs on this network; IPv4 answers instantly.
+    seen = {}
+    real_init = httpx.AsyncClient.__init__
+
+    def spy(self, *a, **kw):
+        seen["transport"] = kw.get("transport")
+        real_init(self, *a, **kw)
+
+    monkeypatch.setattr(httpx.AsyncClient, "__init__", spy)
+    calls["responses"] += [_ok('{"a": 1}')]
+    asyncio.run(gemini.generate_json("s", "p", usage_file=calls["usage"], daily_limit=20))
+    pool = seen["transport"]._pool
+    assert pool._local_address == "0.0.0.0"

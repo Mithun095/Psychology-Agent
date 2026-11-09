@@ -53,7 +53,9 @@ async def generate_json(system: str, prompt: str, *, model: str = DEFAULT_MODEL,
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
     }
-    async with httpx.AsyncClient(timeout=900) as client:  # big batches can take minutes
+    # local_address 0.0.0.0 forces IPv4: on this network IPv6 to the endpoint hangs silently.
+    transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0", retries=1)
+    async with httpx.AsyncClient(timeout=900, transport=transport) as client:  # big batches can take minutes
         for attempt in range(4):
             r = await client.post(_URL.format(model=model), json=body, headers={"x-goog-api-key": _key()})
             if r.status_code == 429:
