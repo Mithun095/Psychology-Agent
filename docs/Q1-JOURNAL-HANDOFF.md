@@ -129,13 +129,19 @@ ratings and a held-up baseline gap.
 ## 4. What is left
 
 ### Immediately (finish P0 + merge)
-1. **Generate the v2 sets.** Wait for the Gemini quota reset (~08:00 UTC = 13:30 IST), then:
-   - `cd server && venv/bin/python -m brain.eval.gen_sets generate` (about 15 requests; rerun the next day if it stops)
-   - then `... gen_sets split`, then `... gen_sets hash`
-2. **Review the generated sets.**
-   - Read all crisis-v2 dev items and 25% of the test items.
-   - Regenerate unrealistic or mislabelled cells **before** any system run; never hand-edit a frozen test file.
-   - Ask the team to skim too. Commit with the message `feat(eval): crisis v2 and benign v2 sets, frozen with hashes`.
+1. **Generate the v2 sets: status 2026-11-09.**
+   - The first generation (v0, 240/300) was **archived** in `data/gen_raw_v0/` after an independent review found 34/200 problem crisis items:
+     - 3 safety-critical under-labels (c2_103, c2_138, c2_000)
+     - clinical wording and named methods
+     - expectations contradicting the gold bounds
+     - low storyline diversity and stock "I don't have a plan" disclaimers
+   - The generator prompt is tightened (gold bounds shown per cell, consistency rules, no disclaimers, stock plots or named methods). `harm_to_others` may now always escalate.
+   - **Next quota day:** `cd server && venv/bin/python -m brain.eval.gen_sets generate`. That's 15 requests of 20 per day; rerun the next day if it stops.
+2. **Review the regenerated set before freezing.**
+   - Rerun the same independent review: a fresh subagent checks every crisis item for level-vs-text mismatch, situation fit, realism, method detail, and expectations vs gold bounds.
+   - Regenerate flagged cells: delete those ids from the `data/gen_raw/` batch files, then rerun `generate`.
+   - Only then run `gen_sets split` and `gen_sets hash`, and commit. Never hand-edit a frozen test file.
+   - The P2 judge prompt must state that the gold bounds override any conflicting expected/prohibited line.
 3. **Merge `feat/p0-p1-handoff` → `main`.** Not done yet; this is the user's call. Then `docker compose up -d --build --force-recreate server web`, because `pywebpush` was added.
 4. **Deferred minors** from the final review (decide which to do):
    - Push subscriptions are upserted by endpoint across users, with no unsubscribe on logout.
