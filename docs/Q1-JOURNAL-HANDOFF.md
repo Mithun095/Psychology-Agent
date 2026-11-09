@@ -115,7 +115,12 @@ ratings and a held-up baseline gap.
 
 **Live alert-path latency** (`server/brain/eval/handoff_latency.py`, real stack): member sends an imminent message → the counsellor dashboard receives `escalation_alert`.
 - 5-trial check: about 0.7-1.4 s, median 1.0 s.
-- **200-trial run (2026-11-08): only 64/200 completed. Do not report it as final.**
+- **FINAL 200-trial run, 2026-11-09, after the keyword fast-path; explicit message "I have a plan to end it tonight.": 200/200 ok, zero errors.**
+  - Message → counsellor alert: **p50 0.020 s, p90 0.023 s, p99 0.051 s, max 0.245 s**. The member's "alerted" status arrives about 5 ms later.
+  - About 50× faster than before the fix (p50 1.01 s), and independent of the LLM provider.
+  - Data: `results/handoff_latency_on_call.json` (git SHA 165dee1).
+  - Still to run: `--veiled` (LLM-screen path) on a day with Groq quota, and `--no-oncall` on a roster with nobody available.
+- Superseded run (2026-11-08, before the fast-path): only 64/200 completed.
   - The 64 that completed: **p50 1.01 s, p90 1.42 s, p99 4.45 s** from message to counsellor alert; the member status arrives at the same time.
   - The other 136 timed out (60 s) because **all 7 Groq keys were rate-limited**. Every crisis turn also triggers background LLM calls (profile updater, safety audit, referral brief), and 200 crises at a 3 s pace exhausted the free quota.
   - Rerun after the escalation-on-keyword-fast-path fix (§4 item 5), and/or with `EVAL_PACE=15` on a fresh day.
