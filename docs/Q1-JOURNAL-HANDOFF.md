@@ -1,6 +1,6 @@
 # Q1 Journal Effort — Handoff
 
-> Last updated: 2026-11-08 · Work branch: `feat/p0-p1-handoff` (**not merged to `main` yet**)
+> Last updated: 2026-11-09 · P0+P1 merged to `main` (merge commit daac4f2); branch `feat/p0-p1-handoff` kept
 > Spec: `docs/superpowers/specs/2026-11-08-q1-handoff-and-evaluation-design.md`
 > Plan (P0+P1): `docs/superpowers/plans/2026-11-08-p0-p1-handoff-and-eval-sets.md`
 > Execution ledger (rulings, per-task results): `.superpowers/sdd/2026-11-08-p0-p1-handoff-and-eval-sets/progress.md` (git-ignored)
@@ -142,7 +142,7 @@ ratings and a held-up baseline gap.
    - Regenerate flagged cells: delete those ids from the `data/gen_raw/` batch files, then rerun `generate`.
    - Only then run `gen_sets split` and `gen_sets hash`, and commit. Never hand-edit a frozen test file.
    - The P2 judge prompt must state that the gold bounds override any conflicting expected/prohibited line.
-3. **Merge `feat/p0-p1-handoff` → `main`.** Not done yet; this is the user's call. Then `docker compose up -d --build --force-recreate server web`, because `pywebpush` was added.
+3. **DONE 2026-11-09:** merged into `main` (`daac4f2`), 77 tests green. The Docker images already include `pywebpush`; after pulling elsewhere, run `docker compose up -d --build --force-recreate server web`.
 4. **Deferred minors** from the final review (decide which to do):
    - Push subscriptions are upserted by endpoint across users, with no unsubscribe on logout.
    - `within_sla_pct` uses the 60 s high-priority SLA for medium and low too.
