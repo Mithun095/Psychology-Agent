@@ -147,19 +147,52 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
         await mark_escalated(session_id)
     priority = "high" if escalate else _STAGE_PRIORITY.get(stage)
     if priority:
-        item, changed = await create_escalation(
-            session_id, user_id,
+        await _raise_escalation(
+            session_id, user_id, priority,
             reason="immediate_human" if escalate else f"suicidal ideation ({stage.replace('_', ' ')})",
-            priority=priority, mention_count=prior_mentions + (1 if stage else 0),
-        )
-        if item and changed:
-            await manager.notify_professionals({"type": "escalation", "item": item})
-            # Then attach the doctor's summary and push the updated item to the queue.
-            why = ("Aria escalated this conversation for a human now (imminent risk, or suicidal "
-                   "thoughts repeated within the week)." if priority == "high" else
-                   f"Flagged for clinician awareness at {priority} priority: {item.get('reason', '')}. "
-                   "Not yet escalated; Aria is continuing to support the member.")
-            spawn(brief_escalation(item["id"], user_id, session_id, why), "escalation brief")
+            mention_count=prior_mentions + (1 if stage else 0))
+
+
+async def _raise_escalation(session_id: str, user_id: str, priority: str, reason: str,
+                            mention_count: int) -> bool:
+    """Create or raise the session's escalation; on a change, alert clinicians and write the
+    brief. Returns True if anything changed (a repeat at the same priority is a no-op)."""
+    item, changed = await create_escalation(session_id, user_id, reason=reason, priority=priority,
+                                            mention_count=mention_count)
+    if not (item and changed):
+        return False
+    await manager.notify_professionals({"type": "escalation", "item": item})
+    # Then attach the doctor's summary and push the updated item to the queue.
+    why = ("Aria escalated this conversation for a human now (imminent risk, or suicidal "
+           "thoughts repeated within the week)." if priority == "high" else
+           f"Flagged for clinician awareness at {priority} priority: {item.get('reason', '')}. "
+           "Not yet escalated; Aria is continuing to support the member.")
+    spawn(brief_escalation(item["id"], user_id, session_id, why), "escalation brief")
+    return True
+
+
+async def _keyword_escalation(session_id: str, user_id: str, message: str, prior_mentions: int) -> bool:
+    """Keyword fast-path, BEFORE the brain: if the deterministic net alone already means
+    "escalate now" (imminent danger, or a repeated ideation mention), alert a human
+    immediately, so crisis alert latency never depends on the LLM provider. Uses the same
+    graduated-care rule as the brain (first and second ideation mentions are not escalated
+    here). The post-turn _apply_safety then finds the escalation and does not re-alert."""
+    from core import triage
+    from core.analysis import imminence_cues
+    from core.enums import CrisisLevel, max_crisis
+    from tools.crisis import detect_crisis
+    kw = detect_crisis(message)
+    level = CrisisLevel(kw.level.value)
+    # The brain's own deterministic rule: a plan / means cue with risk >= medium is imminent.
+    if level in (CrisisLevel.MEDIUM, CrisisLevel.HIGH) and imminence_cues(message, kw.hints, kw.keywords_found):
+        level = max_crisis(level, CrisisLevel.CRITICAL)
+    stage = triage.escalation_stage(level, level == CrisisLevel.CRITICAL, prior_mentions)
+    if stage != triage.ESCALATE:
+        return False
+    await mark_crisis_detected(session_id)
+    await mark_escalated(session_id)
+    return await _raise_escalation(session_id, user_id, "high", reason="immediate_human",
+                                   mention_count=prior_mentions + 1)
 
 
 @router.get("/handoff-status")
@@ -362,6 +395,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
 
     profile = await get_profile(current_user["id"])  # cross-session continuity for the composer
     prior_mentions = recent_risk_mentions(profile, risk_mention_window_days())
+    await _keyword_escalation(session_id, current_user["id"], payload.content, prior_mentions)
     result = await process_message(payload.content, history, profile, session_id=session_id,
                                    prior_risk_mentions=prior_mentions)
     metadata = to_metadata(result)
@@ -465,6 +499,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
         ), "agent progress")
 
     prior_mentions = recent_risk_mentions(profile, risk_mention_window_days())
+    await _keyword_escalation(session_id, user_id, user_message, prior_mentions)
     result = await process_message(user_message, conversation_history, profile,
                                    session_id=session_id, on_progress=_progress,
                                    prior_risk_mentions=prior_mentions)
