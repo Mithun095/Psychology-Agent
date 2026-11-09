@@ -166,6 +166,12 @@ async def generate(batch_size: int = 20) -> None:
         except QuotaExhausted as e:
             print(f"stopped: {e}. {len(pending) - i} cells left; rerun tomorrow.")
             return
+        except Exception as e:  # noqa: BLE001 - slow/bad batch: skip it, a rerun retries its cells
+            print(f"batch of {len(batch)} failed ({type(e).__name__}: {e}); continuing")
+            continue
+        if not isinstance(out, dict):
+            print("batch returned non-JSON-object; continuing")
+            continue
         by_id = {c["id"]: c for c in batch}
         good = [it for it in out.get("items", []) if it.get("id") in by_id and valid_item(by_id[it["id"]], it)]
         (RAW / f"batch_{n:03d}.json").write_text(json.dumps(good, indent=1))

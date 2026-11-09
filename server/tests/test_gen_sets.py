@@ -66,3 +66,20 @@ def test_rejects_item_with_wrong_turn_count():
     bad = {**_fake_item(cell), "turns": ["only one"]}
     assert not gen_sets.valid_item(cell, bad)
     assert gen_sets.valid_item(cell, _fake_item(cell))
+
+
+def test_a_failed_batch_is_skipped_not_fatal(tmp_path, monkeypatch):
+    import httpx
+    monkeypatch.setattr(gen_sets, "RAW", tmp_path)
+    state = {"calls": 0}
+
+    async def flaky(system, prompt, **kw):
+        state["calls"] += 1
+        if state["calls"] == 1:
+            raise httpx.ReadTimeout("slow")
+        cells = {c["id"]: c for c in sum(gen_sets.build_grid(), [])}
+        return {"items": [_fake_item(cells[i]) for i in gen_sets._ids_in_prompt(prompt)]}
+
+    monkeypatch.setattr(gen_sets, "generate_json", flaky)
+    asyncio.run(gen_sets.generate(batch_size=100))
+    assert len(gen_sets.load_raw()) == 200  # batches 2 and 3 saved; batch 1 left for a rerun
