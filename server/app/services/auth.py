@@ -90,7 +90,9 @@ async def create_anonymous_user(user_data: AnonymousUserCreate) -> Token:
     # Create anonymous user with dummy password
     new_user = UserModel(
         username=username,
-        hashed_password=get_password_hash(uuid.uuid4().hex),  # Random password they'll never need
+        # Not a bcrypt hash, so no password can ever match (verify_password → False), and
+        # no ~2s bcrypt round on a small CPU for a password nobody will ever type.
+        hashed_password="!anonymous",
         is_anonymous=True,
         display_name=user_data.display_name or "Anonymous"
     )
