@@ -152,15 +152,11 @@ def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
 async def refresh_profile_narrative(
     old_summary: str,
     old_key_facts: List[str],
-    user_message: str,
-    assistant_message: str,
-    turn_summary: str = "",
+    exchanges: List[Dict[str, Any]],
     old_facts: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Run the Profile Updater agent over the latest exchange (narrative fields + typed facts)."""
-    delta = await _refresh_profile(
-        old_summary, old_key_facts, user_message, assistant_message, turn_summary, old_facts
-    )
+    """Run the Profile Updater agent over a batch of recent exchanges (narrative + typed facts)."""
+    delta = await _refresh_profile(old_summary, old_key_facts, exchanges, old_facts)
     return {
         "rolling_summary": delta.rolling_summary,
         "key_facts": delta.key_facts,

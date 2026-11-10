@@ -42,6 +42,7 @@ class ProfileModel(BaseModel):
     risk_mentions: List[datetime] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+    narrative_updated_at: Optional[datetime] = None  # last LLM refresh of summary/key facts
 
     class Config:
         populate_by_name = True
