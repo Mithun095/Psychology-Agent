@@ -157,7 +157,9 @@ export default function ProfilePage() {
               <p className="mt-3 max-w-[68ch] text-[16px] leading-relaxed text-ink-2">
                 {profile?.rolling_summary || 'Nothing yet. After a few messages, a quiet summary of what you’re going through will appear here.'}
               </p>
-              <p className="mt-4 text-[13px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? `, updated ${new Date(profile.updated_at.endsWith('Z') ? profile.updated_at : profile.updated_at + 'Z').toLocaleString()}` : ''}</p>
+              <p className="mt-4 text-[13px] text-muted">
+                Built from {profile?.turn_count ?? 0} messages. Aria refreshes this summary every few messages and whenever you start a new chat.
+              </p>
             </Card>
 
             <Card className="p-6">

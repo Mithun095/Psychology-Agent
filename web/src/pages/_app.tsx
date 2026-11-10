@@ -18,7 +18,7 @@ const TITLES: Record<string, string> = {
   '/screeners': 'Check-in',
   '/safety-plan': 'Your safety plan',
   '/skills': 'Skills',
-  '/appointments': 'Sessions',
+  '/appointments': 'Appointments',
   '/pro': 'Clinician dashboard',
   '/admin': 'Admin',
   '/404': 'Page not found',

@@ -15,7 +15,7 @@ const NAV: NavItem[] = [
   { href: '/screeners', label: 'Check-in', roles: ['user', 'professional'] },
   { href: '/safety-plan', label: 'Safety Plan', roles: ['user', 'professional'] },
   { href: '/skills', label: 'Skills', roles: ['user', 'professional'] },
-  { href: '/appointments', label: 'Sessions', roles: ['user'] },
+  { href: '/appointments', label: 'Appointments', roles: ['user'] },
   { href: '/pro', label: 'Dashboard', roles: ['professional'] },
   { href: '/admin', label: 'Admin', roles: ['admin'] },
 ];
