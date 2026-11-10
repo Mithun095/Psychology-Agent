@@ -10,14 +10,24 @@ import { enablePush } from '../../lib/push';
 
 // Queue priority: graduated ideation flags (low/medium) sit below real escalations.
 const PRIO = ['low', 'medium', 'high'];
-const PRIO_TONE = { low: 'neutral', medium: 'warm', high: 'signal' } as const;
+// Priority is always shown as words; colour only reinforces it (signal stays crisis-only).
+const PRIO_TONE = { low: 'mind', medium: 'warm', high: 'signal' } as const;
+const PRIO_LABEL = { low: 'Low priority', medium: 'Medium priority', high: 'High priority' } as const;
+const STATUS_TONE = { open: 'neutral', claimed: 'warm', closed: 'ok', expired: 'neutral', dismissed: 'neutral' } as const;
+const STATUS_LABEL = { open: 'Waiting', claimed: 'With a clinician', closed: 'Handed back', expired: 'Expired', dismissed: 'Dismissed' } as const;
+const APPT_LABEL: Record<Appointment['status'], string> = { requested: 'Requested', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled' };
+const TINTS = ['bg-tint-sage', 'bg-tint-peach', 'bg-tint-ochre', 'bg-tint-sky'];
+function Initial({ name }: { name: string }) {
+  const tint = TINTS[name.split('').reduce((n, ch) => n + ch.charCodeAt(0), 0) % TINTS.length];
+  return <span aria-hidden className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full text-[14px] font-bold text-ink', tint)}>{name.trim().charAt(0).toUpperCase() || '?'}</span>;
+}
 /** The referral brief Aria writes for the doctor on every handoff. */
 function Brief({ text }: { text?: string }) {
   return (
-    <div className="rounded-xl border border-mind/20 bg-mind-soft/30 p-3.5">
-      <div className="eyebrow mb-1.5">Patient summary</div>
-      {text ? <div className="text-[13px] leading-relaxed text-ink"><RichText text={text} /></div>
-        : <div className="flex items-center gap-2 text-[12px] text-muted"><Spinner className="h-3 w-3" /> Aria is writing a summary…</div>}
+    <div className="rounded-ctl border border-mind/20 bg-mind-soft p-4">
+      <div className="mb-1.5 text-[13px] font-semibold text-mind">Summary from Aria</div>
+      {text ? <div className="text-[14px] leading-relaxed text-ink"><RichText text={text} /></div>
+        : <div className="flex items-center gap-2 text-[14px] text-muted"><Spinner className="h-3 w-3" /> Aria is writing a summary…</div>}
     </div>
   );
 }
@@ -191,9 +201,9 @@ export default function ProDashboard() {
   if (!verified) {
     return (
       <Shell>
-        <div className="mx-auto max-w-lg py-16 text-center">
-          <h1 className="font-display text-2xl font-semibold">Your clinician account is pending</h1>
-          <p className="mt-3 text-[14px] leading-relaxed text-muted">An admin needs to verify you before you can see escalations or client data. You’ll get access here as soon as that’s done.</p>
+        <div className="max-w-[56ch] py-12">
+          <h1 className="display text-[clamp(2rem,4vw,3rem)]">Your clinician account is pending</h1>
+          <p className="mt-4 text-[16px] leading-relaxed text-muted">An admin needs to verify you before you can see escalations or client data. You&apos;ll get access here as soon as that&apos;s done.</p>
         </div>
       </Shell>
     );
@@ -203,34 +213,36 @@ export default function ProDashboard() {
   const openCount = escalations.filter(e => e.status === 'open').length;
 
   return (
-    <Shell mainClassName="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
-      {feedDown && <Banner tone="warm" className="mb-3">Live feed disconnected — reconnecting. New escalations may be delayed.</Banner>}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <Shell mainClassName="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+      {feedDown && <Banner tone="warm" className="mb-4">Live feed disconnected, reconnecting. New escalations may be delayed.</Banner>}
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
           <span className="eyebrow">Clinician dashboard</span>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">People who need you</h1>
+          <h1 className="display mt-1 text-[clamp(2rem,4vw,3rem)]">People who need you</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Your on-call status" value={availability} onChange={e => changeAvailability(e.target.value as api.Availability)}
-            className="field h-10 w-36">
+            className="field h-9 w-36 py-0 text-[14px]">
             <option value="available">Available</option>
             <option value="busy">Busy</option>
             <option value="away">Away</option>
           </select>
           {!pushOn && <Button variant="outline" size="sm" onClick={turnOnPush}>Enable alerts on this device</Button>}
-          <Input value={redeem} onChange={e => setRedeem(e.target.value)} placeholder="Redeem share code" className="h-10 w-48" />
-          <Button variant="outline" size="sm" onClick={doRedeem}>Redeem</Button>
+          <div className="flex gap-2">
+            <Input value={redeem} onChange={e => setRedeem(e.target.value)} placeholder="Redeem share code" aria-label="Share code" className="h-9 w-44 py-0 text-[14px]" />
+            <Button variant="outline" size="sm" onClick={doRedeem}>Redeem</Button>
+          </div>
         </div>
       </div>
 
       {Object.values(alerts).map(({ esc, step }) => (
         <Banner key={esc.id} tone="signal" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <strong>{(esc.priority || 'high').toUpperCase()} — a member needs a counsellor now.</strong>{' '}
+            <div className="min-w-0">
+              <strong>{PRIO_LABEL[esc.priority || 'high']}: a member needs a counsellor now.</strong>{' '}
               {esc.reason === 'immediate_human' ? 'Imminent risk or repeated suicidal thoughts.' : esc.reason}
-              <span className="block text-[12px] opacity-80">
-                Alert step {step}{esc.ladder_started_at ? ` · waiting since ${new Date(esc.ladder_started_at).toLocaleTimeString()}` : ''}
+              <span className="mt-0.5 block text-[13px] font-normal opacity-85">
+                Alert step {step}{esc.ladder_started_at ? `, waiting since ${new Date(esc.ladder_started_at).toLocaleTimeString()}` : ''}
               </span>
             </div>
             <div className="flex gap-2">
@@ -242,86 +254,108 @@ export default function ProDashboard() {
       ))}
       {note && <Banner tone="info" className="mb-4">{note}</Banner>}
 
-      <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         {/* List */}
-        <div>
-          <div className="mb-3 inline-flex rounded-xl border border-line bg-surface p-1">
-            <button onClick={() => setTab('queue')} className={cx('rounded-lg px-3 py-1.5 text-[13px] font-medium', tab === 'queue' ? 'bg-signal-soft text-signal' : 'text-muted')}>
-              Queue{openCount > 0 ? ` · ${openCount}` : ''}
+        <div className="min-w-0">
+          <div role="group" aria-label="Lists" className="mb-3 inline-flex max-w-full flex-wrap rounded-full border border-line bg-surface p-1">
+            <button onClick={() => setTab('queue')} aria-pressed={tab === 'queue'} className={cx('rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-colors', tab === 'queue' ? 'bg-primary-soft text-primary-deep' : 'text-muted hover:text-ink')}>
+              Queue{openCount > 0 ? ` (${openCount})` : ''}
             </button>
-            <button onClick={() => setTab('clients')} className={cx('rounded-lg px-3 py-1.5 text-[13px] font-medium', tab === 'clients' ? 'bg-primary-soft text-primary-deep' : 'text-muted')}>Clients</button>
-            <button onClick={() => setTab('requests')} className={cx('rounded-lg px-3 py-1.5 text-[13px] font-medium', tab === 'requests' ? 'bg-warm-soft text-warm' : 'text-muted')}>
-              Sessions{appts.filter(a => a.status === 'requested').length > 0 ? ` · ${appts.filter(a => a.status === 'requested').length}` : ''}
+            <button onClick={() => setTab('clients')} aria-pressed={tab === 'clients'} className={cx('rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-colors', tab === 'clients' ? 'bg-primary-soft text-primary-deep' : 'text-muted hover:text-ink')}>Clients</button>
+            <button onClick={() => setTab('requests')} aria-pressed={tab === 'requests'} className={cx('rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-colors', tab === 'requests' ? 'bg-primary-soft text-primary-deep' : 'text-muted hover:text-ink')}>
+              Sessions{appts.filter(a => a.status === 'requested').length > 0 ? ` (${appts.filter(a => a.status === 'requested').length})` : ''}
             </button>
           </div>
 
-          <div className="space-y-2">
-            {tab === 'queue' && escalations.length === 0 && <Card className="p-5 text-[13px] text-muted">The queue is clear. New escalations appear here in real time.</Card>}
-            {tab === 'queue' && [...escalations].sort((a, b) => PRIO.indexOf(b.priority || 'high') - PRIO.indexOf(a.priority || 'high')).map(e => (
-              <button key={e.id} onClick={() => openEscalation(e)} className={cx('w-full rounded-xl border p-3 text-left transition', sel?.kind === 'escalation' && sel.esc.id === e.id ? 'border-primary bg-primary-soft/40' : 'border-line bg-surface hover:border-primary/40')}>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[12px] text-ink">session · {e.session_id.slice(-6)}</span>
-                  <span className="flex gap-1">
-                    <Chip tone={PRIO_TONE[e.priority || 'high']}>{e.priority || 'high'}</Chip>
-                    <Chip tone={e.status === 'open' ? 'mind' : e.status === 'claimed' ? 'warm' : 'neutral'}>{e.status}</Chip>
-                  </span>
-                </div>
-                {e.reason !== 'immediate_human' && <div className="mt-1 text-[12px] text-ink">{e.reason}</div>}
-                <div className="mt-1 text-[11px] text-muted">{new Date(e.created_at).toLocaleString()}</div>
-              </button>
-            ))}
+          {tab === 'queue' && escalations.length === 0 && <div className="rounded-card border border-line bg-surface-2 p-5 text-[15px] text-muted">The queue is clear. New escalations appear here in real time.</div>}
+          {tab === 'queue' && escalations.length > 0 && (
+            <ul className="card divide-y divide-line overflow-hidden">
+              {[...escalations].sort((a, b) => PRIO.indexOf(b.priority || 'high') - PRIO.indexOf(a.priority || 'high')).map(e => (
+                <li key={e.id}>
+                  <button onClick={() => openEscalation(e)} aria-current={sel?.kind === 'escalation' && sel.esc.id === e.id ? 'true' : undefined}
+                    className={cx('flex w-full items-start gap-3 border-l-[3px] px-4 py-3.5 text-left transition-colors', sel?.kind === 'escalation' && sel.esc.id === e.id ? 'border-l-primary bg-primary-soft/50' : 'border-l-transparent hover:bg-surface-2')}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Chip tone={PRIO_TONE[e.priority || 'high']}>{PRIO_LABEL[e.priority || 'high']}</Chip>
+                        <Chip tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Chip>
+                      </div>
+                      <div className="mt-2 text-[14px] font-semibold text-ink">Session <span className="font-mono text-[13px] font-normal">{e.session_id.slice(-6)}</span></div>
+                      {e.reason !== 'immediate_human' && <div className="mt-0.5 text-[14px] text-ink-2">{e.reason}</div>}
+                      <div className="mt-0.5 text-[13px] text-muted">{new Date(e.created_at).toLocaleString()}</div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-            {tab === 'clients' && clients.length === 0 && <Card className="p-5 text-[13px] text-muted">No clients yet. They appear when someone shares their card or is escalated to you.</Card>}
-            {tab === 'clients' && clients.map(c => (
-              <button key={c.user_id} onClick={() => openClient(c)} className={cx('w-full rounded-xl border p-3 text-left transition', sel?.kind === 'client' && sel.client.user_id === c.user_id ? 'border-primary bg-primary-soft/40' : 'border-line bg-surface hover:border-primary/40')}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium text-ink">{c.display_name || 'Member'}</span>
-                  {c.escalated && <Chip tone="signal">escalated</Chip>}
-                </div>
-                <div className="mt-1 flex gap-1">
-                  {c.profile_access && <Chip tone="primary">card</Chip>}
-                  {c.transcript_access && <Chip tone="neutral">transcript</Chip>}
-                </div>
-              </button>
-            ))}
+          {tab === 'clients' && clients.length === 0 && <div className="rounded-card border border-line bg-surface-2 p-5 text-[15px] text-muted">No clients yet. They appear when someone shares their card or is escalated to you.</div>}
+          {tab === 'clients' && clients.length > 0 && (
+            <ul className="card divide-y divide-line overflow-hidden">
+              {clients.map(c => (
+                <li key={c.user_id}>
+                  <button onClick={() => openClient(c)} aria-current={sel?.kind === 'client' && sel.client.user_id === c.user_id ? 'true' : undefined}
+                    className={cx('flex w-full items-start gap-3 border-l-[3px] px-4 py-3.5 text-left transition-colors', sel?.kind === 'client' && sel.client.user_id === c.user_id ? 'border-l-primary bg-primary-soft/50' : 'border-l-transparent hover:bg-surface-2')}>
+                    <Initial name={c.display_name || 'Member'} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="truncate text-[15px] font-semibold text-ink">{c.display_name || 'Member'}</span>
+                        {c.escalated && <Chip tone="signal">Escalated</Chip>}
+                      </div>
+                      <div className="mt-1 text-[13px] text-muted">
+                        {[c.profile_access && 'Card shared', c.transcript_access && 'Conversations shared'].filter(Boolean).join(', ') || 'Nothing shared yet'}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-            {tab === 'requests' && appts.length === 0 && <Card className="p-5 text-[13px] text-muted">No session requests yet.</Card>}
-            {tab === 'requests' && appts.map(a => (
-              <Card key={a.id} className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium text-ink">{a.member_name}</span>
-                  <Chip tone={a.status === 'confirmed' ? 'primary' : a.status === 'requested' ? 'warm' : 'neutral'}>{a.status}</Chip>
-                </div>
-                <div className="mt-1 text-[12px] text-muted">{new Date(a.preferred_date).toLocaleString()}{a.note ? ` · ${a.note}` : ''}</div>
-                {a.status !== 'cancelled' && <div className="mt-3"><Brief text={a.brief} /></div>}
-                {a.status === 'requested' && (
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" onClick={() => decideAppt(a.id, 'confirm')}>Confirm</Button>
-                    <Button size="sm" variant="outline" onClick={() => decideAppt(a.id, 'decline')}>Decline</Button>
+          {tab === 'requests' && appts.length === 0 && <div className="rounded-card border border-line bg-surface-2 p-5 text-[15px] text-muted">No session requests yet.</div>}
+          {tab === 'requests' && appts.length > 0 && (
+            <ul className="card divide-y divide-line">
+              {appts.map(a => (
+                <li key={a.id} className="p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[15px] font-semibold text-ink">{a.member_name}</span>
+                    <Chip tone={a.status === 'confirmed' ? 'ok' : a.status === 'requested' ? 'warm' : 'neutral'}>{APPT_LABEL[a.status] ?? a.status}</Chip>
                   </div>
-                )}
-                {a.status === 'confirmed' && (
-                  <div className="mt-3 flex gap-2">
-                    <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</button>
-                  </div>
-                )}
-              </Card>
-            ))}
-          </div>
+                  <div className="mt-0.5 text-[14px] text-muted">{new Date(a.preferred_date).toLocaleString()}</div>
+                  {a.note && <div className="mt-1 break-words text-[14px] text-ink-2">{a.note}</div>}
+                  {a.status !== 'cancelled' && <div className="mt-3"><Brief text={a.brief} /></div>}
+                  {a.status === 'requested' && (
+                    <div className="mt-3 flex gap-2">
+                      <Button size="sm" onClick={() => decideAppt(a.id, 'confirm')}>Confirm</Button>
+                      <Button size="sm" variant="outline" onClick={() => decideAppt(a.id, 'decline')}>Decline</Button>
+                    </div>
+                  )}
+                  {a.status === 'confirmed' && (
+                    <div className="mt-3">
+                      <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="link text-[14px]">Add to calendar</button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Detail */}
-        <div>
-          {!sel && <Card className="flex h-full items-center justify-center p-10 text-center text-[14px] text-muted">Select someone from the queue or your client list.</Card>}
+        <div className="min-w-0">
+          {!sel && <div className="grid min-h-[120px] place-items-center rounded-card border border-dashed border-line-2 bg-surface-2 p-6 lg:min-h-[240px] lg:p-10 text-center text-[15px] text-muted">Select someone from the queue or your client list.</div>}
 
           {sel?.kind === 'escalation' && (
-            <Card className="flex h-[70vh] flex-col p-0">
-              <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                <div>
-                  <div className="font-mono text-[12px] text-ink">session · {sel.esc.session_id.slice(-6)}</div>
-                  <div className="text-[11px] text-muted">status: {sel.esc.status}</div>
+            <Card className="flex h-[70vh] min-h-[420px] flex-col overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+                <div className="min-w-0">
+                  <h2 className="font-display text-[1.35rem] font-medium tracking-[-0.015em]">Session <span className="font-mono text-[15px] font-normal">{sel.esc.session_id.slice(-6)}</span></h2>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    <Chip tone={PRIO_TONE[sel.esc.priority || 'high']}>{PRIO_LABEL[sel.esc.priority || 'high']}</Chip>
+                    <Chip tone={STATUS_TONE[sel.esc.status]}>{STATUS_LABEL[sel.esc.status]}</Chip>
+                  </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)}>I&apos;m on it</Button>}
                   {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)}>Take over</Button>}
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)}>Hand back to Aria</Button>}
@@ -330,17 +364,17 @@ export default function ProDashboard() {
 
               <div className="border-b border-line p-4"><Brief text={sel.esc.brief} /></div>
               {sel.esc.status === 'open' ? (
-                <div className="flex flex-1 items-center justify-center p-8 text-center text-[13px] text-muted">Take over to read the conversation and respond in person. The bot steps back while you’re here.</div>
+                <div className="flex flex-1 items-center justify-center p-8 text-center text-[15px] leading-relaxed text-muted"><p className="max-w-[44ch]">Take over to read the conversation and respond in person. Aria steps back while you&apos;re here.</p></div>
               ) : (
                 <>
-                  <div className="scroll-soft flex-1 space-y-3 overflow-y-auto p-5">
+                  <div className="scroll-soft flex-1 space-y-3 overflow-y-auto bg-surface-2 p-5">
                     {transcript.map(m => (
                       <div key={m.id} className={cx('flex', m.sender_type === 'professional' ? 'justify-end' : 'justify-start')}>
-                        <div className={cx('max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed',
-                          m.sender_type === 'user' && 'bg-canvas text-ink',
-                          m.sender_type === 'agent' && 'border border-line bg-surface text-muted',
-                          m.sender_type === 'professional' && 'bg-primary text-on-primary')}>
-                          {m.sender_type === 'agent' && <div className="mb-0.5 text-[10px] uppercase tracking-wide text-muted">Aria</div>}
+                        <div className={cx('max-w-[85%] break-words rounded-card px-4 py-2.5 text-[14px] leading-relaxed',
+                          m.sender_type === 'user' && 'rounded-bl-md border border-line bg-surface text-ink',
+                          m.sender_type === 'agent' && 'rounded-bl-md bg-mind-soft text-ink',
+                          m.sender_type === 'professional' && 'rounded-br-md bg-pill text-pill-on')}>
+                          {m.sender_type === 'agent' && <div className="mb-0.5 text-[12px] font-semibold text-mind">Aria</div>}
                           {m.content}
                         </div>
                       </div>
@@ -350,8 +384,8 @@ export default function ProDashboard() {
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (
                     <div className="border-t border-line p-3">
                       <div className="flex items-end gap-2">
-                        <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey} rows={1} placeholder="Respond personally…"
-                          className="max-h-28 flex-1 resize-none rounded-xl border border-line px-3 py-2 text-[14px] focus:border-primary focus:outline-none" />
+                        <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey} rows={1} placeholder="Respond personally…" aria-label="Your reply"
+                          className="field max-h-28 min-w-0 flex-1 resize-none py-2.5" />
                         <Button onClick={sendTakeover} disabled={!input.trim()}>Send</Button>
                       </div>
                     </div>
@@ -362,83 +396,84 @@ export default function ProDashboard() {
           )}
 
           {sel?.kind === 'client' && (
-            <Card className="p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-semibold">{sel.client.display_name || 'Member'}</h2>
-                {sel.client.escalated && <Chip tone="signal">escalated</Chip>}
+            <Card className="p-5 sm:p-7">
+              <div className="flex flex-wrap items-center gap-3">
+                <Initial name={sel.client.display_name || 'Member'} />
+                <h2 className="mr-auto font-display text-[1.6rem] font-medium tracking-[-0.015em]">{sel.client.display_name || 'Member'}</h2>
+                {sel.client.escalated && <Chip tone="signal">Escalated</Chip>}
               </div>
               {clientProfile ? (
-                <div className="mt-4 space-y-4">
+                <div className="mt-5 space-y-5">
                   <div>
                     <span className="eyebrow">Summary</span>
-                    <p className="mt-1.5 text-[14px] leading-relaxed text-ink">{clientProfile.rolling_summary || 'No summary yet.'}</p>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-ink">{clientProfile.rolling_summary || 'No summary yet.'}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Chip tone={clientProfile.current_risk === 'none' ? 'neutral' : 'warm'}>risk · {clientProfile.current_risk}</Chip>
+                    <Chip tone={clientProfile.current_risk === 'none' ? 'neutral' : 'warm'}>Risk: {clientProfile.current_risk}</Chip>
                     {clientProfile.issue_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)}
                   </div>
                   {clientProfile.sensitive_categories && clientProfile.sensitive_categories.length > 0 && (
-                    <div className="mt-2 rounded-lg border border-signal/20 bg-signal-soft/30 p-2 text-[12px] text-signal flex gap-2">
-                      <span className="font-bold">⚠ 42 CFR Part 2 (Sensitive):</span>
+                    <div className="rounded-ctl border border-warm/30 bg-warm-soft px-4 py-3 text-[14px] text-warm-deep">
+                      <span className="font-semibold">Sensitive, protected under 42 CFR Part 2:</span>{' '}
                       {clientProfile.sensitive_categories.join(', ')}
                     </div>
                   )}
                   {clientProfile.key_facts.length > 0 && (
                     <div>
                       <span className="eyebrow">Key facts</span>
-                      <ul className="mt-1.5 space-y-1">{clientProfile.key_facts.map((f, i) => <li key={i} className="flex gap-2 text-[13px]"><span className="text-primary">•</span>{f}</li>)}</ul>
+                      <ul className="mt-1.5 space-y-1.5">{clientProfile.key_facts.map((f, i) => <li key={i} className="flex gap-2.5 text-[14px] text-ink-2"><span aria-hidden className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-thread" />{f}</li>)}</ul>
                     </div>
                   )}
                   {clientProfile.safety_plan && (
-                    <div className="mt-6 border-t border-line pt-4">
-                      <span className="eyebrow">Safety Plan</span>
-                      <div className="mt-3 space-y-3">
+                    <div className="border-t border-line pt-5">
+                      <h3 className="font-display text-[1.2rem] font-medium tracking-[-0.015em]">Safety plan</h3>
+                      <ol className="mt-3 space-y-3">
                         {clientProfile.safety_plan.steps.map(step => (
-                          <div key={step.step_number} className="text-[13px]">
+                          <li key={step.step_number} className="text-[14px]">
                             <span className="font-semibold text-ink">{step.step_number}. {step.title}</span>
                             {step.items.length > 0 ? (
-                              <ul className="mt-1 space-y-1 pl-4">
-                                {step.items.map((item, i) => <li key={i} className="text-muted list-disc">{item}</li>)}
+                              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+                                {step.items.map((item, i) => <li key={i}>{item}</li>)}
                               </ul>
                             ) : (
-                              <p className="mt-1 pl-4 text-muted italic">No items</p>
+                              <p className="mt-1 pl-5 text-muted">Nothing added yet</p>
                             )}
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ol>
                     </div>
                   )}
-                  <div className="mt-6 grid gap-5 sm:grid-cols-2 border-t border-line pt-4">
-                    <div>
-                      <span className="eyebrow">Mood trend</span>
+                  <div className="grid gap-6 border-t border-line pt-5 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-[1.2rem] font-medium tracking-[-0.015em]">Mood trend</h3>
                       <div className="mt-3"><MoodTrend points={clientProfile.mood_trend || []} /></div>
                     </div>
-                    <div>
-                      <span className="eyebrow">Screener scores</span>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-[1.2rem] font-medium tracking-[-0.015em]">Screener scores</h3>
                       <div className="mt-3"><ScreenerTrend results={clientProfile.screener_history || []} /></div>
                     </div>
                   </div>
                 </div>
               ) : (
-                <p className="mt-4 text-[13px] text-muted">You don’t have consent to view this client’s card.</p>
+                <p className="mt-4 text-[15px] text-muted">You don&apos;t have consent to view this client&apos;s card.</p>
               )}
               {sel.client.transcript_access && (
-                <div className="mt-6 border-t border-line pt-4">
-                  <span className="eyebrow">Conversations</span>
-                  {clientSessions.length === 0 && <p className="mt-2 text-[13px] text-muted">No conversations yet.</p>}
-                  <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-6 border-t border-line pt-5">
+                  <h3 className="font-display text-[1.2rem] font-medium tracking-[-0.015em]">Conversations</h3>
+                  {clientSessions.length === 0 && <p className="mt-2 text-[14px] text-muted">No conversations yet.</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {clientSessions.map(cs => (
-                      <button key={cs.session_id} type="button" onClick={() => openClientSession(cs.session_id)}
-                        className={cx('rounded-lg border px-2.5 py-1 text-[12px]', openSessionId === cs.session_id ? 'border-primary bg-primary-soft/40' : 'border-line hover:border-primary/40')}>
-                        {new Date(cs.created_at).toLocaleDateString()} · {cs.message_count} msgs
+                      <button key={cs.session_id} type="button" onClick={() => openClientSession(cs.session_id)} aria-pressed={openSessionId === cs.session_id}
+                        className={cx('rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors', openSessionId === cs.session_id ? 'border-primary bg-primary-soft text-primary-deep' : 'border-line-2 text-ink-2 hover:bg-surface-2')}>
+                        {new Date(cs.created_at).toLocaleDateString()}, {cs.message_count} messages
                       </button>
                     ))}
                   </div>
                   {openSessionId && (
-                    <div className="scroll-soft mt-3 max-h-96 space-y-2 overflow-y-auto rounded-xl border border-line p-3">
+                    <div className="scroll-soft mt-3 max-h-96 divide-y divide-line overflow-y-auto rounded-ctl border border-line bg-surface-2 px-4">
                       {transcript.map(m => (
-                        <div key={m.id} className="text-[13px] leading-relaxed">
-                          <span className="mr-1 text-[10px] uppercase tracking-wide text-muted">{m.sender_type === 'agent' ? 'Aria' : m.sender_type === 'user' ? 'Member' : 'Clinician'}</span>
+                        <div key={m.id} className="break-words py-2.5 text-[14px] leading-relaxed text-ink-2">
+                          <span className={cx('mr-2 text-[13px] font-semibold', m.sender_type === 'agent' ? 'text-mind' : m.sender_type === 'user' ? 'text-ink' : 'text-warm')}>{m.sender_type === 'agent' ? 'Aria' : m.sender_type === 'user' ? 'Member' : 'Clinician'}</span>
                           {m.content}
                         </div>
                       ))}
