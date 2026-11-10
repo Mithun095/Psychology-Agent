@@ -110,9 +110,9 @@ class Settings(BaseSettings):
     # The guardrail fails open by design; never let a slow/rate-limited guard hold a turn.
     # p50 ~0.6s, but a 4.4s outlier was seen holding the whole analyze stage (and every
     # emotional reply with it). Safety screen + keyword net still cover risk on a timeout.
-    # Re-measured 2026-11: 1.1-2.3s per call, so 2.0 failed open on ordinary turns. 3.0 still
-    # bounds an outlier, and the guard runs alongside Signals (~4s), so it adds no wait.
-    guard_timeout_seconds: float = 3.0
+    # Re-measured 2026-11: 1.1-2.3s locally and >3s at times on Render, so 2.0 failed open on
+    # ordinary turns. The guard runs alongside Signals (~4s), so 4.0 adds ~no wait.
+    guard_timeout_seconds: float = 4.0
     # Returning-user greeting (an LLM call the chat waits on); on timeout → RETURNING_FALLBACK.
     greeting_timeout_seconds: float = 3.0
     # Safety screen bound; on timeout the turn fails CLOSED (keyword + plan/means rules).
