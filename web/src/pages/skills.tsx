@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../components/Shell';
-import { Banner, Card, Chip, Spinner, cx } from '../components/ui';
+import { Card, Chip, Spinner, cx } from '../components/ui';
 import { SkillExercise } from '../components/SkillExercise';
 import { useRequireAuth } from '../lib/auth';
+import { LoadError } from '../components/LoadError';
 import * as api from '../lib/api';
 import type { DbtModule, DbtSkill, SkillPractice } from '../lib/api';
 
@@ -18,6 +19,7 @@ export default function SkillsPage() {
   const [active, setActive] = useState<{ module: DbtModule; skill: DbtSkill } | null>(null);
 
   const load = useCallback(async () => {
+    setError(''); setLoading(true);
     try {
       const [m, h] = await Promise.all([api.getSkillModules(), api.getSkillHistory()]);
       setModules(m.modules);
@@ -59,7 +61,7 @@ export default function SkillsPage() {
             </p>
           </div>
 
-          {error && <Banner tone="signal" className="mb-4">{error}</Banner>}
+          {error && <LoadError message={error} onRetry={load} className="mb-4" />}
 
           <div className="space-y-6">
             {modules.map((module, mi) => (

@@ -78,6 +78,16 @@ class ConnectionManager:
         for pid in list(self.professional_ids):
             await self.send_personal_message(message, pid)
 
+    async def drop_user(self, user_id: str, code: int = 1008):
+        """Close every socket of a user and leave the professional feed. Auth is only
+        checked at connect, so a deleted / unverified account must be cut off here."""
+        self.unregister_professional(user_id)
+        for ws in self.active_connections.pop(user_id, []):
+            try:
+                await ws.close(code=code)
+            except Exception:  # noqa: BLE001 - already gone
+                pass
+
     def get_active_users_count(self) -> int:
         """Get number of active users"""
         return len(self.active_connections)

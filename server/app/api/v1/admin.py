@@ -10,6 +10,7 @@ Admin API — bootstrap the first admin and verify professionals.
 - GET  /skill-outcomes : read-only per-skill rating report (suggested vs self-selected).
 """
 
+import secrets
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -43,7 +44,7 @@ async def bootstrap(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin bootstrap is disabled (set ADMIN_BOOTSTRAP_SECRET in .env)",
         )
-    if x_bootstrap_secret != settings.ADMIN_BOOTSTRAP_SECRET:
+    if not secrets.compare_digest((x_bootstrap_secret or "").encode(), settings.ADMIN_BOOTSTRAP_SECRET.encode()):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid bootstrap secret")
     return await bootstrap_admin(payload.username)
 

@@ -136,6 +136,8 @@ async def set_professional_verified(user_id: str, verified: bool) -> dict:
     await users.update_one({"_id": oid}, {"$set": {"is_verified": verified}})
     if not verified:
         from app.services.escalation import release_professional
+        from app.utils.websocket import manager
         await release_professional(user_id)
+        await manager.drop_user(user_id)  # stop the live escalation feed now
     user = await users.find_one({"_id": oid})
     return _public(user)

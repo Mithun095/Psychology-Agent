@@ -37,7 +37,7 @@ const STATUS: Record<string, { look: Look; caption: string }> = {
 // How each bead on the thread looks for a stage's state.
 const BEAD: Record<Look, string> = {
   idle: 'bg-surface ring-line-2',
-  running: 'ring-thread animate-thinking',
+  running: 'bg-surface ring-thread bead-live',
   ran: 'ring-thread',
   rule: 'ring-ink/70',
   skipped: 'border-2 border-dashed border-muted/50 bg-surface ring-0',
@@ -69,6 +69,12 @@ export function AgentOrchestra({ trace, live, thinking }: { trace?: Trace; live?
     return trace.stages?.[key] || (steps.has(key) ? 'done' : 'idle');
   };
 
+  // How far down the thread the work has reached: the furthest stage with any status
+  // (Safety, Signals and Guardrail can run side by side). -1 = nothing yet.
+  const reached = PIPELINE.reduce((r, st, i) => (statusOf(st.key) !== 'idle' ? i : r), -1);
+  const settled = !thinking && !!trace;
+  const bead = (i: number) => `${((2 * i + 1) * 100) / 12}%`; // centre of row i (rows are equal height)
+
   return (
     <div className="rounded-card border border-line bg-surface p-4 shadow-warm-1">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -83,17 +89,24 @@ export function AgentOrchestra({ trace, live, thinking }: { trace?: Trace; live?
 
       {/* The agents as beads on one thread, in pipeline order */}
       <ol className="relative">
-        <span aria-hidden className="absolute bottom-4 left-[7px] top-4 w-[2px] rounded bg-thread/60" />
+        <span aria-hidden className="absolute left-[7px] w-[2px] rounded bg-thread/25" style={{ top: bead(0), bottom: bead(0) }} />
+        {/* The thread fills bead to bead as the reply is worked on; a soft glow leads it. */}
+        <span aria-hidden className="absolute left-[7px] w-[2px] rounded bg-thread/70 transition-[height] duration-700 ease-out"
+          style={{ top: bead(0), height: settled ? `calc(100% - 2 * ${bead(0)})` : `calc(${bead(Math.max(reached, 0))} - ${bead(0)})` }} />
+        {thinking && reached >= 0 && (
+          <span aria-hidden className="thread-head absolute left-[5px] z-[1] h-[6px] w-[6px] -translate-y-1/2 rounded-full bg-thread transition-[top] duration-700 ease-out"
+            style={{ top: bead(reached) }} />
+        )}
         {PIPELINE.map(stage => {
           const status = statusOf(stage.key);
           const meta = STATUS[status] || { look: 'idle' as Look, caption: stage.blurb };
           const step = steps.get(stage.key);
           const why = reason.get(stage.key);
           const idle = meta.look === 'idle';
-          const filled = meta.look === 'ran' || meta.look === 'rule' || meta.look === 'running';
+          const filled = meta.look === 'ran' || meta.look === 'rule';
           return (
             <li key={stage.key} title={why || stage.blurb} className="relative flex items-center gap-3 py-[7px]">
-              <span aria-hidden className={cx('relative h-4 w-4 flex-none rounded-full ring-2 transition-colors duration-300', BEAD[meta.look], filled && stage.tint)} />
+              <span aria-hidden className={cx('relative z-[2] h-4 w-4 flex-none rounded-full ring-2 transition-[background-color,box-shadow] duration-500', BEAD[meta.look], filled && stage.tint)} />
               <span className={cx('w-[5.2rem] flex-none text-[14.5px] font-semibold', meta.look === 'skipped' || idle ? 'text-muted' : 'text-ink')}>{stage.label}</span>
               <span className={cx('min-w-0 flex-1 truncate text-[13.5px]', meta.look === 'degraded' ? 'text-warm-deep' : 'text-muted')}>
                 {idle ? stage.blurb : meta.caption}

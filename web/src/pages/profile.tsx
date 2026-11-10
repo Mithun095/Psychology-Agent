@@ -7,6 +7,7 @@ import * as api from '../lib/api';
 import { Profile, Consent, MoodLog } from '../lib/api';
 import { MoodTrend, ScreenerTrend } from '../components/Trends';
 import { EmaWidget } from '../components/EmaWidget';
+import { LoadError } from '../components/LoadError';
 
 const MOODS = ['happy', 'content', 'hopeful', 'neutral', 'anxious', 'overwhelmed', 'sad', 'lonely', 'angry'];
 
@@ -45,6 +46,9 @@ export default function ProfilePage() {
   const [savingRegion, setSavingRegion] = useState(false);
   const [showEma, setShowEma] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [revoking, setRevoking] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -54,23 +58,25 @@ export default function ProfilePage() {
       ]);
       setProfile(p); setConsents(c); setLogs(l); setJournal(j);
       setRegions(r.regions); setRegionDefault(r.default); setScreenerHistory(s.results);
+      setLoadError('');
     } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.'); }
     finally { setLoading(false); }
   }, []);
 
   // Actions surface failures in the page banner instead of an unhandled rejection.
-  const fail = (e: unknown) => setLoadError(e instanceof Error ? e.message : 'Something went wrong — please try again.');
+  const fail = (e: unknown) => setActionError(e instanceof Error ? e.message : 'Something went wrong — please try again.');
 
   const saveRegion = async (region: string) => {
-    setSavingRegion(true);
+    setSavingRegion(true); setActionError('');
     try { const p = await api.setRegion(region); setProfile(p); }
     catch (e) { fail(e); }
     finally { setSavingRegion(false); }
   };
 
-  const logCheckin = async () => {
-    if (!pickMood) return;
-    setLogging(true);
+  const logCheckin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pickMood || logging) return;
+    setLogging(true); setActionError('');
     try { const entry = await api.logMood(pickMood, moodNote); setJournal(j => [entry, ...j]); setPickMood(''); setMoodNote(''); }
     catch (e) { fail(e); }
     finally { setLogging(false); }
@@ -86,7 +92,8 @@ export default function ProfilePage() {
   }, [user, load]);
 
   const mintToken = async () => {
-    setBusy(true);
+    if (busy) return;
+    setBusy(true); setActionError('');
     try {
       const sc = [scope.profile && 'profile', scope.transcript && 'transcript'].filter(Boolean) as string[];
       const t = await api.createShareToken({ scope: sc.length ? sc : ['profile'], ttl_hours: 24 });
@@ -95,16 +102,26 @@ export default function ProfilePage() {
   };
 
   const revoke = async (id: string) => {
+    if (revoking) return;
+    setRevoking(id); setActionError('');
     try { await api.revokeConsent(id); setConsents(c => c.filter(x => x.id !== id)); } catch (e) { fail(e); }
+    finally { setRevoking(''); }
   };
   const deleteAccount = async () => {
-    if (!window.confirm('Permanently delete your account and all your data? This cannot be undone.')) return;
+    if (deleting || !window.confirm('Permanently delete your account and all your data? This cannot be undone.')) return;
+    setDeleting(true); setActionError('');
     // Sign out only once the data is really gone — a failed delete must not look like success.
     try { await api.deleteMyAccount(); }
-    catch (e) { window.alert(e instanceof Error ? `Could not delete your account: ${e.message}` : 'Could not delete your account.'); return; }
+    catch (e) { setActionError(e instanceof Error ? `Could not delete your account: ${e.message}` : 'Could not delete your account.'); setDeleting(false); return; }
     logout(); router.push('/');
   };
-  const copy = () => { if (token) { navigator.clipboard.writeText(token.token); setCopied(true); setTimeout(() => setCopied(false), 1500); } };
+  const copy = () => {
+    if (!token) return;
+    // Clipboard is missing on http and can be refused: the code stays visible to copy by hand.
+    (navigator.clipboard?.writeText(token.token) ?? Promise.reject())
+      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
+      .catch(() => setActionError('Could not copy automatically. Select the code and copy it by hand.'));
+  };
 
   if (!user) return null;
 
@@ -114,7 +131,8 @@ export default function ProfilePage() {
 
   return (
     <Shell>
-      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
+      {loadError && <LoadError message={loadError} onRetry={load} className="mb-4" />}
+      {actionError && <Banner tone="warm" className="mb-4">{actionError}</Banner>}
       <div className="mb-8 max-w-[68ch]">
         <p className="eyebrow">My card</p>
         <h1 className="display mt-2 text-[clamp(2rem,4vw,3rem)]">What Aria understands so far</h1>
@@ -123,7 +141,7 @@ export default function ProfilePage() {
 
       {loading ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading your card…</div>
-      ) : (
+      ) : !profile ? null : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           {/* The card */}
           <div className="min-w-0 space-y-5">
@@ -164,11 +182,13 @@ export default function ProfilePage() {
                   </button>
                 ))}
               </div>
+              <form onSubmit={logCheckin}>
               <div className="mt-4">
                 <Label htmlFor="mood-note">Note <span className="font-normal text-muted">(optional)</span></Label>
                 <Input id="mood-note" value={moodNote} onChange={e => setMoodNote(e.target.value)} placeholder="What’s behind it?" />
               </div>
-              <Button className="mt-4" size="sm" onClick={logCheckin} disabled={!pickMood || logging}>{logging ? <Spinner /> : 'Log check-in'}</Button>
+              <Button type="submit" className="mt-4" size="sm" disabled={!pickMood || logging}>{logging ? <><Spinner /><span className="sr-only">Saving</span></> : 'Log check-in'}</Button>
+              </form>
               {journal.length > 0 && (
                 <ul className="mt-5 space-y-2 border-t border-line pt-4">
                   {journal.slice(0, 5).map(e => (
@@ -219,7 +239,7 @@ export default function ProfilePage() {
                   <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-primary" checked={scope.transcript} onChange={e => setScope(s => ({ ...s, transcript: e.target.checked }))} /> Transcripts</label>
                 </div>
               </fieldset>
-              <Button className="mt-5 w-full" onClick={mintToken} disabled={busy}>{busy ? <Spinner /> : 'Create share code'}</Button>
+              <Button className="mt-5 w-full" onClick={mintToken} disabled={busy}>{busy ? <><Spinner /><span className="sr-only">Creating code</span></> : 'Create share code'}</Button>
               {token && (
                 <div className="mt-4 rounded-ctl bg-tint-ochre/50 p-4">
                   <div className="break-all font-mono text-[14px] text-ink" aria-label="Share code">{token.token}</div>
@@ -241,7 +261,7 @@ export default function ProfilePage() {
                       <div className="text-[14px] font-semibold text-ink">Clinician ending {c.professional_id.slice(-6)}</div>
                       <div className="mt-1 flex flex-wrap gap-1">{c.scope.map(s => <Chip key={s} tone="warm">{s}</Chip>)}</div>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => revoke(c.id)}>Revoke</Button>
+                    <Button variant="outline" size="sm" onClick={() => revoke(c.id)} disabled={!!revoking}>{revoking === c.id ? <Spinner /> : 'Revoke'}</Button>
                   </div>
                 ))}
               </div>
@@ -282,7 +302,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {!loading && (
+      {!loading && profile && (
         <Card className="mt-6 bg-surface-2 p-6">
           <h2 className={title}>Delete your account</h2>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
@@ -290,7 +310,7 @@ export default function ProfilePage() {
               Erase everything tied to your account: conversations, profile card,
               mood journal, shares and appointments. This can’t be undone.
             </p>
-            <Button variant="outline" onClick={deleteAccount}>Delete my account and data</Button>
+            <Button variant="outline" onClick={deleteAccount} disabled={deleting}>{deleting ? <><Spinner /> Deleting…</> : 'Delete my account and data'}</Button>
           </div>
         </Card>
       )}

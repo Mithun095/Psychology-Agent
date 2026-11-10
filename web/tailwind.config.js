@@ -52,14 +52,10 @@ module.exports = {
       keyframes: {
         rise: { '0%': { opacity: '0', transform: 'translateY(6px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
         breathe: { '0%,100%': { transform: 'scale(1)', opacity: '0.55' }, '50%': { transform: 'scale(1.06)', opacity: '0.9' } },
-        thinking: { '0%,100%': { opacity: '0.35' }, '50%': { opacity: '1' } },
-        dot: { '0%,80%,100%': { transform: 'translateY(0)', opacity: '0.4' }, '40%': { transform: 'translateY(-4px)', opacity: '1' } },
       },
       animation: {
         rise: 'rise 0.35s ease-out both',
         breathe: 'breathe 6s ease-in-out infinite',
-        thinking: 'thinking 1.3s ease-in-out infinite',
-        dot: 'dot 1.2s ease-in-out infinite',
       },
     },
   },

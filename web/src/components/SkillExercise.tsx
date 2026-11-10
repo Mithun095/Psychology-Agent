@@ -33,6 +33,7 @@ export function SkillExercise({
   const progress = Math.round((Math.min(stepIndex + 1, total) / total) * 100);
 
   const finish = async (withRating?: number) => {
+    if (saving) return; // a double-click must not log the practice twice
     setSaving(true);
     setError('');
     try {

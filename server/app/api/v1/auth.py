@@ -18,7 +18,7 @@ from app.services.auth import (
     create_anonymous_user,
     login_user
 )
-from app.utils.ratelimit import signup_limiter, client_ip
+from app.utils.ratelimit import signup_limiter, login_limiter, client_ip
 from app.utils.security import issue_ws_ticket
 from app.api.deps import get_current_user
 
@@ -68,7 +68,7 @@ async def create_anonymous(user_data: AnonymousUserCreate, request: Request):
 
 
 @router.post("/login", response_model=Token)
-async def login(login_data: UserLogin):
+async def login(login_data: UserLogin, request: Request):
     """
     Login with username and password
     
@@ -77,6 +77,12 @@ async def login(login_data: UserLogin):
     
     Returns JWT access token
     """
+    # Before the (expensive) bcrypt check, so guessing can't also burn the CPU.
+    if not login_limiter.allow(f"{client_ip(request)}:{login_data.username.lower()}"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many sign-in attempts — please wait a few minutes and try again.",
+        )
     return await login_user(login_data)
 
 

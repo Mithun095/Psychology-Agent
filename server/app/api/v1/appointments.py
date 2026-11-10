@@ -7,12 +7,13 @@ declines. Both sides see their list. Lightweight scheduling for the demo.
 
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.deps import get_current_user, require_verified_professional
 from app.models.appointment import STATUS_CONFIRMED, STATUS_DECLINED
 from app.services import appointments as svc
+from app.utils.ratelimit import chat_limiter
 
 router = APIRouter()
 
@@ -42,6 +43,9 @@ async def clinicians(_user: dict = Depends(get_current_user)):
 @router.post("/")
 async def book(payload: BookRequest, current_user: dict = Depends(get_current_user)):
     """Request a session with a verified clinician."""
+    # Each booking costs an LLM referral brief and notifies a clinician: share the chat quota.
+    if not chat_limiter.allow(current_user["id"]):
+        raise HTTPException(status_code=429, detail="Too many requests — please try again in a moment.")
     return await svc.book(current_user["id"], payload.professional_id, payload.preferred_date,
                           payload.note, payload.session_id)
 

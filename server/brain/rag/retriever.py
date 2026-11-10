@@ -195,8 +195,13 @@ def get_rag_context(query: str) -> str:
     configured or returns no results.
     """
     # 1. Try Pinecone (original dense retriever).
-    retriever = get_retriever()
-    context = retriever.get_context_for_prompt(query)
+    # Pinecone configured without sentence-transformers (the Render build) raises on
+    # embedding; that must fall through to the local index, not disable RAG entirely.
+    try:
+        context = get_retriever().get_context_for_prompt(query)
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ Pinecone retrieval error: {e}")
+        context = ""
     if context:
         return context
 

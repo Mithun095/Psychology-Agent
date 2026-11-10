@@ -53,7 +53,15 @@ export default function ProDashboard() {
   const [availability, setAvailability] = useState<api.Availability>('available');
   const [alerts, setAlerts] = useState<Record<string, { esc: Escalation; step: number }>>({});
   const [pushOn, setPushOn] = useState(false);
-  useEffect(() => { api.getMyAvailability().then(r => setAvailability(r.availability)).catch(() => {}); }, []);
+  useEffect(() => { if (verified) api.getMyAvailability().then(r => setAvailability(r.availability)).catch(() => {}); }, [verified]);
+  // One action at a time: a double-click must not claim, close or send twice.
+  const [acting, setActing] = useState('');
+  const actingRef = useRef(false);
+  const act = async (key: string, fn: () => Promise<void>) => {
+    if (actingRef.current) return;
+    actingRef.current = true; setActing(key);
+    try { await fn(); } finally { actingRef.current = false; setActing(''); }
+  };
   const changeAvailability = async (a: api.Availability) => {
     try { setAvailability((await api.setMyAvailability(a)).availability); } catch { setNote('Could not update your status'); }
   };
@@ -75,13 +83,13 @@ export default function ProDashboard() {
     const t = setInterval(beep, 10000);
     return () => clearInterval(t);
   }, [alerts]);
-  const ack = async (esc: Escalation) => {
+  const ack = (esc: Escalation) => act(`ack:${esc.id}`, async () => {
     try {
       const updated = await api.ackEscalation(esc.id);
       setEscalations(p => p.map(e => e.id === esc.id ? updated : e));
       setAlerts(a => { const n = { ...a }; delete n[esc.id]; return n; });
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not acknowledge'); }
-  };
+  });
   const wsRef = useRef<WebSocket | null>(null);
   const selRef = useRef<Selection>(null);
   selRef.current = sel;
@@ -95,10 +103,10 @@ export default function ProDashboard() {
     } catch { /* ignore */ }
   }, [verified]);
 
-  const decideAppt = async (id: string, decision: 'confirm' | 'decline') => {
+  const decideAppt = (id: string, decision: 'confirm' | 'decline') => act(`appt:${id}`, async () => {
     try { const a = await api.decideAppointment(id, decision); setAppts(p => p.map(x => x.id === id ? a : x)); }
     catch (e) { setNote(e instanceof Error ? e.message : 'Could not update'); }
-  };
+  });
 
   useEffect(() => { if (verified) refresh(); }, [verified, refresh]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [transcript]);
@@ -157,19 +165,19 @@ export default function ProDashboard() {
       try { setTranscript((await api.getTranscript(esc.session_id)).messages); } catch { /* needs claim */ }
     }
   };
-  const claim = async (esc: Escalation) => {
+  const claim = (esc: Escalation) => act(`claim:${esc.id}`, async () => {
     try {
       const updated = await api.claimEscalation(esc.id);
       setEscalations(p => p.map(e => e.id === esc.id ? updated : e));
       setSel({ kind: 'escalation', esc: updated });
       setTranscript((await api.getTranscript(esc.session_id)).messages);
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not claim'); }
-  };
-  const close = async (esc: Escalation) => {
+  });
+  const close = (esc: Escalation) => act(`close:${esc.id}`, async () => {
     try { const updated = await api.closeEscalation(esc.id); setEscalations(p => p.map(e => e.id === esc.id ? updated : e)); setSel({ kind: 'escalation', esc: updated }); }
     catch (e) { setNote(e instanceof Error ? e.message : 'Could not close'); }
-  };
-  const sendTakeover = async () => {
+  });
+  const sendTakeover = () => act('send', async () => {
     const cur = selRef.current; const text = input.trim();
     if (!text || cur?.kind !== 'escalation') return;
     try {
@@ -177,7 +185,7 @@ export default function ProDashboard() {
       setTranscript(t => [...t, { id: Math.random().toString(36), session_id: cur.esc.session_id, sender_type: 'professional', content: text, created_at: new Date().toISOString() }]);
       setInput('');
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not send'); }
-  };
+  });
   const [clientSessions, setClientSessions] = useState<{ session_id: string; created_at: string; message_count: number }[]>([]);
   const [openSessionId, setOpenSessionId] = useState('');
   const openClient = async (client: Client) => {
@@ -191,11 +199,11 @@ export default function ProDashboard() {
     try { setTranscript((await api.getTranscript(sid)).messages); }
     catch (e) { setTranscript([]); setNote(e instanceof Error ? e.message : 'No access'); }
   };
-  const doRedeem = async () => {
+  const doRedeem = () => act('redeem', async () => {
     if (!redeem.trim()) return;
     try { await api.redeemShareToken(redeem.trim()); setRedeem(''); setNote('Share code redeemed — client added.'); refresh(); }
     catch (e) { setNote(e instanceof Error ? e.message : 'Invalid code'); }
-  };
+  });
 
   if (!user) return null;
   if (!verified) {
@@ -228,10 +236,10 @@ export default function ProDashboard() {
             <option value="away">Away</option>
           </select>
           {!pushOn && <Button variant="outline" size="sm" onClick={turnOnPush}>Enable alerts on this device</Button>}
-          <div className="flex gap-2">
+          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); doRedeem(); }}>
             <Input value={redeem} onChange={e => setRedeem(e.target.value)} placeholder="Redeem share code" aria-label="Share code" className="h-9 w-44 py-0 text-[14px]" />
-            <Button variant="outline" size="sm" onClick={doRedeem}>Redeem</Button>
-          </div>
+            <Button type="submit" variant="outline" size="sm" disabled={!!acting}>Redeem</Button>
+          </form>
         </div>
       </div>
 
@@ -246,8 +254,8 @@ export default function ProDashboard() {
               </span>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => ack(esc)}>I&apos;m on it</Button>
-              <Button size="sm" variant="danger" onClick={() => { openEscalation(esc); claim(esc); }}>Join now</Button>
+              <Button size="sm" variant="outline" onClick={() => ack(esc)} disabled={!!acting}>I&apos;m on it</Button>
+              <Button size="sm" variant="danger" onClick={() => { openEscalation(esc); claim(esc); }} disabled={!!acting}>Join now</Button>
             </div>
           </div>
         </Banner>
@@ -326,13 +334,13 @@ export default function ProDashboard() {
                   {a.status !== 'cancelled' && <div className="mt-3"><Brief text={a.brief} /></div>}
                   {a.status === 'requested' && (
                     <div className="mt-3 flex gap-2">
-                      <Button size="sm" onClick={() => decideAppt(a.id, 'confirm')}>Confirm</Button>
-                      <Button size="sm" variant="outline" onClick={() => decideAppt(a.id, 'decline')}>Decline</Button>
+                      <Button size="sm" onClick={() => decideAppt(a.id, 'confirm')} disabled={!!acting}>Confirm</Button>
+                      <Button size="sm" variant="outline" onClick={() => decideAppt(a.id, 'decline')} disabled={!!acting}>Decline</Button>
                     </div>
                   )}
                   {a.status === 'confirmed' && (
                     <div className="mt-3">
-                      <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="link text-[14px]">Add to calendar</button>
+                      <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(e => setNote(e instanceof Error ? e.message : 'Could not download the calendar file.'))} className="link text-[14px]">Add to calendar</button>
                     </div>
                   )}
                 </li>
@@ -356,9 +364,9 @@ export default function ProDashboard() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)}>I&apos;m on it</Button>}
-                  {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)}>Take over</Button>}
-                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)}>Hand back to Aria</Button>}
+                  {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)} disabled={!!acting}>I&apos;m on it</Button>}
+                  {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)} disabled={!!acting}>Take over</Button>}
+                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)} disabled={!!acting}>Hand back to Aria</Button>}
                 </div>
               </div>
 
@@ -386,7 +394,7 @@ export default function ProDashboard() {
                       <div className="flex items-end gap-2">
                         <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey} rows={1} placeholder="Respond personally…" aria-label="Your reply"
                           className="field max-h-28 min-w-0 flex-1 resize-none py-2.5" />
-                        <Button onClick={sendTakeover} disabled={!input.trim()}>Send</Button>
+                        <Button onClick={sendTakeover} disabled={!input.trim() || acting === 'send'}>Send</Button>
                       </div>
                     </div>
                   )}

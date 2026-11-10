@@ -13,6 +13,7 @@ On first startup:
   - Cross-encoder is loaded lazily on first reranking call.
 """
 
+import heapq
 import json
 import logging
 import os
@@ -184,6 +185,7 @@ class LocalHybridIndex:
         self._chroma = None
         self._bm25 = None
         self._reranker = None
+        self._reranker_tried = False
         self._ready = False
         self._ready_lock = threading.Lock()
 
@@ -269,8 +271,11 @@ class LocalHybridIndex:
             logger.error("BM25 init error: %s", e)
 
     def _load_reranker(self):
-        if self._reranker is not None:
+        # Try once: without sentence-transformers (production) a per-query retry re-scans
+        # sys.path for the missing module and logs a warning on every turn.
+        if self._reranker is not None or self._reranker_tried:
             return
+        self._reranker_tried = True
         try:
             from sentence_transformers import CrossEncoder
 
@@ -318,7 +323,7 @@ class LocalHybridIndex:
         if self._bm25:
             try:
                 scores = self._bm25.get_scores(query.lower().split())
-                top_idx = sorted(range(len(scores)), key=lambda i: -scores[i])[:pool]
+                top_idx = heapq.nlargest(pool, range(len(scores)), key=scores.__getitem__)
                 for rank, idx in enumerate(top_idx):
                     d = self._corpus[idx]
                     h = candidates.setdefault(

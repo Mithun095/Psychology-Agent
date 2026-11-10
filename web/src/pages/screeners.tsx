@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { Shell } from '../components/Shell';
 import { Button, Card, Chip, Banner, Spinner, cx } from '../components/ui';
 import { RichText } from '../components/RichText';
+import { LoadError } from '../components/LoadError';
 import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
 import type { ScreenerDef, ScreenerResult } from '../lib/api';
@@ -59,6 +60,10 @@ function ScreenerWizard({
   const [answers, setAnswers] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const sending = useRef(false);
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  // Move focus to each new question so keyboard and screen-reader users hear it.
+  useEffect(() => { if (step > 0) questionRef.current?.focus(); }, [step]);
 
   const total = def.questions.length;
   const progress = Math.round(((step) / total) * 100);
@@ -70,7 +75,9 @@ function ScreenerWizard({
     if (step + 1 < total) {
       setStep(step + 1);
     } else {
-      // All answered — submit
+      // All answered — submit (once: a fast double tap on the last answer must not score twice)
+      if (sending.current) return;
+      sending.current = true;
       setSubmitting(true);
       setError('');
       try {
@@ -79,6 +86,7 @@ function ScreenerWizard({
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Submission failed');
         setSubmitting(false);
+        sending.current = false;
       }
     }
   };
@@ -120,12 +128,12 @@ function ScreenerWizard({
         </div>
       </div>
 
-      {error && <Banner tone="signal" className="mb-4">{error}</Banner>}
+      {error && <Banner tone="warm" className="mb-4">{error}</Banner>}
 
       {/* Question card */}
       <Card className="p-5 sm:p-7 shadow-warm-2">
         <p className="text-[14px] leading-relaxed text-muted">{def.intro}</p>
-        <h2 id="screener-q" className="mt-3 font-display text-[1.4rem] font-medium leading-snug tracking-[-0.015em] text-ink">
+        <h2 id="screener-q" ref={questionRef} tabIndex={-1} className="mt-3 focus:outline-none font-display text-[1.4rem] font-medium leading-snug tracking-[-0.015em] text-ink">
           {def.questions[step]}
         </h2>
 
@@ -158,11 +166,13 @@ function ScreenerWizard({
 function ResultScreen({
   result, onRetake, onBack,
 }: { result: ScreenerResult; onRetake: () => void; onBack: () => void }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { headingRef.current?.focus(); }, []);
   return (
     <div className="mx-auto max-w-xl animate-rise space-y-4">
       <Card className="p-5 sm:p-7">
         <p className="eyebrow">Your result</p>
-        <h1 className="mt-1 font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">{result.title}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="mt-1 focus:outline-none font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">{result.title}</h1>
         <div className="mt-5 flex flex-wrap items-center gap-5">
           <ScoreRing score={result.score} max={result.max_score} severity={result.severity} />
           <div className="min-w-0 flex-1">
@@ -285,6 +295,7 @@ export default function ScreenersPage() {
   const [loadError, setLoadError] = useState('');
 
   const loadData = useCallback(async () => {
+    setLoadError(''); setLoading(true);
     try {
       const [s, h] = await Promise.all([api.getScreeners(), api.getScreenerResults()]);
       setScreeners(s.screeners);
@@ -329,10 +340,10 @@ export default function ScreenersPage() {
 
   return (
     <Shell>
-      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
+      {loadError && <LoadError message={loadError} onRetry={loadData} className="mb-4" />}
       {loading ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading screeners…</div>
-      ) : view === 'picker' ? (
+      ) : loadError ? null : view === 'picker' ? (
         <ScreenerPicker screeners={screeners} history={history} onSelect={startScreener} loadingHistory={loadingHistory} />
       ) : view === 'wizard' && activeDef ? (
         <ScreenerWizard def={activeDef} onDone={handleDone} onCancel={handleBack} />

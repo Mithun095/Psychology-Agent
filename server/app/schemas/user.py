@@ -15,7 +15,7 @@ class UserRegister(BaseModel):
     """User registration request"""
     # Whitespace is stripped first, so a blank/space-only name fails min_length.
     username: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=50)]
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=6, max_length=128)
     email: Optional[EmailStr] = None
     is_anonymous: bool = False
     # Only `user` or `professional` may self-register. A professional account is
@@ -34,13 +34,13 @@ class UserRegister(BaseModel):
 
 class UserLogin(BaseModel):
     """User login request"""
-    username: Annotated[str, StringConstraints(strip_whitespace=True)]
-    password: str
+    username: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
+    password: str = Field(..., max_length=1024)
 
 
 class AnonymousUserCreate(BaseModel):
     """Anonymous user creation request"""
-    display_name: Optional[str] = "Anonymous"
+    display_name: Optional[str] = Field(default="Anonymous", max_length=100)
 
 
 # Response Schemas

@@ -16,6 +16,7 @@ export default function LoginPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError(''); setBusy('login');
     try {
       const u = await login(username.trim(), password);
@@ -30,7 +31,8 @@ export default function LoginPage() {
   };
 
   const guest = async () => {
-    setBusy('guest');
+    if (busy) return;
+    setError(''); setBusy('guest');
     try { await startAnonymous('Guest'); router.push('/chat'); }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not start'); setBusy(''); }
   };
@@ -44,7 +46,7 @@ export default function LoginPage() {
             <h1 className="display text-[2.2rem]">Welcome back</h1>
             <p className="mt-2 text-[15px] leading-relaxed text-muted">Sign in to pick up where you left off.</p>
 
-            {error && <Banner tone="signal" className="mt-5">{error}</Banner>}
+            {error && <Banner tone="warm" className="mt-5">{error}</Banner>}
 
             <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
@@ -56,7 +58,7 @@ export default function LoginPage() {
                 <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
               </div>
               <Button type="submit" size="lg" className="mt-2 w-full" disabled={busy !== ''}>
-                {busy === 'login' ? <Spinner /> : 'Sign in'}
+                {busy === 'login' ? <><Spinner /><span className="sr-only">Signing in</span></> : 'Sign in'}
               </Button>
             </form>
 
@@ -64,7 +66,7 @@ export default function LoginPage() {
               <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
             </div>
             <Button variant="outline" size="lg" className="w-full" onClick={guest} disabled={busy !== ''}>
-              {busy === 'guest' ? <Spinner /> : 'Continue as guest'}
+              {busy === 'guest' ? <><Spinner /><span className="sr-only">Starting a guest session</span></> : 'Continue as guest'}
             </Button>
             <p className="mt-3 text-center text-[14px] text-muted">No account needed. Your chat stays private.</p>
           </div>

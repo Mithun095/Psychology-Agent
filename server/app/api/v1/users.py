@@ -85,10 +85,10 @@ async def get_user_profile(
     
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid user ID: {str(e)}"
+            detail="Invalid user ID"
         )
 
 
@@ -133,7 +133,14 @@ async def update_my_profile(
 @router.delete("/me")
 async def delete_my_account(current_user: dict = Depends(get_current_user)):
     """Permanently delete your account and all associated data."""
-    return await delete_user_data(current_user["id"])
+    from app.api.v1.chat import _turn_lock
+    from app.services.profile import _profile_lock
+    uid = current_user["id"]
+    # Wait out an in-flight chat turn and its Profile Card update, or they write the
+    # reply / a fresh profile back after we delete. Holding the turn lock also blocks
+    # a new turn from starting mid-delete.
+    async with _turn_lock(uid), _profile_lock(uid):
+        return await delete_user_data(uid)
 
 
 @router.get("/test/public")

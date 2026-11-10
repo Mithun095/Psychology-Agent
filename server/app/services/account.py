@@ -10,11 +10,16 @@ from bson import ObjectId
 from app.services.brain import delete_user_memories
 from app.services.escalation import release_professional
 from app.utils.database import get_collection
+from app.utils.websocket import manager
 
 
 async def delete_user_data(user_id: str) -> dict:
     """Delete the account and all associated data. Returns deletion counts."""
     counts: dict = {}
+
+    # Cut off live sockets first: an open chat WebSocket would otherwise keep writing
+    # messages and re-create the profile after we delete them.
+    await manager.drop_user(user_id)
 
     # If they're a professional, hand any sessions they hold back to the bot first.
     await release_professional(user_id)
@@ -30,7 +35,7 @@ async def delete_user_data(user_id: str) -> dict:
     counts["profiles"] = (await get_collection("profiles").delete_many({"user_id": user_id})).deleted_count
     counts["mood_logs"] = (await get_collection("mood_logs").delete_many({"user_id": user_id})).deleted_count
     for name in ("escalations", "screener_results", "safety_plans", "skill_practices",
-                 "safety_violations", "ctrs_scores"):
+                 "safety_violations", "ctrs_scores", "push_subscriptions"):
         counts[name] = (await get_collection(name).delete_many({"user_id": user_id})).deleted_count
     counts["share_tokens"] = (await get_collection("share_tokens").delete_many({"owner_user_id": user_id})).deleted_count
     counts["access_logs"] = (await get_collection("access_logs").delete_many({"owner_user_id": user_id})).deleted_count

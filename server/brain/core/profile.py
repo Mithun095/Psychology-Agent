@@ -166,6 +166,8 @@ async def refresh(
         if not delta.rolling_summary.strip() and old_summary:
             print("⚠ profile updater returned an empty card; keeping the old one")
             return ProfileDelta(rolling_summary=old_summary, key_facts=old_key_facts)
+        if "key_facts" not in delta.model_fields_set:
+            delta.key_facts = list(old_key_facts)  # omitted by the model ≠ "forget everything"
         return delta
     except Exception as e:  # noqa: BLE001
         print(f"⚠ profile updater error: {e}")

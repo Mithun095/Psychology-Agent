@@ -117,6 +117,8 @@ class Settings(BaseSettings):
     greeting_timeout_seconds: float = 3.0
     # Safety screen bound; on timeout the turn fails CLOSED (keyword + plan/means rules).
     safety_timeout_seconds: float = 15.0
+    # Per-request HTTP bound on every Groq call (the SDK default is 60s).
+    llm_request_timeout_seconds: float = 30.0
     critic_max_revisions: int = 1            # one revise pass (matches the documented design)
 
     # --- Agent generation defaults ----------------------------------------
