@@ -3,13 +3,13 @@ import type { LiveStages, Trace, TraceStep } from '../lib/api';
 import { cx } from './ui';
 
 // The brain's pipeline, in order. Each is a distinct thinking agent.
-const PIPELINE: { key: string; label: string; blurb: string }[] = [
-  { key: 'safety', label: 'Safety', blurb: 'risk screen' },
-  { key: 'signals', label: 'Signals', blurb: 'mood · intent' },
-  { key: 'guardrail', label: 'Guardrail', blurb: 'scope check' },
-  { key: 'triage', label: 'Triage', blurb: 'level of care' },
-  { key: 'composer', label: 'Composer', blurb: 'writes reply' },
-  { key: 'critic', label: 'Critic', blurb: 'reviews reply' },
+const PIPELINE: { key: string; label: string; blurb: string; tint: string }[] = [
+  { key: 'safety', label: 'Safety', blurb: 'risk check', tint: 'bg-tint-peach' },
+  { key: 'signals', label: 'Signals', blurb: 'mood and intent', tint: 'bg-tint-sky' },
+  { key: 'guardrail', label: 'Guardrail', blurb: 'scope check', tint: 'bg-tint-ochre' },
+  { key: 'triage', label: 'Triage', blurb: 'level of care', tint: 'bg-tint-sage' },
+  { key: 'composer', label: 'Composer', blurb: 'writes the reply', tint: 'bg-tint-peach' },
+  { key: 'critic', label: 'Critic', blurb: 'reviews the reply', tint: 'bg-tint-sky' },
 ];
 
 type Look = 'idle' | 'running' | 'ran' | 'rule' | 'skipped' | 'degraded';
@@ -34,17 +34,14 @@ const STATUS: Record<string, { look: Look; caption: string }> = {
   error: { look: 'degraded', caption: 'retrying' },
 };
 
-const CHIP: Record<Look, string> = {
-  idle: 'border-line bg-canvas/60',
-  running: 'border-mind/40 bg-mind-soft/40',
-  ran: 'border-mind/30 bg-mind-soft/60',
-  rule: 'border-primary/30 bg-primary-soft/50',
-  skipped: 'border-dashed border-line bg-transparent',
-  degraded: 'border-warm/40 bg-warm-soft/60',
-};
-const DOT: Record<Look, string> = {
-  idle: 'bg-muted/30', running: 'bg-mind animate-thinking', ran: 'bg-mind',
-  rule: 'bg-primary', skipped: 'bg-muted/40', degraded: 'bg-warm',
+// How each bead on the thread looks for a stage's state.
+const BEAD: Record<Look, string> = {
+  idle: 'bg-surface ring-line-2',
+  running: 'ring-thread animate-thinking',
+  ran: 'ring-thread',
+  rule: 'ring-ink/70',
+  skipped: 'border-2 border-dashed border-muted/50 bg-surface ring-0',
+  degraded: 'bg-warm-soft ring-warm',
 };
 
 function shortModel(m: string) { return m.replace('openai/', '').replace('meta-llama/', ''); }
@@ -73,47 +70,41 @@ export function AgentOrchestra({ trace, live, thinking }: { trace?: Trace; live?
   };
 
   return (
-    <div className="rounded-2xl border border-line bg-surface/70 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="eyebrow">Agent orchestra</span>
-          {thinking && <span className="font-mono text-[11px] text-mind animate-thinking">deliberating…</span>}
-        </div>
+    <div className="rounded-card border border-line bg-surface p-4 shadow-warm-1">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="text-[14px] font-semibold text-muted">{thinking ? 'Working on your reply' : 'Behind this reply'}</h2>
         {trace && !thinking && (
-          <button onClick={() => setOpen(v => !v)} aria-expanded={open} className="font-mono text-[11px] text-muted hover:text-ink">
-            {trace.llm_calls} calls · {(trace.total_ms / 1000).toFixed(1)}s {open ? '▲' : '▾'}
+          <button onClick={() => setOpen(v => !v)} aria-expanded={open}
+            className="rounded-full px-2 py-1 text-[13px] font-medium text-muted hover:bg-canvas-2 hover:text-ink">
+            {open ? 'Hide details' : `Details, ${(trace.total_ms / 1000).toFixed(1)}s`}
           </button>
         )}
       </div>
 
-      {/* Pipeline grid: 3×2 fits the rail without sideways scrolling */}
-      <div className="grid grid-cols-3 gap-1.5">
+      {/* The agents as beads on one thread, in pipeline order */}
+      <ol className="relative">
+        <span aria-hidden className="absolute bottom-4 left-[7px] top-4 w-[2px] rounded bg-thread/60" />
         {PIPELINE.map(stage => {
           const status = statusOf(stage.key);
           const meta = STATUS[status] || { look: 'idle' as Look, caption: stage.blurb };
           const step = steps.get(stage.key);
           const why = reason.get(stage.key);
           const idle = meta.look === 'idle';
+          const filled = meta.look === 'ran' || meta.look === 'rule' || meta.look === 'running';
           return (
-            <div key={stage.key} title={why || stage.blurb}
-              className={cx('rounded-xl border px-2.5 py-2 transition-colors duration-300', CHIP[meta.look])}>
-              <div className="flex items-center gap-1.5">
-                <span className={cx('h-1.5 w-1.5 shrink-0 rounded-full', DOT[meta.look])} />
-                <span className={cx('text-[12px] font-semibold', meta.look === 'skipped' ? 'text-muted' : 'text-ink')}>{stage.label}</span>
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-between gap-1 text-[10px]">
-                <span className={cx('min-w-0 truncate', meta.look === 'degraded' ? 'text-warm-deep'
-                  : meta.look === 'rule' ? 'text-primary-deep' : idle || meta.look === 'skipped' ? 'text-muted' : 'text-mind')}>
-                  {idle ? stage.blurb : meta.caption}
-                </span>
-                {step && !thinking && meta.look === 'ran' && (
-                  <span className="shrink-0 font-mono text-[9px] text-muted">{(step.latency_ms / 1000).toFixed(1)}s</span>
-                )}
-              </div>
-            </div>
+            <li key={stage.key} title={why || stage.blurb} className="relative flex items-center gap-3 py-[7px]">
+              <span aria-hidden className={cx('relative h-4 w-4 flex-none rounded-full ring-2 transition-colors duration-300', BEAD[meta.look], filled && stage.tint)} />
+              <span className={cx('w-[5.2rem] flex-none text-[14.5px] font-semibold', meta.look === 'skipped' || idle ? 'text-muted' : 'text-ink')}>{stage.label}</span>
+              <span className={cx('min-w-0 flex-1 truncate text-[13.5px]', meta.look === 'degraded' ? 'text-warm-deep' : 'text-muted')}>
+                {idle ? stage.blurb : meta.caption}
+              </span>
+              {step && !thinking && meta.look === 'ran' && (
+                <span className="flex-none text-[12.5px] tabular-nums text-muted">{(step.latency_ms / 1000).toFixed(1)}s</span>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
       {/* Expandable raw trace */}
       {trace && open && !thinking && (
@@ -122,7 +113,7 @@ export function AgentOrchestra({ trace, live, thinking }: { trace?: Trace; live?
             {trace.steps.map((s, i) => (
               <div key={i} className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={cx('inline-block h-1.5 w-1.5 shrink-0 rounded-full', s.ok ? 'bg-primary' : 'bg-warm')} />
+                  <span className={cx('inline-block h-1.5 w-1.5 shrink-0 rounded-full', s.ok ? 'bg-ok' : 'bg-warm')} />
                   <span className="w-16 shrink-0 text-ink">{s.agent}</span>
                   <span className="truncate text-muted">{shortModel(s.model)}</span>
                 </span>
@@ -133,12 +124,12 @@ export function AgentOrchestra({ trace, live, thinking }: { trace?: Trace; live?
           {trace.events.length > 0 && (
             <div className="space-y-0.5 pt-1">
               {trace.events.map((e, i) => (
-                <div key={i} className="font-mono text-[10px] text-muted">▸ {e.agent}: {e.detail}</div>
+                <div key={i} className="text-[12px] text-muted"><b className="font-semibold text-ink-2">{e.agent}</b>: {e.detail}</div>
               ))}
             </div>
           )}
-          <div className="pt-1 font-mono text-[10px] text-muted">
-            models: {trace.models.map(shortModel).join(' · ')}
+          <div className="pt-1 text-[12px] text-muted">
+            {trace.llm_calls} model calls. Models: {trace.models.map(shortModel).join(', ')}
           </div>
         </div>
       )}

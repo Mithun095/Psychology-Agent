@@ -26,8 +26,8 @@ export function ReadAloud({ text, mood }: { text: string; mood?: string }) {
   return (
     <button
       onClick={toggle}
-      className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium tracking-wide transition-colors ${
-        playing ? 'bg-primary/5 text-primary' : 'text-muted hover:bg-ink/5 hover:text-ink'}`}
+      className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors ${
+        playing ? 'bg-primary-soft text-primary-deep' : 'text-muted hover:bg-canvas-2 hover:text-ink'}`}
       title={playing ? 'Stop reading' : 'Read aloud'}
       aria-label={playing ? 'Stop reading aloud' : 'Read message aloud'}
     >
