@@ -22,6 +22,7 @@ from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.config import settings as _brain_settings  # noqa: E402
 from core.profile import refresh as _refresh_profile, merge_facts as _merge_facts, active_facts as _active_facts  # noqa: E402
 from core.greeting import greet as _greet  # noqa: E402
+from core.chat_summary import summarize as _summarize_chat  # noqa: E402
 from core.skills import suggest_skill as _suggest_skill  # noqa: E402
 from prompts.templates import (  # noqa: E402
     normalize_region as _normalize_region,
@@ -102,6 +103,7 @@ async def process_message(
     session_id: Optional[str] = None,
     on_progress=None,
     prior_risk_mentions: int = 0,
+    session_summary: str = "",
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -120,6 +122,7 @@ async def process_message(
     state["profile_context"] = _profile_context(profile)
     state["region"] = _resolve_region(profile)
     state["prior_risk_mentions"] = prior_risk_mentions
+    state["session_summary"] = session_summary or ""
     return await run_agent(message, existing_state=state, on_progress=on_progress)
 
 
@@ -196,3 +199,8 @@ def to_orchestration(result: Dict[str, Any]) -> Dict[str, Any]:
     NOT persisted in message metadata to keep the DB lean.
     """
     return result.get("trace") or {}
+
+
+async def summarize_chat(previous: str, messages: List[Dict[str, Any]]) -> str:
+    """Fold older messages of a long chat into its running summary (Chat Summary agent)."""
+    return await _summarize_chat(previous, messages)

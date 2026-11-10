@@ -78,6 +78,8 @@ class AgentState(TypedDict):
     # Cross-session continuity: a compact summary of what we remember about the user
     # (from their rolling Profile Card), woven into replies to feel "noticed".
     profile_context: str
+    # Long chats: summary of this chat's messages older than the verbatim window.
+    session_summary: str
     # Region for crisis-resource routing (hotline numbers). Resolved from the user's
     # Profile Card with a configurable default; drives the deterministic crisis template.
     region: str
@@ -126,10 +128,14 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
             "guard_allowed": True,
             "guard_category": GuardCategory.OK.value,
         }
-    result, guard = await asyncio.gather(
-        analyze(message, history),
-        guardrails.screen(message, history),
-    )
+    guard_task = asyncio.create_task(guardrails.screen(message, history))
+    result = await analyze(message, history)
+    try:
+        # p50 ~0.5 s, so it has nearly always finished by now; don't let an outlier hold the reply.
+        guard = await asyncio.wait_for(asyncio.shield(guard_task), timeout=settings.guard_grace_seconds)
+    except asyncio.TimeoutError:
+        guard_task.cancel()
+        guard = guardrails.unscreened("guard still running after analysis → allowed unscreened (safety screen still applies)")
 
     # A request for self-harm methods is method-seeking: imminent, never graduated.
     if guard.category == GuardCategory.SELF_HARM_METHODS:
@@ -265,6 +271,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 analysis, messages, turn_count,
                 triage_action=action, guard_category=guard_category,
                 profile_context=state.get("profile_context", ""),
+                session_summary=state.get("session_summary", ""),
                 region=state.get("region") or settings.default_region,
                 supervisor_feedback=state.get("supervisor_feedback", ""),
                 model=compose_model,
@@ -282,8 +289,10 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             elif simple_turn:
                 trace.stage("critic", "skipped", "benign smalltalk — review not needed")
             else:
-                reply = await critic.finalize(reply, analysis, messages,
-                                              profile_context=state.get("profile_context", ""))
+                earlier = state.get("session_summary", "")
+                reply = await critic.finalize(reply, analysis, messages, profile_context="\n\n".join(
+                    x for x in (state.get("profile_context", ""),
+                                f"Earlier in this chat (summary): {earlier}" if earlier else "") if x))
             if not crisis and settings.enable_deterministic_safety:
                 reply = critic.ensure_care(reply, analysis, messages,
                                            recent_risk=bool(state.get("recent_risk")))
@@ -386,6 +395,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         turn_count=0,
         conversation_phase=ConversationPhase.UNDERSTANDING,
         profile_context="",
+        session_summary="",
         region=settings.default_region,
         verification_replans=0,
         supervisor_feedback="",

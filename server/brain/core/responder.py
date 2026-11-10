@@ -187,6 +187,7 @@ async def compose(
     triage_action: Optional[TriageAction] = None,
     guard_category: Optional[GuardCategory] = None,
     profile_context: str = "",
+    session_summary: str = "",
     region: str = "india",
     supervisor_feedback: str = "",
     model: Optional[str] = None,
@@ -292,6 +293,15 @@ async def compose(
             "(\"last time you mentioned…\"). Otherwise DON'T bring it up: never on a "
             "greeting, a vague or contentless message, or a new topic. Never recite this "
             "as a list, and never force a connection that isn't there. When unsure, leave it out."
+        )
+
+    # Long chats: what was said before the verbatim window, so nothing earlier is lost.
+    if session_summary.strip():
+        context_blocks.append(
+            "## Earlier in this conversation (summary of older messages)\n"
+            f"{session_summary.strip()}\n"
+            "The recent messages follow word for word. Use this to stay consistent with what "
+            "they told you earlier (names, situations, what helped); don't recite it back."
         )
 
     if guard_category == GuardCategory.JAILBREAK:

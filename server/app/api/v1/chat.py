@@ -31,6 +31,8 @@ from app.services.chat import (
     get_session_messages,
     mark_crisis_detected,
     mark_escalated,
+    fold_older_messages,
+    CONTEXT_RECENT,
 )
 from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
@@ -406,14 +408,16 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
         }
 
     # Gather history (excluding the just-sent message), then run the brain.
-    messages = await get_session_messages(session_id, limit=20)
+    # The just-sent message + the verbatim window; older turns arrive via the chat summary.
+    messages = await get_session_messages(session_id, limit=CONTEXT_RECENT + 1)
     history = [{"role": m["sender_type"], "content": m["content"]} for m in messages[:-1]]
 
     profile = await get_profile(current_user["id"])  # cross-session continuity for the composer
     prior_mentions = recent_risk_mentions(profile, risk_mention_window_days())
     await _keyword_escalation(session_id, current_user["id"], payload.content, prior_mentions)
     result = await process_message(payload.content, history, profile, session_id=session_id,
-                                   prior_risk_mentions=prior_mentions)
+                                   prior_risk_mentions=prior_mentions,
+                                   session_summary=(live_session or {}).get("context_summary", ""))
     metadata = to_metadata(result)
 
     # A professional may have claimed the session while the brain was composing —
@@ -451,6 +455,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
             print(f"⚠ profile update skipped: {e}")
 
     spawn(_update_profile(), "profile update")
+    spawn(fold_older_messages(session_id), "chat summary")
 
     orchestration = to_orchestration(result)
 
@@ -498,7 +503,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
         return
 
     # Get conversation history
-    messages = await get_session_messages(session_id, limit=20)  # same window as REST: transport must not change what Aria remembers
+    messages = await get_session_messages(session_id, limit=CONTEXT_RECENT + 1)  # same window as REST: transport must not change what Aria remembers
     conversation_history = [
         {"role": msg["sender_type"], "content": msg["content"]}
         for msg in messages[:-1]  # Exclude the just-sent message
@@ -518,7 +523,8 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     await _keyword_escalation(session_id, user_id, user_message, prior_mentions)
     result = await process_message(user_message, conversation_history, profile,
                                    session_id=session_id, on_progress=_progress,
-                                   prior_risk_mentions=prior_mentions)
+                                   prior_risk_mentions=prior_mentions,
+                                   session_summary=(live_session or {}).get("context_summary", ""))
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
 
@@ -564,6 +570,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
             print(f"⚠ profile update skipped: {e}")
 
     spawn(_update_profile(), "profile update")
+    spawn(fold_older_messages(session_id), "chat summary")
 
     # Production trace persistence (sampled, de-identified)
     if orchestration:
