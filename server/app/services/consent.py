@@ -57,7 +57,7 @@ async def grant_consent(
     owner_user_id: str,
     professional_id: str,
     scope: Optional[List[str]] = None,
-    ttl_hours: Optional[int] = None,
+    ttl_hours: Optional[float] = None,
     source: str = "direct",
     share_token: Optional[str] = None,
 ) -> dict:
@@ -169,7 +169,8 @@ async def redeem_share_token(professional_id: str, token: str) -> dict:
     # Carry the token's remaining lifetime onto the grant.
     ttl_hours = None
     if doc.get("expires_at"):
-        ttl_hours = max(1, int((doc["expires_at"] - now).total_seconds() // 3600) or 1)
+        # Exact remaining lifetime (rounding down to whole hours ended access up to ~1 h early).
+        ttl_hours = max(1 / 60, (doc["expires_at"] - now).total_seconds() / 3600)
     return await grant_consent(
         doc["owner_user_id"], professional_id, scope=doc.get("scope"),
         ttl_hours=ttl_hours, source="token", share_token=token,

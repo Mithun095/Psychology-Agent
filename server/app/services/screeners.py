@@ -318,6 +318,11 @@ async def list_results(user_id: str, screener_id: Optional[str] = None, limit: i
     out = []
     for doc in await cursor.to_list(length=limit):
         doc["id"] = str(doc.pop("_id"))
+        # Stored results keep only the score: add the scale's title and maximum for every
+        # reader (member history, clinician view, trend charts).
+        d = SCREENERS.get(doc.get("screener"), {})
+        doc.setdefault("title", d.get("title"))
+        doc.setdefault("max_score", d.get("max_score"))
         out.append(doc)
     return out
 
