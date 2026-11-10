@@ -32,14 +32,12 @@ export function EmaWidget({ onComplete }: { onComplete: () => void }) {
   if (submitted) {
     const isStruggling = score !== null && score >= 4;
     return (
-      <Card className={`animate-fade-in p-5 ${isStruggling ? 'bg-warm/10 border-warm/20' : 'bg-primary/10 border-primary/20'}`}>
-        <p className="text-[14px] font-medium text-ink">Thanks for checking in.</p>
+      <Card className={isStruggling ? 'bg-surface-2 p-6' : 'border-ok/25 bg-ok-soft p-6'}>
+        <p role="status" className="font-display text-[1.2rem] font-medium tracking-[-0.015em] text-ink">Thanks for checking in.</p>
         {isStruggling && (
-          <div className="mt-2 text-[13px] text-muted">
+          <div className="mt-2 text-[15px] leading-relaxed text-muted">
             <p>It sounds like things are a bit tough right now.</p>
-            <Link href="/chat" className="inline-block mt-2 font-medium text-primary hover:underline">
-              I'm here if you want to talk about it →
-            </Link>
+            <Link href="/chat" className="link mt-3 inline-block">I&apos;m here if you want to talk about it</Link>
           </div>
         )}
       </Card>
@@ -47,32 +45,32 @@ export function EmaWidget({ onComplete }: { onComplete: () => void }) {
   }
 
   return (
-    <Card className="p-5 border-l-4 border-l-primary shadow-sm">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="text-xl">👋</span>
-        <h3 className="font-semibold text-ink text-[14px]">Quick check-in</h3>
-      </div>
-      <p className="text-[13px] text-ink mb-5">{q.text}</p>
-      
-      <div className="flex justify-between items-center gap-2 mb-2">
+    <Card className="p-6">
+      <h2 className="font-display text-[1.3rem] font-medium tracking-[-0.015em] text-ink">Quick check-in</h2>
+      <p id={`${q.id}-q`} className="mt-1 text-[15px] text-ink-2">{q.text}</p>
+
+      <div role="group" aria-labelledby={`${q.id}-q`} className="mt-5 flex gap-2">
         {[1, 2, 3, 4, 5].map(val => (
-          <button 
+          <button
             key={val}
+            type="button"
             onClick={() => setScore(val)}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-[14px] font-medium transition-colors ${score === val ? 'bg-primary text-on-primary border-primary' : 'bg-surface hover:bg-ink/5 text-ink border border-line'}`}
+            aria-pressed={score === val}
+            aria-label={`${val} of 5${val === 1 ? `, ${q.left}` : val === 5 ? `, ${q.right}` : ''}`}
+            className={`h-11 flex-1 rounded-ctl border text-[15px] font-semibold transition-colors ${score === val ? 'border-primary bg-primary text-on-primary' : 'border-line-2 bg-surface text-ink hover:bg-surface-2'}`}
           >
             {val}
           </button>
         ))}
       </div>
-      
-      <div className="flex justify-between text-[11px] text-muted uppercase tracking-wider px-1">
+
+      <div className="mt-2 flex justify-between text-[13px] text-muted" aria-hidden="true">
         <span>{q.left}</span>
         <span>{q.right}</span>
       </div>
-      
+
       {score !== null && (
-        <div className="mt-4 flex justify-end">
+        <div className="mt-5 flex justify-end">
           <Button size="sm" onClick={submit} disabled={busy}>Save reading</Button>
         </div>
       )}
