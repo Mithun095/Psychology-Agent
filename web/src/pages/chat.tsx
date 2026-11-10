@@ -391,10 +391,17 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
     }
   };
 
-  const deliver = (text: string) => {
+  const deliver = (text: string, waited = 0) => {
     setTrace(undefined); setLive({});
     let socket = socketRef.current;
-    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
+    const dead = !socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING;
+    // Page-load race: the socket is still fetching its ticket. Wait briefly so this
+    // message gets the live path (streamed replies, agent progress) instead of REST.
+    if (dead && openingRef.current && waited < 3000) {
+      setTimeout(() => deliverRef.current(text, waited + 100), 100);
+      return;
+    }
+    if (dead) {
       reconnect(); // for future messages; this one goes over REST
       sendRest(text);
       return;
