@@ -15,7 +15,9 @@ import type { DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../li
 
 type Sender = 'user' | 'agent' | 'professional';
 // serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
-interface Msg { id: string; sender: Sender; content: string; mood?: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean }
+// streaming: Aria's draft arriving word by word; the final (reviewed) reply replaces it.
+interface Msg { id: string; sender: Sender; content: string; mood?: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean; streaming?: boolean }
+const dropDraft = (m: Msg[]) => (m.some(x => x.streaming) ? m.filter(x => !x.streaming) : m);
 interface Insight {
   mood?: string; crisis_level?: string; intent?: string;
   triage_action?: string; triage_rationale?: string; clinical_categories?: string[];
@@ -35,11 +37,13 @@ const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
 export default function ChatPage() {
   const router = useRouter();
   const [fresh, setFresh] = useState(0);
-  if (!router.isReady) return null;
-  const sessionParam = typeof router.query.session === 'string' ? router.query.session : undefined;
+  // Render on the server and on the first client pass alike (no early `return null`, which
+  // broke hydration); the view just waits for the router before opening a conversation.
+  const sessionParam = router.isReady && typeof router.query.session === 'string' ? router.query.session : undefined;
   return (
     <ChatView
       key={`${sessionParam || 'new'}:${fresh}`}
+      ready={router.isReady}
       sessionParam={sessionParam}
       onNewChat={() => { if (sessionParam) router.push('/chat'); else setFresh(n => n + 1); }}
       onOpenChat={id => router.push(`/chat?session=${encodeURIComponent(id)}`)}
@@ -47,8 +51,8 @@ export default function ChatPage() {
   );
 }
 
-function ChatView({ sessionParam, onNewChat, onOpenChat }:
-  { sessionParam?: string; onNewChat: () => void; onOpenChat: (id: string) => void }) {
+function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
+  { ready: boolean; sessionParam?: string; onNewChat: () => void; onOpenChat: (id: string) => void }) {
   const { user, loading, startAnonymous } = useAuth();
   const [chatsOpen, setChatsOpen] = useState(false);
   // Set when continuing a past chat: its title and when it started.
@@ -68,6 +72,8 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
   const [insight, setInsight] = useState<Insight>({});
   const [escalated, setEscalated] = useState(false);
   const [humanControlled, setHumanControlled] = useState(false);
+  const humanControlledRef = useRef(false);
+  useEffect(() => { humanControlledRef.current = humanControlled; }, [humanControlled]);
   // Crisis handoff: counsellor alerted → acknowledged → joined, or helpline fallback.
   const [handoff, setHandoff] = useState<HandoffStatus | null>(null);
   const refreshHandoff = useCallback(() => { getHandoffStatus().then(setHandoff).catch(() => {}); }, []);
@@ -80,7 +86,8 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
   // Graduated, non-alarming nudge: the brain suggests a real consultant only when
   // distress has persisted (not on a single hard turn). Acute crisis uses the
   // separate `escalated` banner with hotlines.
-  const consultSuggested = insight.triage_action === 'suggest_professional' || escalated;
+  // Not while a clinician is already with them: the booking nudge would compete with the live handoff.
+  const consultSuggested = (insight.triage_action === 'suggest_professional' || escalated) && !humanControlled;
 
   // Latest Aria reply exposed to VoiceConversation for TTS — use a unique id to avoid double-speak.
   const [ariaReply, setAriaReply] = useState<AriaReply | null>(null);
@@ -181,12 +188,24 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
         const agent = String(data.agent || ''), status = String(data.status || '');
         // A late "done" must not overwrite a richer outcome (e.g. critic: revised).
         if (agent) setLive(l => (status === 'done' && l[agent] && l[agent] !== 'running') ? l : { ...l, [agent]: status });
+      } else if (type === 'agent_delta') {
+        // Draft text for a benign turn, streamed as it's written; grows one bubble.
+        const delta = String(data.delta || '');
+        if (!delta) return;
+        setMessages(m => {
+          const last = m[m.length - 1];
+          if (last?.streaming) return [...m.slice(0, -1), { ...last, content: last.content + delta }];
+          return [...m, { id: 'draft-' + uid(), sender: 'agent', content: delta, streaming: true }];
+        });
+      } else if (type === 'stream_cancel') {
+        setMessages(dropDraft);
       } else if (type === 'agent_message') {
         setThinking(false);
         const agentContent = String(data.content || '');
         const msgId = uid();
         const meta = (data.metadata || {}) as Insight & { should_escalate?: boolean; suggested_skill?: SuggestedSkill | null };
-        setMessages(m => [...m, {
+        // The reviewed reply takes the draft's place (the critic may have refined it).
+        setMessages(m => [...dropDraft(m), {
           id: msgId, sender: 'agent', content: agentContent, mood: meta.mood,
           skill: meta.suggested_skill, serverId: data.message_id as string | undefined,
         }]);
@@ -207,12 +226,16 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
         // A clinician claimed (or released) the session — flip the banner and
         // stop the bot-typing indicator immediately.
         const hc = Boolean(data.human_controlled);
+        // Hand-back: say so, instead of the clinician just silently disappearing.
+        if (humanControlledRef.current && !hc) setMessages(m => [...m, { id: uid(), sender: 'agent',
+          content: "Your clinician has handed the conversation back to me. I'm still here with you, and you can keep talking whenever you're ready." }]);
         setHumanControlled(hc);
-        if (hc) setThinking(false);
+        if (hc) { setThinking(false); setMessages(dropDraft); }
       } else if (type === 'error') {
         // Server-side notice (e.g. rate limit): clear the spinner so the UI
         // doesn't hang, and surface the message as a system line.
         setThinking(false);
+        setMessages(dropDraft);
         const errId = uid();
         const errContent = String(data.message || 'Something went wrong — please try again.');
         setMessages(m => [...m, { id: errId, sender: 'agent', content: errContent }]);
@@ -223,7 +246,7 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
   };
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !ready) return; // ?session= isn't known until the router is ready
     // Per-run guard: tearing down THIS effect run cancels its own async init, but a
     // fresh run can still connect. (`user` is intentionally NOT a dependency —
     // startAnonymous() sets it, and we must not let that re-fire and tear us down.)
@@ -254,7 +277,11 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
           resumed = true;
         }
       } catch {
-        if (!cancelled) setOpenNotice("That chat couldn't be opened, so this is a new one.");
+        if (cancelled) return;
+        setOpenNotice("That chat couldn't be opened, so this is a new one.");
+        // Drop the dead id from the address bar, so a reload doesn't repeat the failure and
+        // open yet another chat. (No router call: that would remount this view.)
+        window.history.replaceState({ ...window.history.state, as: '/chat', url: '/chat' }, '', '/chat');
       }
       if (cancelled) return;
       try {
@@ -298,7 +325,7 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
 
     return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, startAnonymous, sessionParam]);
+  }, [loading, startAnonymous, sessionParam, ready]);
 
   // Reopen the socket if it's dead and we have a session (used by the focus/visibility
   // heal and by send()). Browsers may drop a backgrounded socket; coming back should
@@ -424,7 +451,12 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
   };
   const skillPanelRef = useRef<HTMLDivElement>(null);
   const skillOpen = !!openSkill;
-  useEffect(() => { if (skillOpen) skillPanelRef.current?.focus(); }, [skillOpen]);
+  useEffect(() => {
+    if (!skillOpen) return;
+    const opener = document.activeElement as HTMLElement | null; // the "Try a skill" button
+    skillPanelRef.current?.focus();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, [skillOpen]);
   useEffect(() => {
     if (!openSkill) return;
     const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setOpenSkill(null); };
@@ -469,7 +501,7 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
         <p className="min-w-0 flex-1 truncate px-1 text-[14px] text-muted">
           {continuing
             ? <>Continuing <span className="font-semibold text-ink-2">{continuing.title}</span>{continuing.when && <span> ({continuing.when})</span>}</>
-            : 'New chat'}
+            : null}
         </p>
         <button onClick={onNewChat} disabled={!continuing && messages.filter(m => m.sender === 'user').length === 0}
           className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-canvas-2 disabled:pointer-events-none disabled:opacity-40">
@@ -477,7 +509,7 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
           New chat
         </button>
       </div>
-      {openNotice && <Banner tone="warm" className="mb-3">{openNotice}</Banner>}
+      {openNotice && !messages.some(m => m.sender === 'user') && <Banner tone="warm" className="mb-3">{openNotice}</Banner>}
       {escalated && crisisBanner}
       {consultSuggested && !escalated && (
         <Banner tone="warm" className="mb-3">
@@ -567,15 +599,19 @@ function ChatView({ sessionParam, onNewChat, onOpenChat }:
                             </span>
                           </button>
                         )}
-                        <div className="mt-2 flex justify-end font-sans">
+                        {m.streaming ? (
+                          <span aria-hidden className="ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] animate-pulse bg-thread motion-reduce:animate-none" />
+                        ) : (
+                          <div className="mt-2 flex justify-end font-sans">
                           <ReadAloud text={m.content} mood={m.mood} />
                         </div>
+                        )}
                       </div>
                     )}
                 </div>
               </div>
             ))}
-            {(thinking || (greetingLoading && !fatal)) && (
+            {(thinking || (greetingLoading && !fatal)) && !messages.some(m => m.streaming) && (
               <div className="flex justify-start">
                 <div className="msg-in flex min-h-[52px] origin-bottom-left items-center gap-3 rounded-card rounded-bl-md border border-line bg-surface px-5 py-3.5 shadow-warm-1">
                   <TypingThread />

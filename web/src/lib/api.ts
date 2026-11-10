@@ -87,6 +87,7 @@ export interface Consent {
   id: string;
   owner_user_id: string;
   professional_id: string;
+  professional_name?: string | null;
   scope: string[];
   source: string;
   expires_at?: string | null;
@@ -338,7 +339,7 @@ export function revokeConsent(id: string): Promise<unknown> { return request(`/a
 export function createShareToken(p: { scope?: string[]; ttl_hours?: number }): Promise<{ token: string; scope: string[]; expires_at: string }> {
   return request('/api/v1/consent/share-token', { method: 'POST', body: p });
 }
-export function getAccessLogs(): Promise<Array<{ accessor_role: string; resource: string; at: string }>> {
+export function getAccessLogs(): Promise<Array<{ accessor_role: string; accessor_name?: string | null; resource: string; at: string }>> {
   return request('/api/v1/consent/access-logs');
 }
 export function redeemShareToken(token: string): Promise<Consent> {

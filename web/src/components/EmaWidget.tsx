@@ -14,16 +14,17 @@ export function EmaWidget({ onComplete }: { onComplete: () => void }) {
   const [score, setScore] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const submit = async () => {
     if (score === null) return;
-    setBusy(true);
+    setBusy(true); setError('');
     try {
       await api.submitScreener(q.id, [score]);
       setSubmitted(true);
       setTimeout(onComplete, 4000);
     } catch (e) {
-      console.error(e);
+      setError(e instanceof Error ? e.message : 'Could not save your check-in. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -69,6 +70,7 @@ export function EmaWidget({ onComplete }: { onComplete: () => void }) {
         <span>{q.right}</span>
       </div>
 
+      {error && <p role="alert" className="mt-4 text-[14px] text-warm-deep">{error}</p>}
       {score !== null && (
         <div className="mt-5 flex justify-end">
           <Button size="sm" onClick={submit} disabled={busy}>Save reading</Button>

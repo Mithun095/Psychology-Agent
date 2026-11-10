@@ -30,7 +30,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [consents, setConsents] = useState<Consent[]>([]);
-  const [logs, setLogs] = useState<Array<{ accessor_role: string; resource: string; at: string }>>([]);
+  const [logs, setLogs] = useState<Array<{ accessor_role: string; accessor_name?: string | null; resource: string; at: string }>>([]);
   const [journal, setJournal] = useState<MoodLog[]>([]);
   const [screenerHistory, setScreenerHistory] = useState<api.ScreenerResult[]>([]);
   const [pickMood, setPickMood] = useState('');
@@ -146,7 +146,7 @@ export default function ProfilePage() {
           {/* The card */}
           <div className="min-w-0 space-y-5">
             {showEma && (
-              <EmaWidget onComplete={() => setShowEma(false)} />
+              <EmaWidget onComplete={() => { setShowEma(false); load(); }} />
             )}
 
             <Card className="p-6">
@@ -260,7 +260,7 @@ export default function ProfilePage() {
                 {consents.map(c => (
                   <div key={c.id} className="flex items-center justify-between gap-3 rounded-ctl bg-surface-2 px-4 py-3">
                     <div className="min-w-0">
-                      <div className="text-[14px] font-semibold text-ink">Clinician ending {c.professional_id.slice(-6)}</div>
+                      <div className="text-[14px] font-semibold text-ink">{c.professional_name || `Clinician ending ${c.professional_id.slice(-6)}`}</div>
                       <div className="mt-1 flex flex-wrap gap-1">{c.scope.map(s => <Chip key={s} tone="warm">{s}</Chip>)}</div>
                     </div>
                     <Button variant="outline" size="sm" onClick={() => revoke(c.id)} disabled={!!revoking}>{revoking === c.id ? <Spinner /> : 'Revoke'}</Button>
@@ -275,8 +275,8 @@ export default function ProfilePage() {
                 {logs.length === 0 && <li className={quiet}>No one yet.</li>}
                 {logs.slice(0, 8).map((l, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-3 text-[14px]">
-                    <span className="min-w-0 text-ink"><span className="capitalize">{l.accessor_role}</span> viewed your {l.resource}</span>
-                    <span className="shrink-0 text-[13px] text-muted">{date(l.at)}</span>
+                    <span className="min-w-0 text-ink">{l.accessor_name ? <b className="font-semibold">{l.accessor_name}</b> : <span className="capitalize">{l.accessor_role}</span>} viewed your {l.resource}</span>
+                    <span className="shrink-0 text-[13px] text-muted">{new Date(l.at.endsWith('Z') ? l.at : l.at + 'Z').toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                   </li>
                 ))}
               </ul>

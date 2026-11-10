@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.api.deps import get_current_user, require_verified_professional
 from app.models.appointment import STATUS_CONFIRMED, STATUS_DECLINED
@@ -30,7 +31,8 @@ class BookRequest(BaseModel):
         # Naive datetimes are treated as UTC (as stored); aware ones are normalised to it.
         utc = v.astimezone(timezone.utc).replace(tzinfo=None) if v.tzinfo else v
         if utc < datetime.utcnow():
-            raise ValueError("preferred_date must be in the future")
+            # Custom error: a plain ValueError reaches the UI as "Value error, ...".
+            raise PydanticCustomError("past_date", "Please pick a time in the future.")
         return v
 
 
@@ -99,7 +101,11 @@ async def get_ics(appointment_id: str, current_user: dict = Depends(get_current_
     end_dt_str = end_dt.strftime("%Y%m%dT%H%M%S")
     now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
     note = _ics_escape(appt.get("note") or "Therapy session")
-    clinician = _ics_escape(appt.get("clinician_name") or "Clinician")
+    # Name the other party: the clinician's copy is "with <member>", the member's "with <clinician>".
+    if appt.get("professional_id") == current_user["id"]:
+        other = _ics_escape(appt.get("member_name") or "Member")
+    else:
+        other = _ics_escape(appt.get("clinician_name") or "Clinician")
     # RFC 5545 VEVENT STATUS is TENTATIVE | CONFIRMED | CANCELLED.
     appt_status = {"requested": "TENTATIVE", "confirmed": "CONFIRMED"}.get(appt.get("status"), "CANCELLED")
 
@@ -111,7 +117,7 @@ UID:{appt['id']}@psychologyagent.local
 DTSTAMP:{now_str}
 DTSTART:{dt_str}Z
 DTEND:{end_dt_str}Z
-SUMMARY:Therapy Session with {clinician}
+SUMMARY:Therapy Session with {other}
 DESCRIPTION:{note}
 STATUS:{appt_status}
 BEGIN:VALARM
@@ -123,7 +129,7 @@ END:VEVENT
 END:VCALENDAR"""
 
     return Response(
-        content=ics_content,
+        content=ics_content.replace("\n", "\r\n"),  # RFC 5545 §3.1: lines end in CRLF
         media_type="text/calendar",
         headers={"Content-Disposition": f"attachment; filename=appointment_{appointment_id}.ics"}
     )

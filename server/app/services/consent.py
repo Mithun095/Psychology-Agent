@@ -112,10 +112,21 @@ async def revoke_consent(owner_user_id: str, consent_id: str) -> dict:
     return {"revoked": True, "consent_id": consent_id}
 
 
+async def _names(user_ids) -> dict:
+    """id -> display name, so the member sees who they shared with / who looked."""
+    oids = [ObjectId(u) for u in set(user_ids) if ObjectId.is_valid(u)]
+    users = await get_collection("users").find({"_id": {"$in": oids}}, {"display_name": 1, "username": 1}).to_list(length=None)
+    return {str(u["_id"]): u.get("display_name") or u.get("username") for u in users}
+
+
 async def list_my_consents(owner_user_id: str) -> List[dict]:
     consents = get_collection("consents")
     cursor = consents.find({"owner_user_id": owner_user_id, "revoked": False}).sort("created_at", -1)
-    return [_clean(c) for c in await cursor.to_list(length=200)]
+    grants = [_clean(c) for c in await cursor.to_list(length=200)]
+    names = await _names(g["professional_id"] for g in grants)
+    for g in grants:
+        g["professional_name"] = names.get(g["professional_id"])
+    return grants
 
 
 async def create_share_token(
@@ -217,4 +228,8 @@ async def list_access_logs(owner_user_id: str, limit: int = 100) -> List[dict]:
     cursor = get_collection("access_logs").find(
         {"owner_user_id": owner_user_id}
     ).sort("at", -1).limit(limit)
-    return [_clean(x) for x in await cursor.to_list(length=limit)]
+    logs = [_clean(x) for x in await cursor.to_list(length=limit)]
+    names = await _names(x["accessor_id"] for x in logs)
+    for x in logs:
+        x["accessor_name"] = names.get(x["accessor_id"])
+    return logs

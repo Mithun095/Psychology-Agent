@@ -125,7 +125,10 @@ async def decide(appt_id: str, professional_id: str, new_status: str) -> dict:
     )
     if not res.matched_count:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Appointment is already {doc['status']}")
-    return (await _enrich([_clean(await appts.find_one({"_id": doc["_id"]}))]))[0]
+    # Member-facing: the referral brief is written for the clinician, never returned here.
+    out = _clean(await appts.find_one({"_id": doc["_id"]}))
+    out.pop("brief", None)
+    return (await _enrich([out]))[0]
 
 
 async def cancel(appt_id: str, user_id: str) -> dict:
@@ -141,4 +144,7 @@ async def cancel(appt_id: str, user_id: str) -> dict:
     )
     if not res.matched_count:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Appointment is already {doc['status']}")
-    return (await _enrich([_clean(await appts.find_one({"_id": doc["_id"]}))]))[0]
+    # Member-facing: the referral brief is written for the clinician, never returned here.
+    out = _clean(await appts.find_one({"_id": doc["_id"]}))
+    out.pop("brief", None)
+    return (await _enrich([out]))[0]

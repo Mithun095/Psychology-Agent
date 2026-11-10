@@ -35,8 +35,14 @@ function Brief({ text }: { text?: string }) {
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
 export default function ProDashboard() {
-  const { user } = useRequireAuth(['professional']);
+  const { user, refresh: refreshUser } = useRequireAuth(['professional']);
   const verified = !!user?.is_verified;
+  // Pending: pick up an admin's verification without a manual reload.
+  useEffect(() => {
+    if (!user || verified) return;
+    const t = setInterval(refreshUser, 15000);
+    return () => clearInterval(t);
+  }, [user, verified, refreshUser]);
 
   const [tab, setTab] = useState<'queue' | 'clients' | 'requests'>('queue');
   const [escalations, setEscalations] = useState<Escalation[]>([]);
@@ -50,9 +56,11 @@ export default function ProDashboard() {
   const [note, setNote] = useState('');
   const [feedDown, setFeedDown] = useState(false);
   // Guaranteed handoff: on-call status, live alerts until acked/claimed, device push.
-  const [availability, setAvailability] = useState<api.Availability>('available');
+  const [availability, setAvailability] = useState<api.Availability>('busy'); // server default until the GET lands: never overstate on-call
   const [alerts, setAlerts] = useState<Record<string, { esc: Escalation; step: number }>>({});
   const [pushOn, setPushOn] = useState(false);
+  // Losing verification drops every claim: don't come back to a stale open panel.
+  useEffect(() => { if (!verified) { setSel(null); setTranscript([]); setAlerts({}); } }, [verified]);
   useEffect(() => { if (verified) api.getMyAvailability().then(r => setAvailability(r.availability)).catch(() => {}); }, [verified]);
   // One action at a time: a double-click must not claim, close or send twice.
   const [acting, setActing] = useState('');
@@ -93,7 +101,7 @@ export default function ProDashboard() {
   const wsRef = useRef<WebSocket | null>(null);
   const selRef = useRef<Selection>(null);
   selRef.current = sel;
-  const endRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
     if (!verified) return;
@@ -109,7 +117,8 @@ export default function ProDashboard() {
   });
 
   useEffect(() => { if (verified) refresh(); }, [verified, refresh]);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [transcript]);
+  // Scroll the thread itself: scrollIntoView would also scroll the page, hiding the card header.
+  useEffect(() => { const el = threadRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [transcript]);
 
   // Live feed: escalations + relayed user messages during a takeover.
   useEffect(() => {
@@ -131,10 +140,17 @@ export default function ProDashboard() {
     socket = new WebSocket(url);
     wsRef.current = socket;
     socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
-    socket.onclose = retry;
+    // 1008 = policy, e.g. verification revoked: re-read the account so the page drops to
+    // the pending screen (which stops this feed) instead of looping on "reconnecting".
+    socket.onclose = (ev) => { if (ev.code === 1008) refreshUser(); retry(); };
     socket.onmessage = (ev) => {
       let d: Record<string, unknown>; try { d = JSON.parse(ev.data); } catch { return; }
-      if (d.type === 'escalation_queue') setEscalations((d.items as Escalation[]) || []);
+      if (d.type === 'escalation_queue') {
+        const items = (d.items as Escalation[]) || [];
+        setEscalations(items);
+        // On (re)connect the open panel may be stale (e.g. a claim released while offline).
+        setSel(cur => { const fresh = cur?.kind === 'escalation' && items.find(i => i.id === cur.esc.id); return fresh ? { kind: 'escalation', esc: fresh } : cur; });
+      }
       else if (d.type === 'escalation_alert') {
         const item = d.item as Escalation;
         if (!item.acked_at && item.status === 'open') setAlerts(a => ({ ...a, [item.id]: { esc: item, step: Number(d.step) || 1 } }));
@@ -157,7 +173,7 @@ export default function ProDashboard() {
     };
     connect();
     return () => { stopped = true; socket?.close(); };
-  }, [verified, refresh]);
+  }, [verified, refresh, refreshUser]);
 
   const openEscalation = async (esc: Escalation) => {
     setSel({ kind: 'escalation', esc }); setClientProfile(null); setTranscript([]); setNote('');
@@ -370,12 +386,13 @@ export default function ProDashboard() {
                 </div>
               </div>
 
-              <div className="border-b border-line p-4"><Brief text={sel.esc.brief} /></div>
+              {/* Once joined, the conversation is the main view: cap the brief so it can't squeeze the thread. */}
+              <div className={cx('shrink-0 border-b border-line p-4', sel.esc.status !== 'open' && 'scroll-soft max-h-[30%] overflow-y-auto')}><Brief text={sel.esc.brief} /></div>
               {sel.esc.status === 'open' ? (
                 <div className="flex flex-1 items-center justify-center p-8 text-center text-[15px] leading-relaxed text-muted"><p className="max-w-[44ch]">Take over to read the conversation and respond in person. Aria steps back while you&apos;re here.</p></div>
               ) : (
                 <>
-                  <div className="scroll-soft flex-1 space-y-3 overflow-y-auto bg-surface-2 p-5">
+                  <div ref={threadRef} className="scroll-soft min-h-0 flex-1 space-y-3 overflow-y-auto bg-surface-2 p-5">
                     {transcript.map(m => (
                       <div key={m.id} className={cx('flex', m.sender_type === 'professional' ? 'justify-end' : 'justify-start')}>
                         <div className={cx('max-w-[85%] break-words rounded-card px-4 py-2.5 text-[14px] leading-relaxed',
@@ -383,11 +400,10 @@ export default function ProDashboard() {
                           m.sender_type === 'agent' && 'rounded-bl-md bg-mind-soft text-ink',
                           m.sender_type === 'professional' && 'rounded-br-md bg-pill text-pill-on')}>
                           {m.sender_type === 'agent' && <div className="mb-0.5 text-[12px] font-semibold text-mind">Aria</div>}
-                          {m.content}
+                          {m.sender_type === 'agent' ? <RichText text={m.content} /> : m.content}
                         </div>
                       </div>
                     ))}
-                    <div ref={endRef} />
                   </div>
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (
                     <div className="border-t border-line p-3">

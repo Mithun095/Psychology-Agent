@@ -136,7 +136,11 @@ export function Shell({ children, mainClassName, fullHeight }: { children: React
                             router.pathname === n.href ? 'font-semibold text-ink' : 'text-ink-2')}>{n.label}</Link>
                       ))}
                     </nav>
-                    <button onClick={() => { logout(); router.push('/'); }} className="w-full border-t border-line px-4 py-3 text-left text-[15px] font-medium text-ink-2 hover:bg-surface-2">
+                    <button onClick={() => {
+                      // A guest has no password: signing out loses these chats for good.
+                      if (user.is_anonymous && !window.confirm('Sign out of this guest session? Guests have no password, so you won’t be able to come back to these chats.')) return;
+                      logout(); router.push('/');
+                    }} className="w-full border-t border-line px-4 py-3 text-left text-[15px] font-medium text-ink-2 hover:bg-surface-2">
                       Sign out
                     </button>
               </div>
