@@ -8,6 +8,11 @@ import os
 import sys
 import uuid
 
+try:  # ZeroGPU Spaces must import `spaces` before torch and declare one @spaces.GPU function
+    import spaces
+except ImportError:  # running locally
+    spaces = None
+
 os.environ.setdefault("ENABLE_TRACE", "false")  # trace audit rows go to MongoDB; there is none here
 sys.path.insert(0, os.environ.get("BRAIN_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "brain")))
 
@@ -19,6 +24,11 @@ from rag.local_index import get_local_index  # noqa: E402
 # Build the retrieval index (BM25 + Chroma embeddings) before serving, so the first
 # visitor doesn't wait. ponytail: rebuilt on every restart (Space disk is ephemeral).
 get_local_index()._ensure_ready()
+
+if spaces:
+    @spaces.GPU
+    def _gpu_probe():  # never called: Aria runs on CPU and calls Groq. ponytail: exists only to pass the ZeroGPU startup check
+        return None
 
 BANNER = """# Aria — research demo
 A multi-agent mental-health support assistant (LangGraph + Groq). **This is a research demo, not a
