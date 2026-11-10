@@ -181,7 +181,7 @@ Return a JSON object with these fields:
 - "clinical_categories": array of strings (e.g. anxiety, depression, stress, trauma, grief, relationship)
 - "health_signals": array of strings (sleep, appetite, pain, substances)
 - "fitness_signals": array of strings (exercise, activity, lifestyle)
-- "sensitive_categories": array of strings (must include "substance-use" if the user discloses using drugs/alcohol problematically)
+- "sensitive_categories": ["substance-use"] ONLY if the user discloses their own problematic drug/alcohol use; otherwise []. Never put suicidal thoughts, self-harm or other topics here.
 - "intent": one of vent, advice, information, crisis, checkin, smalltalk, other
 - "language": string (e.g. english, spanish, hindi, etc.)
 - "summary": one-sentence string"""

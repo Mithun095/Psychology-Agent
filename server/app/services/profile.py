@@ -125,6 +125,11 @@ async def update_profile_after_turn(
         return await _update_profile_after_turn(user_id, user_message, assistant_message, brain_result)
 
 
+def _is_substance(category: str) -> bool:
+    c = str(category).lower()
+    return any(w in c for w in ("substance", "alcohol", "drug"))
+
+
 def _card_refresh_due(card: dict, pending: List[dict], now: datetime) -> bool:
     """Whether the queued turns should be folded into the narrative now."""
     if not pending:
@@ -193,8 +198,11 @@ async def _update_profile_after_turn(
     issue_categories = _merge_categories(
         current.get("issue_categories", []), signals.get("clinical_categories", [])
     )
+    # Only substance-use records carry 42 CFR Part 2 consent rules; anything else the model
+    # puts here (e.g. suicidal thoughts) is mislabelled, so it's dropped.
     sensitive_categories = _merge_categories(
-        current.get("sensitive_categories", []), signals.get("sensitive_categories", [])
+        [c for c in current.get("sensitive_categories", []) if _is_substance(c)],
+        ["substance-use" for c in signals.get("sensitive_categories", []) if _is_substance(c)],
     )
 
     # Queue this exchange for the narrative (kept OFF the card doc, which can be shared).
