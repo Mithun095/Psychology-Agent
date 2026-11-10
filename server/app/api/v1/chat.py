@@ -10,6 +10,7 @@ import asyncio
 import os
 import weakref
 import random
+import time
 from datetime import datetime
 
 import httpx
@@ -753,6 +754,9 @@ async def transcribe_audio(
                     continue  # rate-limited — try next key
                 resp.raise_for_status()
                 text = resp.json().get("text", "").strip()
+                # Whisper turns noise into "." / "..." — nothing a person said.
+                if not any(c.isalnum() for c in text):
+                    text = ""
                 return {"text": text}
             except httpx.HTTPStatusError:
                 continue
@@ -772,6 +776,10 @@ _TTS_DIRECTION = {
     "happy": "[cheerful]", "hopeful": "[warm] [cheerful]", "content": "[friendly]",
 }
 _TTS_MODEL = "canopylabs/orpheus-v1-english"
+# Keys whose Groq org hasn't accepted the Orpheus terms (or otherwise refuse it):
+# skipped for a while so each chunk doesn't pay a failed round trip per bad key first.
+_TTS_BAD_KEYS: dict = {}  # key -> monotonic time it last failed
+_TTS_BAD_KEY_TTL = 600.0  # retry after 10 min, so newly accepted terms get picked up
 _TTS_MAX_CHARS = 200  # Orpheus input cap
 
 
@@ -797,6 +805,8 @@ async def speak_text(
     if not keys:
         raise HTTPException(status_code=503, detail="Speech is not configured (no GROQ_API_KEY)")
     random.shuffle(keys)  # spread chunks of one reply across the pool
+    now = time.monotonic()
+    keys.sort(key=lambda k: now - _TTS_BAD_KEYS.get(k, -1e9) < _TTS_BAD_KEY_TTL)  # good keys first
 
     direction = _TTS_DIRECTION.get((body.mood or "").lower(), "[friendly]")
     payload = {
@@ -818,9 +828,11 @@ async def speak_text(
                 print(f"⚠ tts error with key: {e}")
                 continue
             if resp.status_code == 200:
+                _TTS_BAD_KEYS.pop(key, None)
                 return Response(content=resp.content, media_type="audio/wav")
             last = resp.status_code
             if resp.status_code != 429:
+                _TTS_BAD_KEYS[key] = time.monotonic()
                 # e.g. model_terms_required: the same for every key on that account
                 print(f"⚠ tts {resp.status_code}: {resp.text[:160]}")
     # 501 tells the client expressive TTS isn't available, so it stops asking this visit.
