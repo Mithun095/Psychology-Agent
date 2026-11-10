@@ -30,10 +30,11 @@ export function ChatsDrawer({ open, onClose, currentId, onOpen, onNew }: {
     if (!open) return;
     setError('');
     listSessions(40, true).then(setChats).catch(() => setError("Your chats couldn't be loaded. Try again in a moment."));
+    const opener = document.activeElement as HTMLElement | null; // focus goes back here on close
     panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus(); };
   }, [open, onClose]);
 
   return (

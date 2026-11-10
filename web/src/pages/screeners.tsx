@@ -282,6 +282,7 @@ function ScreenerPicker({
 /* ---------------------------------------------------------------- page */
 
 type View = 'picker' | 'wizard' | 'result';
+const isEma = (id: string) => id.startsWith('ema_');
 
 export default function ScreenersPage() {
   const { user } = useRequireAuth();
@@ -298,8 +299,9 @@ export default function ScreenersPage() {
     setLoadError(''); setLoading(true);
     try {
       const [s, h] = await Promise.all([api.getScreeners(), api.getScreenerResults()]);
-      setScreeners(s.screeners);
-      setHistory(h.results);
+      // EMA items are the one-tap check-ins on My card, not questionnaires to pick here.
+      setScreeners(s.screeners.filter(d => !isEma(d.id)));
+      setHistory(h.results.filter(r => !isEma(r.screener)));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : 'Could not load this page — please refresh.');
     } finally {
@@ -320,7 +322,7 @@ export default function ScreenersPage() {
     setLastResult(result);
     setView('result');
     // Refresh history in the background
-    api.getScreenerResults().then(h => setHistory(h.results)).catch(() => {});
+    api.getScreenerResults().then(h => setHistory(h.results.filter(r => !isEma(r.screener)))).catch(() => {});
   };
 
   const handleRetake = () => {

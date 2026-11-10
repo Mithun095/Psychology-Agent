@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_user
-from app.services.screeners import list_screeners, submit_screener, list_results
+from app.services.screeners import SCREENERS, list_screeners, submit_screener, list_results
 
 router = APIRouter()
 
@@ -32,7 +32,14 @@ async def get_results(
     current_user: dict = Depends(get_current_user),
 ):
     """The current user's screener history (newest first)."""
-    return {"results": await list_results(current_user["id"], screener)}
+    results = await list_results(current_user["id"], screener)
+    # Stored results keep only the score: add the scale's title and maximum, so history
+    # reads "PHQ-9 · 4 of 27" instead of "PHQ9 · 4" (and trend charts have a scale).
+    for r in results:
+        d = SCREENERS.get(r.get("screener"), {})
+        r.setdefault("title", d.get("title"))
+        r.setdefault("max_score", d.get("max_score"))
+    return {"results": results}
 
 
 @router.post("/{screener_id}/submit")

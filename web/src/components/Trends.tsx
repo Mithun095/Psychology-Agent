@@ -1,7 +1,16 @@
 import { cx } from './ui';
 import type { Profile, ScreenerResult } from '../lib/api';
 
-const screenerName = (id: string) => id === 'phq9' ? 'Depression (PHQ-9)' : id === 'gad7' ? 'Anxiety (GAD-7)' : id;
+const NAMES: Record<string, string> = {
+  phq9: 'Depression (PHQ-9)', gad7: 'Anxiety (GAD-7)', cssrs: 'Safety (C-SSRS)',
+  ema_sleep: 'Sleep check-in', ema_stress: 'Stress check-in', ema_energy: 'Energy check-in',
+};
+const screenerName = (id: string) => NAMES[id] || id;
+// Stored results carry no max_score (only a fresh submit does): fall back to each scale's
+// maximum, else the highest score seen, so the chart never divides by undefined (NaN).
+const MAX: Record<string, number> = { phq9: 27, gad7: 21, cssrs: 6 };
+const scaleMax = (id: string, items: ScreenerResult[]) =>
+  items[0].max_score || MAX[id] || (id.startsWith('ema_') ? 5 : Math.max(1, ...items.map(r => r.score)));
 
 export function MoodTrend({ points }: { points: Profile['mood_trend'] }) {
   const recent = points.slice(-24);
@@ -48,7 +57,7 @@ export function ScreenerTrend({ results }: { results: ScreenerResult[] }) {
           );
         }
 
-        const maxScore = items[0].max_score;
+        const maxScore = scaleMax(id, items);
         const width = 300;
         const height = 60;
         const pts = timeline.map((r, i) => {
