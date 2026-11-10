@@ -78,15 +78,20 @@ async def send_alert(esc: dict, recipient_ids: List[str], step: int) -> List[dic
     async def one(rid: str) -> List[dict]:
         records = []
         try:
-            await manager.send_personal_message({"type": "escalation_alert", "item": esc, "step": step}, rid)
-            records.append(_rec(step, "dashboard", rid, rid in manager.active_connections))
-        except Exception as e:  # noqa: BLE001
-            records.append(_rec(step, "dashboard", rid, False, str(e)))
+            user = await get_collection("users").find_one({"_id": ObjectId(rid)}, {"email": 1, "role": 1})
+        except Exception:  # noqa: BLE001 - malformed id: treat as unknown
+            user = None
+        # Admins have no live dashboard feed: don't log a guaranteed "failed" delivery for them.
+        if (user or {}).get("role") != "admin":
+            try:
+                await manager.send_personal_message({"type": "escalation_alert", "item": esc, "step": step}, rid)
+                records.append(_rec(step, "dashboard", rid, rid in manager.active_connections))
+            except Exception as e:  # noqa: BLE001
+                records.append(_rec(step, "dashboard", rid, False, str(e)))
         for ok, err in await _push(rid, {"title": title, "body": body, "url": url}):
             records.append(_rec(step, "push", rid, ok, err))
         if settings.SMTP_HOST:
             try:
-                user = await get_collection("users").find_one({"_id": ObjectId(rid)}, {"email": 1})
                 if user and user.get("email"):
                     await asyncio.to_thread(_send_email, user["email"], title, f"{body}\n\n{url}")
                     records.append(_rec(step, "email", rid, True))
