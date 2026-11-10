@@ -2,74 +2,130 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Themes (light "sage" + dark "night"): colour tokens as bare RGB channels so Tailwind opacity modifiers
-   (bg-ink/5, border-mind/30) keep working. data-theme is set before paint by
-   the script in _document.tsx; "auto" follows prefers-color-scheme.
-   Token meanings are strict: signal = crisis only, warm = human handoff,
-   mind = the thinking agents. Every pair here was checked for WCAG AA. */
+/* Themes: "sage" (light, warm paper) and "night" (warm dark). Colour tokens are bare RGB
+   channels so Tailwind opacity modifiers (bg-ink/5, border-mind/30) keep working.
+   data-theme is set before paint by the script in _document.tsx; "auto" follows the OS.
+   Meanings are strict:
+     primary  = the brand thread (terracotta) — links, active states, highlights
+     pill     = the main action button (ink on paper)
+     mind     = the thinking agents      warm = a human / clinician
+     signal   = CRISIS ONLY (a crimson kept apart from the terracotta)
+     ok       = done / safe
+   Every text/background pair below is checked for WCAG AA. */
 @layer base {
   :root, [data-theme='sage'] {
-    --canvas: 237 242 239;
+    --canvas: 240 238 230;      /* paper */
+    --canvas-2: 232 229 218;    /* deeper paper (footer, quiet chips) */
     --surface: 255 255 255;
-    --ink: 19 35 30;
-    --muted: 79 98 91;
-    --line: 211 222 216;
-    --primary: 20 121 106;
-    --primary-soft: 220 239 234;
-    --primary-deep: 13 90 79;
+    --surface-2: 250 249 244;
+    --ink: 31 30 29;
+    --ink-2: 58 53 47;
+    --muted: 107 100 91;
+    --line: 230 226 214;
+    --line-2: 214 209 194;
+    --primary: 168 71 42;       /* terracotta ink, 5.9:1 on white */
+    --primary-soft: 247 233 225;
+    --primary-deep: 138 58 34;
     --on-primary: 255 255 255;
-    --mind: 94 79 198;
-    --mind-soft: 236 234 251;
-    --warm: 156 93 27;
-    --warm-soft: 251 238 223;
-    --warm-deep: 107 63 18;
-    --signal: 177 68 56;
-    --signal-soft: 251 234 231;
-    --scrim: 19 35 30;
-    --accent: 199 240 229;
+    --thread: 217 119 87;       /* decorative line + beads only */
+    --pill: 38 38 37;
+    --pill-2: 51 49 47;
+    --pill-on: 250 249 244;
+    --mind: 79 111 132;
+    --mind-soft: 230 238 242;
+    --warm: 135 93 20;
+    --warm-soft: 246 236 217;
+    --warm-deep: 105 72 15;
+    --signal: 163 32 42;
+    --signal-soft: 250 228 228;
+    --ok: 63 106 55;
+    --ok-soft: 228 239 225;
+    --tint-sage: 207 216 191;
+    --tint-peach: 239 203 181;
+    --tint-ochre: 236 217 174;
+    --tint-sky: 199 216 225;
+    --scrim: 60 45 35;
+    --accent: 247 233 225;
+    --wash: linear-gradient(157deg, #eab9a0, #efcbb5 30%, #f4dfd0 58%, #f8f1e7);
+    --wash-sage: linear-gradient(200deg, #c9d4b5, #d9e1cb 34%, #e8ecdf 62%, #f4f3ec);
+    --wash-glow: radial-gradient(70% 90% at 50% 0%, rgba(217, 119, 87, .26), rgba(217, 119, 87, 0) 70%);
     color-scheme: light;
   }
   [data-theme='night'] {
-    --canvas: 15 23 21;
-    --surface: 23 34 31;
-    --ink: 227 235 231;
-    --muted: 154 172 165;
-    --line: 42 56 51;
-    --primary: 111 203 183;
-    --primary-soft: 23 58 51;
-    --primary-deep: 168 227 213;
-    --on-primary: 11 31 26;
-    --mind: 169 157 240;
-    --mind-soft: 38 34 69;
-    --warm: 227 168 103;
-    --warm-soft: 58 42 24;
-    --warm-deep: 240 200 148;
-    --signal: 240 138 126;
-    --signal-soft: 61 31 28;
+    --canvas: 28 26 23;
+    --canvas-2: 36 33 29;
+    --surface: 38 35 31;
+    --surface-2: 44 40 36;
+    --ink: 240 236 227;
+    --ink-2: 218 211 199;
+    --muted: 169 159 146;
+    --line: 58 53 47;
+    --line-2: 74 68 60;
+    --primary: 232 141 110;
+    --primary-soft: 60 38 30;
+    --primary-deep: 244 178 152;
+    --on-primary: 31 30 29;
+    --thread: 217 119 87;
+    --pill: 240 236 227;
+    --pill-2: 222 216 205;
+    --pill-on: 31 30 29;
+    --mind: 157 186 204;
+    --mind-soft: 34 46 55;
+    --warm: 224 180 94;
+    --warm-soft: 58 46 24;
+    --warm-deep: 240 206 140;
+    --signal: 244 133 133;
+    --signal-soft: 66 28 32;
+    --ok: 150 196 138;
+    --ok-soft: 34 50 31;
+    --tint-sage: 62 72 52;
+    --tint-peach: 84 58 44;
+    --tint-ochre: 82 68 38;
+    --tint-sky: 48 64 74;
     --scrim: 0 0 0;
-    --accent: 11 31 26;
+    --accent: 60 38 30;
+    --wash: linear-gradient(157deg, #5a3426, #47302a 34%, #362b25 62%, #2a2520);
+    --wash-sage: linear-gradient(200deg, #3a4431, #333a2c 34%, #2c3027 62%, #26261f);
+    --wash-glow: radial-gradient(70% 90% at 50% 0%, rgba(217, 119, 87, .22), rgba(217, 119, 87, 0) 70%);
     color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
     [data-theme='auto'] {
-      --canvas: 15 23 21;
-      --surface: 23 34 31;
-      --ink: 227 235 231;
-      --muted: 154 172 165;
-      --line: 42 56 51;
-      --primary: 111 203 183;
-      --primary-soft: 23 58 51;
-      --primary-deep: 168 227 213;
-      --on-primary: 11 31 26;
-      --mind: 169 157 240;
-      --mind-soft: 38 34 69;
-      --warm: 227 168 103;
-      --warm-soft: 58 42 24;
-      --warm-deep: 240 200 148;
-      --signal: 240 138 126;
-      --signal-soft: 61 31 28;
+      --canvas: 28 26 23;
+      --canvas-2: 36 33 29;
+      --surface: 38 35 31;
+      --surface-2: 44 40 36;
+      --ink: 240 236 227;
+      --ink-2: 218 211 199;
+      --muted: 169 159 146;
+      --line: 58 53 47;
+      --line-2: 74 68 60;
+      --primary: 232 141 110;
+      --primary-soft: 60 38 30;
+      --primary-deep: 244 178 152;
+      --on-primary: 31 30 29;
+      --thread: 217 119 87;
+      --pill: 240 236 227;
+      --pill-2: 222 216 205;
+      --pill-on: 31 30 29;
+      --mind: 157 186 204;
+      --mind-soft: 34 46 55;
+      --warm: 224 180 94;
+      --warm-soft: 58 46 24;
+      --warm-deep: 240 206 140;
+      --signal: 244 133 133;
+      --signal-soft: 66 28 32;
+      --ok: 150 196 138;
+      --ok-soft: 34 50 31;
+      --tint-sage: 62 72 52;
+      --tint-peach: 84 58 44;
+      --tint-ochre: 82 68 38;
+      --tint-sky: 48 64 74;
       --scrim: 0 0 0;
-      --accent: 11 31 26;
+      --accent: 60 38 30;
+      --wash: linear-gradient(157deg, #5a3426, #47302a 34%, #362b25 62%, #2a2520);
+      --wash-sage: linear-gradient(200deg, #3a4431, #333a2c 34%, #2c3027 62%, #26261f);
+      --wash-glow: radial-gradient(70% 90% at 50% 0%, rgba(217, 119, 87, .22), rgba(217, 119, 87, 0) 70%);
       color-scheme: dark;
     }
   }
@@ -77,43 +133,52 @@
   * { box-sizing: border-box; }
   html, body, #__next { min-height: 100%; }
   body {
-    @apply bg-canvas text-ink font-sans antialiased;
-    font-feature-settings: 'cv02', 'cv11', 'ss01';
+    @apply bg-canvas text-ink-2 font-sans antialiased;
+    font-size: 16px;
     transition: background-color 0.3s ease, color 0.3s ease;
   }
-  ::selection { background: rgb(var(--mind) / 0.22); }
+  h1, h2, h3, h4 { @apply text-ink; }
+  ::selection { background: rgb(var(--thread) / 0.25); }
 
   /* Visible keyboard focus everywhere. */
   :focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgb(var(--primary) / 0.35);
-    border-radius: 0.5rem;
+    outline: 2px solid rgb(var(--thread));
+    outline-offset: 2px;
+    border-radius: 0.6rem;
   }
 }
 
 @layer components {
-  .card { @apply bg-surface rounded-2xl shadow-card border border-line; }
-  .eyebrow { @apply font-mono text-[11px] uppercase tracking-[0.22em] text-muted; }
-  .field {
-    @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink
-           placeholder:text-muted/60 transition focus:border-primary;
+  .card { @apply rounded-card border border-line bg-surface shadow-warm-1; }
+  .display {
+    @apply font-display font-medium text-ink;
+    letter-spacing: -0.022em;
+    line-height: 1.04;
+    text-wrap: balance;
   }
-  .link { @apply text-primary underline-offset-4 hover:underline; }
+  /* Small, quiet section label — sentence case, never shouty. */
+  .eyebrow { @apply text-[13px] font-semibold text-muted; }
+  .field {
+    @apply w-full rounded-ctl border border-line-2 bg-surface px-4 py-3 text-[15px] text-ink
+           placeholder:text-muted/70 transition-colors focus:border-thread focus:outline-none;
+  }
+  .link { @apply font-semibold text-ink underline decoration-thread decoration-2 underline-offset-[5px] hover:decoration-primary; }
+  /* The thread: one hand-drawn terracotta line (Aria's signature). */
+  .thread-line { fill: none; stroke: rgb(var(--thread)); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .thread-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: threadDraw 1.6s cubic-bezier(.55,.1,.3,1) .2s forwards; }
 }
 
 @layer utilities {
-  /* Soft ambient wash behind hero / auth screens. */
-  .ambient {
-    background:
-      radial-gradient(60% 50% at 18% 12%, rgb(var(--primary) / 0.10), transparent 70%),
-      radial-gradient(55% 45% at 88% 8%, rgb(var(--mind) / 0.10), transparent 70%),
-      radial-gradient(70% 60% at 75% 95%, rgb(var(--warm) / 0.06), transparent 70%);
-  }
+  .wash { background: var(--wash-glow), var(--wash); }
+  .wash-sage { background: var(--wash-sage); }
   .scroll-soft::-webkit-scrollbar { width: 10px; height: 10px; }
-  .scroll-soft::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 9999px; border: 3px solid transparent; background-clip: content-box; }
+  .scroll-soft::-webkit-scrollbar-thumb { background: rgb(var(--line-2)); border-radius: 9999px; border: 3px solid transparent; background-clip: content-box; }
   .scroll-soft::-webkit-scrollbar-thumb:hover { background: rgb(var(--muted) / 0.5); background-clip: content-box; }
 }
 
+@keyframes threadDraw { to { stroke-dashoffset: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .thread-draw { stroke-dashoffset: 0; }
 }
