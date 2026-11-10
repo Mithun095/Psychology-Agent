@@ -8,6 +8,7 @@ gets a warm, no-pressure welcome. Falls back to a friendly template on any error
 and never references "profiles", risk levels, or raw data.
 """
 
+import asyncio
 import re
 from typing import Optional
 
@@ -92,10 +93,12 @@ async def greet(profile: Optional[dict]) -> str:
 
     try:
         with trace.label("greeter"):
-            resp = await get_llm().ainvoke(
+            # The chat shows a typing indicator until this returns: keep it short and bounded.
+            resp = await asyncio.wait_for(get_llm().ainvoke(
                 [SystemMessage(content=_GREETING_SYS), HumanMessage(content=context)],
                 model=settings.groq_fast_model,
-            )
+                reasoning_effort="low",
+            ), timeout=settings.greeting_timeout_seconds)
         return _strip(resp.content) or RETURNING_FALLBACK
     except Exception as e:  # noqa: BLE001
         print(f"⚠ greeting generation skipped: {e}")
