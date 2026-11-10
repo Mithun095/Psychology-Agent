@@ -297,6 +297,14 @@ export interface ChatSummary {
 export async function listSessions(limit = 1, nonEmpty = false): Promise<ChatSummary[]> {
   return request(`/api/v1/chat/sessions?limit=${limit}${nonEmpty ? '&non_empty=true' : ''}`);
 }
+/** Rename one of your chats (a manual title is never auto-replaced). */
+export async function renameChat(sessionId: string, title: string): Promise<{ session_id: string; title: string }> {
+  return request(`/api/v1/chat/sessions/${encodeURIComponent(sessionId)}`, { method: 'PATCH', body: { title } });
+}
+/** Delete one of your chats and its messages (refused while a counsellor is involved). */
+export async function deleteChat(sessionId: string): Promise<{ deleted: boolean }> {
+  return request(`/api/v1/chat/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+}
 export async function getHistory(sessionId: string): Promise<{ session: Partial<ChatSummary> | null; messages: ChatMessage[] }> {
   return request(`/api/v1/chat/sessions/${sessionId}/history`);
 }

@@ -697,7 +697,8 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
       </div>
 
       <ChatsDrawer open={chatsOpen} onClose={closeChats} currentId={sessionRef.current}
-        onOpen={onOpenChat} onNew={onNewChat} />
+        onOpen={onOpenChat} onNew={onNewChat}
+        onRenamed={(id, title) => { if (id === sessionRef.current) setContinuing(c => (c ? { ...c, title } : c)); }} />
       <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} sessionId={sessionRef.current} />
       {openSkill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={openSkill.skill.title}>
