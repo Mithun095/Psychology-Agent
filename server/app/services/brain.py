@@ -104,6 +104,7 @@ async def process_message(
     on_progress=None,
     prior_risk_mentions: int = 0,
     session_summary: str = "",
+    on_delta=None,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -123,7 +124,7 @@ async def process_message(
     state["region"] = _resolve_region(profile)
     state["prior_risk_mentions"] = prior_risk_mentions
     state["session_summary"] = session_summary or ""
-    return await run_agent(message, existing_state=state, on_progress=on_progress)
+    return await run_agent(message, existing_state=state, on_progress=on_progress, on_delta=on_delta)
 
 
 def to_metadata(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -167,8 +168,18 @@ async def refresh_profile_narrative(
     }
 
 
+# Opening line for someone whose card shows recent risk (e.g. suicidal thoughts shared last
+# time): calm and caring, never the upbeat "great to see you! 🌟" the greeter is tuned for.
+GENTLE_RETURN_GREETING = (
+    "Hi, it's good to see you again. 💛 Things felt really heavy when we last talked. "
+    "How are you doing right now? I'm here, and we can go at whatever pace feels right."
+)
+
+
 async def generate_greeting(profile: Optional[Dict[str, Any]]) -> str:
     """Craft the session-opening greeting, personalised from the user's Profile Card."""
+    if (profile or {}).get("current_risk") in ("medium", "high", "critical"):
+        return GENTLE_RETURN_GREETING
     return await _greet(profile)
 
 

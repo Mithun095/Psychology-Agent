@@ -80,6 +80,8 @@ class AgentState(TypedDict):
     profile_context: str
     # Long chats: summary of this chat's messages older than the verbatim window.
     session_summary: str
+    # Optional async callback(text) to stream the composer's draft (benign turns only).
+    on_delta: Optional[Any]
     # Region for crisis-resource routing (hotline numbers). Resolved from the user's
     # Profile Card with a configurable default; drives the deterministic crisis template.
     region: str
@@ -257,6 +259,20 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 and analysis.signals.intent in SIMPLE_INTENTS
             )
             compose_model = settings.groq_simple_model if simple_turn else None
+            # Stream the reply word by word ONLY when nothing in this turn calls for care:
+            # no risk, a verified safety screen, no recent disclosure, in scope, not a
+            # replan. Every other turn is reviewed in full before anything is shown.
+            stream_cb = state.get("on_delta")
+            streamable = bool(
+                stream_cb
+                and risk in (CrisisLevel.NONE, CrisisLevel.LOW)
+                and not analysis.safety.safety_unverified
+                and not analysis.safety.requires_human
+                and not state.get("recent_risk")
+                and guard_allowed
+                and guard_category == GuardCategory.OK
+                and not replan
+            )
             # The fixed crisis template is for the escalate stage only (imminent danger
             # or repeated ideation); earlier ideation mentions get a composed reply.
             crisis = analysis.safety.requires_human or risk == CrisisLevel.CRITICAL
@@ -280,6 +296,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 # supervisor replan (those tasks were already consumed).
                 prefetch=None if replan else state.get("prefetch"),
                 recent_risk=bool(state.get("recent_risk")),
+                on_delta=stream_cb if streamable and not crisis else None,
             )
             # Reply Critic: a second thinking model reviews/revises every composed
             # reply (~0.5s on Groq). Only two kinds of turn skip it: crisis replies
@@ -414,6 +431,7 @@ async def run_agent(
     session_id: Optional[str] = None,
     existing_state: Optional[AgentState] = None,
     on_progress=None,
+    on_delta=None,
 ) -> Dict[str, Any]:
     """Run the multi-agent pipeline for one user message.
 
@@ -434,6 +452,7 @@ async def run_agent(
                         on_progress=on_progress)  # request-scoped trace
 
     state["messages"] = list(state.get("messages", [])) + [HumanMessage(content=message)]
+    state["on_delta"] = on_delta  # async callback(text): stream the draft on benign turns
 
     # Greeting fast path — only when nothing in the recent user turns trips the keyword
     # crisis net (a "hi" right after a disclosure still gets the full screen).

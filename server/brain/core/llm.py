@@ -19,7 +19,7 @@ import re
 import time
 import asyncio
 import threading
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Awaitable, Callable, Dict, List, Optional, Sequence, Tuple
 
 import httpx
 
@@ -154,6 +154,10 @@ class GroqKeyPool:
                     "available": len(self._keys) - cooling}
 
 
+async def _noop_delta(_: str) -> None:
+    return None
+
+
 class LLMRouter:
     """Invoke Groq with round-robin keys + 429 failover. No other providers."""
 
@@ -240,8 +244,13 @@ class LLMRouter:
 
     # --- core round-robin runner ------------------------------------------
     async def _run(self, model: str, temperature: float, max_tokens: int, messages,
-                   reasoning_effort: Optional[str] = None):
-        """Try each available Groq key (round-robin) with bounded transient retries."""
+                   reasoning_effort: Optional[str] = None,
+                   on_delta: Optional[Callable[[str], Awaitable[None]]] = None):
+        """Try each available Groq key (round-robin) with bounded transient retries.
+
+        With on_delta, the reply is streamed: each text chunk is awaited through on_delta as
+        it arrives. Failover to the next key only happens before the first chunk; once text
+        has been shown, a failure is raised to the caller (which falls back as usual)."""
         candidates = self._pool.candidates(model)
         if not candidates:
             if len(self._pool) == 0:
@@ -258,9 +267,22 @@ class LLMRouter:
         for api_key in candidates:
             idx = self._pool.index_of(api_key)
             started = time.perf_counter()
+            parts: List[str] = []  # streamed text already shown for this attempt
             try:
                 model_obj = self._groq(api_key, model, temperature, max_tokens, reasoning_effort)
-                resp = await model_obj.ainvoke(messages)
+                if on_delta is None:
+                    resp = await model_obj.ainvoke(messages)
+                else:
+                    async for chunk in model_obj.astream(messages):
+                        text = chunk.content if isinstance(chunk.content, str) else ""
+                        if text:
+                            parts.append(text)
+                            try:
+                                await on_delta(text)
+                            except Exception:  # noqa: BLE001 - a dropped socket must not kill the turn
+                                on_delta = _noop_delta
+                    from langchain_core.messages import AIMessage
+                    resp = AIMessage(content="".join(parts))
                 latency = (time.perf_counter() - started) * 1000
                 trace.record_call(model, idx, latency, True)
                 trace.record_audit(
@@ -272,6 +294,8 @@ class LLMRouter:
                 return resp
             except Exception as e:  # noqa: BLE001 - classified below
                 last_err = e
+                if parts:
+                    raise  # text already shown: never splice a second key's reply onto it
                 latency = (time.perf_counter() - started) * 1000
                 status = _status(e)
                 # A revoked / unauthorised key (401), or an account without access to this
@@ -312,12 +336,13 @@ class LLMRouter:
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        on_delta: Optional[Callable[[str], Awaitable[None]]] = None,
     ):
-        """Free-text generation with Groq key round-robin failover."""
+        """Free-text generation with Groq key round-robin failover (streamed with on_delta)."""
         model = model or settings.groq_model
         temperature = settings.temperature if temperature is None else temperature
         max_tokens = max_tokens or settings.max_tokens
-        return await self._run(model, temperature, max_tokens, messages, reasoning_effort)
+        return await self._run(model, temperature, max_tokens, messages, reasoning_effort, on_delta)
 
     async def astructured(
         self,

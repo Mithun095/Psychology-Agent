@@ -188,6 +188,7 @@ async def compose(
     guard_category: Optional[GuardCategory] = None,
     profile_context: str = "",
     session_summary: str = "",
+    on_delta=None,
     region: str = "india",
     supervisor_feedback: str = "",
     model: Optional[str] = None,
@@ -480,12 +481,34 @@ async def compose(
             resp = await asyncio.wait_for(get_llm().ainvoke(
                 llm_messages, model=model or settings.groq_reasoning_model,
                 reasoning_effort=settings.analyzer_reasoning_effort if model else None,
+                on_delta=_visible_stream(on_delta) if on_delta else None,
             ), timeout=settings.llm_request_timeout_seconds)
         return _strip_reasoning(resp.content) or _fallback_reply(unverified)
     except Exception as e:  # noqa: BLE001
         print(f"⚠ composer error: {e!r}")
         trace.stage("composer", "unavailable", "composer unavailable → gentle fallback reply")
         return _fallback_reply(unverified)
+
+
+def _visible_stream(on_delta):
+    """Relay only user-visible text: hold back a leading <think>…</think> block if a model emits one."""
+    raw: list = []
+    shown = [""]
+
+    async def relay(chunk: str) -> None:
+        raw.append(chunk)
+        text = "".join(raw)
+        head = text.lstrip()
+        if head and "<think".startswith(head):
+            return  # could still be the start of a reasoning block: wait for more
+        if head.startswith("<think"):
+            if "</think>" not in text:
+                return
+            text = text.split("</think>", 1)[1].lstrip()
+        if len(text) > len(shown[0]):
+            await on_delta(text[len(shown[0]):])
+            shown[0] = text
+    return relay
 
 
 def _fallback_reply(unverified: bool) -> str:

@@ -5,6 +5,7 @@ WebSocket chat, session management, message history
 Author: Vignesh (Backend Developer)
 """
 
+import time
 import asyncio
 import os
 import weakref
@@ -519,12 +520,31 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
             {"type": "agent_progress", "session_id": session_id, **update}, user_id,
         ), "agent progress")
 
+    # Stream the draft word by word (the brain only streams benign, no-risk turns; the
+    # final agent_message always carries the reviewed reply and replaces the draft).
+    # Chunks are coalesced to ~20 frames/s so a small instance isn't flooded.
+    pending: list = []
+    last_sent = [0.0]
+    streamed = [False]
+
+    async def _delta(text: str) -> None:
+        pending.append(text)
+        now = time.monotonic()
+        if now - last_sent[0] >= 0.05:
+            last_sent[0] = now
+            chunk = "".join(pending)
+            pending.clear()
+            streamed[0] = True
+            await manager.send_personal_message(
+                {"type": "agent_delta", "session_id": session_id, "delta": chunk}, user_id)
+
     prior_mentions = recent_risk_mentions(profile, risk_mention_window_days())
     await _keyword_escalation(session_id, user_id, user_message, prior_mentions)
     result = await process_message(user_message, conversation_history, profile,
                                    session_id=session_id, on_progress=_progress,
                                    prior_risk_mentions=prior_mentions,
-                                   session_summary=(live_session or {}).get("context_summary", ""))
+                                   session_summary=(live_session or {}).get("context_summary", ""),
+                                   on_delta=_delta)
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
 
@@ -533,6 +553,9 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     live_session = await get_session(session_id)
     if live_session and live_session.get("human_controlled"):
         await _apply_safety(session_id, user_id, result, prior_mentions)
+        if streamed[0]:  # drop the half-shown draft: a clinician is answering instead
+            await manager.send_personal_message(
+                {"type": "stream_cancel", "session_id": session_id}, user_id)
         await manager.send_personal_message(
             {"type": "user_message", "sender": "user", "content": user_message,
              "session_id": session_id},

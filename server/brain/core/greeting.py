@@ -27,7 +27,7 @@ NEW_USER_GREETING = (
 
 # Used if the LLM is unavailable but we know the person has talked before.
 RETURNING_FALLBACK = (
-    "Hey, you're back — it's really good to see you again! 🌿 I've been thinking of you. "
+    "Hey, you're back — it's really good to see you again! 🌿 "
     "How have you been since we last talked?"
 )
 
@@ -42,6 +42,7 @@ Rules:
   how's that been since?"). Do not list facts mechanically.
 - Always warmly invite them to share how they're doing right now.
 - Never mention "profile", "data", "records", risk levels, or that you analysed anything.
+- Never claim you were thinking about them, wondering, or waiting between chats — you weren't.
 - Never be clinical, flat, formal, alarming, or pushy. Be warm, human, and welcoming.
 Return ONLY the greeting text — no quotes, no preamble."""
 
