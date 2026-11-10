@@ -114,9 +114,13 @@ async def screen(message: str, history=None) -> GuardrailVerdict:
         # is worse than letting the turn through. Risk itself is still covered — the safety
         # screen fails CLOSED and the keyword net catches method requests (core/analysis.py).
         print(f"⚠ guardrail unavailable, letting the turn through unscreened: {e!r}")
-        trace.stage("guardrail", "unavailable", "guard unavailable → allowed unscreened (safety screen still applies)")
-        return GuardrailVerdict(allowed=True, category=GuardCategory.OK,
-                                reason="guard unavailable (unscreened)")
+        return unscreened("guard unavailable → allowed unscreened (safety screen still applies)")
+
+
+def unscreened(why: str) -> GuardrailVerdict:
+    """Fail-open verdict (the safety screen and keyword net still cover risk)."""
+    trace.stage("guardrail", "unavailable", why)
+    return GuardrailVerdict(allowed=True, category=GuardCategory.OK, reason="guard unavailable (unscreened)")
 
 
 def redirect_message(category: GuardCategory) -> str:

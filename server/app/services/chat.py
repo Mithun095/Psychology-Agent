@@ -5,6 +5,8 @@ Handles chat sessions, messages, and conversation management
 Author: Vignesh (Backend Developer)
 """
 
+import asyncio
+import weakref
 from datetime import datetime
 from typing import List, Optional
 import uuid
@@ -185,3 +187,37 @@ async def get_session_turn_count(session_id: str) -> int:
     return await messages_collection.count_documents({"session_id": session_id})
 
 
+
+
+# Long chats: the brain sees the last CONTEXT_RECENT messages word for word; older ones are
+# folded into sessions.context_summary, SUMMARY_BATCH at a time, in the background.
+CONTEXT_RECENT = 14
+SUMMARY_BATCH = 8
+# ponytail: in-process per-session locks (single instance); weak values free idle ones.
+_summary_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+async def fold_older_messages(session_id: str) -> None:
+    """Summarise messages that have scrolled out of the verbatim window. Never raises."""
+    from app.services.brain import summarize_chat  # avoid importing the brain at module load
+
+    lock = _summary_locks.get(session_id)
+    if lock is None:
+        lock = _summary_locks[session_id] = asyncio.Lock()
+    async with lock:
+        sessions = get_collection("sessions")
+        session = await sessions.find_one({"session_id": session_id})
+        if not session:
+            return
+        upto = int(session.get("summary_upto", 0) or 0)
+        total = await get_collection("messages").count_documents({"session_id": session_id})
+        fold = total - CONTEXT_RECENT - upto
+        if fold < SUMMARY_BATCH:
+            return
+        older = await get_collection("messages").find({"session_id": session_id}) \
+            .sort([("created_at", 1), ("_id", 1)]).skip(upto).limit(fold).to_list(length=fold)
+        summary = await summarize_chat(session.get("context_summary", ""),
+                                       [{"role": m["sender_type"], "content": m["content"]} for m in older])
+        if summary and summary != session.get("context_summary", ""):
+            await sessions.update_one({"session_id": session_id},
+                                      {"$set": {"context_summary": summary, "summary_upto": upto + len(older)}})

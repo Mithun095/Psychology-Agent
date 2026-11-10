@@ -113,6 +113,9 @@ class Settings(BaseSettings):
     # Re-measured 2026-11: 1.1-2.3s locally and >3s at times on Render, so 2.0 failed open on
     # ordinary turns. The guard runs alongside Signals (~4s), so 4.0 adds ~no wait.
     guard_timeout_seconds: float = 4.0
+    # The guard runs alongside the analysers; once they finish it gets this much longer,
+    # so a slow guard can't hold every reply (it fails open; safety still screens).
+    guard_grace_seconds: float = 1.0
     # Returning-user greeting (an LLM call the chat waits on); on timeout → RETURNING_FALLBACK.
     greeting_timeout_seconds: float = 3.0
     # Safety screen bound; on timeout the turn fails CLOSED (keyword + plan/means rules).
