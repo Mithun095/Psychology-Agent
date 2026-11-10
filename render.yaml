@@ -1,0 +1,30 @@
+# Render Blueprint — backend API on the free plan (Dashboard → New → Blueprint).
+# Frontend goes on Vercel (root dir: web, env NEXT_PUBLIC_API_URL=<this service's URL>).
+services:
+  - type: web
+    name: aria-api
+    runtime: python
+    plan: free
+    rootDir: server
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL        # MongoDB Atlas connection string
+        sync: false
+      - key: DATABASE_NAME
+        value: psychology
+      - key: GROQ_API_KEYS
+        sync: false
+      - key: CORS_ORIGINS        # JSON list, e.g. ["https://aria.vercel.app"]
+        sync: false
+      - key: PUBLIC_WEB_URL      # the Vercel URL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_SECRET
+        generateValue: true

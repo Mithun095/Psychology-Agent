@@ -1,0 +1,34 @@
+# Render free tier (512 MB): requirements.txt minus the ML/data stack. Without
+# chromadb/sentence-transformers the RAG index falls back to BM25-only (~355 MB peak).
+# Psychology Agent — single Python service (FastAPI API + in-process multi-agent brain).
+
+# --- Web API ---------------------------------------------------------------
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.6
+httpx>=0.26.0
+
+# --- Database --------------------------------------------------------------
+motor>=3.3.0          # MongoDB async driver
+pymongo>=4.6.0
+
+# --- Auth & validation -----------------------------------------------------
+python-jose[cryptography]>=3.3.0
+bcrypt>=4.0.0
+websockets>=12.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+email-validator>=2.1.0
+
+# --- Multi-agent brain (LangGraph + Groq) ----------------------------------
+langchain>=0.1.0
+langgraph>=0.0.20
+langchain-core>=0.1.0
+langchain-community>=0.0.20
+langchain-groq>=0.0.1         # Groq only — round-robin key pool, no third-party fallback
+
+pymupdf>=1.23.0               # PDF ingestion
+rank-bm25>=0.2.2              # sparse BM25 retrieval for hybrid RAG
+
+pywebpush>=2.0
