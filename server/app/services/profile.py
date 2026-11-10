@@ -1,9 +1,11 @@
 """
 Profile Card service.
 
-Maintains a per-user rolling Profile Card. Each turn we merge deterministic signals
-(mood trend, issue categories, current risk) and run the Profile Updater agent to
-refresh the narrative fields (rolling summary + key facts). Sharing is consent-gated
+Maintains a per-user rolling Profile Card. Every turn merges the cheap deterministic
+signals (mood trend, issue categories, current risk). The narrative fields (rolling
+summary, key facts) need an LLM, so turns are queued in `card_pending` and folded in
+as a batch: after CARD_REFRESH_TURNS turns, after CARD_REFRESH_SECONDS with at least two
+waiting, on a user's very first turn, or when they open a new chat (flush_card). Sharing is consent-gated
 elsewhere — this service only reads/writes the card.
 """
 
@@ -19,6 +21,10 @@ from app.services.brain import refresh_profile_narrative, normalize_region, defa
 from app.utils.database import get_collection
 
 _MOOD_TREND_CAP = 50
+# Narrative refresh cadence (one LLM call per batch instead of per turn).
+CARD_REFRESH_TURNS = 5
+CARD_REFRESH_SECONDS = 120
+_PENDING_CAP = 8  # never feed the updater more than this many queued turns
 _ISSUE_CAP = 25
 
 # Serialises the read-modify-write in update_profile_after_turn per user, so two
@@ -119,6 +125,47 @@ async def update_profile_after_turn(
         return await _update_profile_after_turn(user_id, user_message, assistant_message, brain_result)
 
 
+def _card_refresh_due(card: dict, pending: List[dict], now: datetime) -> bool:
+    """Whether the queued turns should be folded into the narrative now."""
+    if not pending:
+        return False
+    if not (card.get("rolling_summary") or "").strip():
+        return True  # first card: give the next chat something to remember
+    if len(pending) >= CARD_REFRESH_TURNS:
+        return True
+    last = card.get("narrative_updated_at") or card.get("updated_at") or card.get("created_at")
+    stale = not isinstance(last, datetime) or (now - last).total_seconds() >= CARD_REFRESH_SECONDS
+    return len(pending) >= 2 and stale
+
+
+async def _fold_pending(user_id: str, card: dict, pending: List[dict]) -> dict:
+    """One Profile Updater call over the queued turns; returns the narrative fields."""
+    try:
+        return await refresh_profile_narrative(
+            card.get("rolling_summary", ""), card.get("key_facts", []), pending, card.get("facts", []),
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ profile narrative refresh skipped: {e}")
+        return {}
+
+
+async def flush_card(user_id: str) -> None:
+    """Fold any queued turns into the card now (e.g. when the user opens a new chat)."""
+    async with _profile_lock(user_id):
+        doc = await get_collection("card_pending").find_one({"user_id": user_id})
+        pending = (doc or {}).get("turns") or []
+        if not pending:
+            return
+        card = await get_or_create_profile(user_id)
+        narrative = await _fold_pending(user_id, card, pending)
+        if not narrative:
+            return
+        now = datetime.utcnow()
+        await get_collection("profiles").update_one({"user_id": user_id}, {"$set": {
+            **narrative, "narrative_updated_at": now, "updated_at": now}})
+        await get_collection("card_pending").update_one({"user_id": user_id}, {"$set": {"turns": []}})
+
+
 async def _update_profile_after_turn(
     user_id: str,
     user_message: str,
@@ -127,6 +174,7 @@ async def _update_profile_after_turn(
 ) -> dict:
     profiles = get_collection("profiles")
     current = await get_or_create_profile(user_id)
+    now = datetime.utcnow()
 
     analysis = (brain_result.get("analysis") or {})
     signals = analysis.get("signals", {})
@@ -137,11 +185,10 @@ async def _update_profile_after_turn(
     # none: while ideation was mentioned within the window, the card stays at least medium.
     if crisis in ("none", "low") and recent_risk_mentions(current, risk_mention_window_days()):
         crisis = "medium"
-    turn_summary = signals.get("summary", "")
 
-    # Deterministic merges.
+    # Deterministic merges (every turn, no LLM).
     mood_trend = list(current.get("mood_trend", []))
-    mood_trend.append({"mood": mood, "valence": valence, "at": datetime.utcnow()})
+    mood_trend.append({"mood": mood, "valence": valence, "at": now})
     mood_trend = mood_trend[-_MOOD_TREND_CAP:]
     issue_categories = _merge_categories(
         current.get("issue_categories", []), signals.get("clinical_categories", [])
@@ -150,33 +197,30 @@ async def _update_profile_after_turn(
         current.get("sensitive_categories", []), signals.get("sensitive_categories", [])
     )
 
-    # Narrative refresh via the Profile Updater agent (fails safe to old values).
-    try:
-        narrative = await refresh_profile_narrative(
-            current.get("rolling_summary", ""),
-            current.get("key_facts", []),
-            user_message,
-            assistant_message,
-            turn_summary,
-            current.get("facts", []),
-        )
-    except Exception as e:  # noqa: BLE001
-        print(f"⚠ profile narrative refresh skipped: {e}")
-        narrative = {
-            "rolling_summary": current.get("rolling_summary", ""),
-            "key_facts": current.get("key_facts", []),
-            "facts": current.get("facts", []),
-        }
+    # Queue this exchange for the narrative (kept OFF the card doc, which can be shared).
+    pending_col = get_collection("card_pending")
+    doc = await pending_col.find_one_and_update(
+        {"user_id": user_id},
+        {"$push": {"turns": {"$each": [{"user": user_message, "assistant": assistant_message,
+                                         "summary": signals.get("summary", ""), "at": now}],
+                             "$slice": -_PENDING_CAP}}},
+        upsert=True, return_document=ReturnDocument.AFTER,
+    )
+    pending = doc.get("turns") or []
+    narrative: dict = {}
+    if _card_refresh_due(current, pending, now):
+        narrative = await _fold_pending(user_id, current, pending)
+        if narrative:
+            narrative["narrative_updated_at"] = now
+            await pending_col.update_one({"user_id": user_id}, {"$set": {"turns": []}})
 
     update = {
-        "rolling_summary": narrative["rolling_summary"],
-        "key_facts": narrative["key_facts"],
-        "facts": narrative["facts"],
+        **narrative,
         "current_risk": crisis,
         "mood_trend": mood_trend,
         "issue_categories": issue_categories,
         "sensitive_categories": sensitive_categories,
-        "updated_at": datetime.utcnow(),
+        "updated_at": now,
     }
     await profiles.update_one(
         {"user_id": user_id},

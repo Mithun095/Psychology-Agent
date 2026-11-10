@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react';
+import { useRouter } from 'next/router';
 import { Shell } from '../components/Shell';
 import { Banner, Button, Chip, TypingThread, cx } from '../components/ui';
 import { AgentOrchestra, liveLabel } from '../components/AgentOrchestra';
@@ -7,6 +8,7 @@ import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
+import { ChatsDrawer, chatWhen } from '../components/ChatsDrawer';
 import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
 import type { DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
@@ -27,8 +29,32 @@ const uid = () => Math.random().toString(36).slice(2);
 const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
   Boolean(r.should_escalate) || String(r.crisis_level) === 'critical';
 
+/** /chat opens a new conversation (reusing an empty one); /chat?session=ID continues a past
+ *  one with its history as context. The key remounts the view on every switch, so no socket
+ *  or state from the previous chat can leak into the next. */
 export default function ChatPage() {
+  const router = useRouter();
+  const [fresh, setFresh] = useState(0);
+  if (!router.isReady) return null;
+  const sessionParam = typeof router.query.session === 'string' ? router.query.session : undefined;
+  return (
+    <ChatView
+      key={`${sessionParam || 'new'}:${fresh}`}
+      sessionParam={sessionParam}
+      onNewChat={() => { if (sessionParam) router.push('/chat'); else setFresh(n => n + 1); }}
+      onOpenChat={id => router.push(`/chat?session=${encodeURIComponent(id)}`)}
+    />
+  );
+}
+
+function ChatView({ sessionParam, onNewChat, onOpenChat }:
+  { sessionParam?: string; onNewChat: () => void; onOpenChat: (id: string) => void }) {
   const { user, loading, startAnonymous } = useAuth();
+  const [chatsOpen, setChatsOpen] = useState(false);
+  // Set when continuing a past chat: its title and when it started.
+  const [continuing, setContinuing] = useState<{ title: string; when: string } | null>(null);
+  const [openNotice, setOpenNotice] = useState('');
+  const closeChats = useCallback(() => setChatsOpen(false), []);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [greetingLoading, setGreetingLoading] = useState(true);
   const [input, setInput] = useState('');
@@ -211,8 +237,31 @@ export default function ChatPage() {
       let sid = '';
       let resumed = false;
       try {
-        const [last] = await listSessions(1);
-        if (last?.human_controlled) {
+        if (sessionParam) {
+          // Continue a past chat: its messages come back on screen and, server-side, the last
+          // 20 of them are the brain's context (plus the Profile Card, as for every chat).
+          const { session, messages: hist } = await getHistory(sessionParam);
+          if (cancelled) return;
+          sid = sessionParam;
+          hist.filter(h => h.sender_type === 'professional').forEach(h => seenProRef.current.add(h.id));
+          setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content, serverId: h.id })));
+          setHumanControlled(Boolean(session?.human_controlled));
+          if (session?.crisis_detected || session?.escalated_to_professional) setEscalated(true);
+          const first = hist.find(h => h.sender_type === 'user');
+          setContinuing({ title: session?.title || first?.content.slice(0, 60) || 'Earlier chat',
+                          when: chatWhen(session?.created_at || hist[0]?.created_at) });
+          setGreetingLoading(false);
+          resumed = true;
+        }
+      } catch {
+        if (!cancelled) setOpenNotice("That chat couldn't be opened, so this is a new one.");
+      }
+      if (cancelled) return;
+      try {
+        const [last] = resumed ? [] : await listSessions(1);
+        if (last && !last.human_controlled && last.message_count === 0) {
+          sid = last.session_id; // an unused chat from a previous visit: reuse it, don't pile up empties
+        } else if (last?.human_controlled) {
           const { messages: hist } = await getHistory(last.session_id);
           if (cancelled) return;
           sid = last.session_id;
@@ -249,7 +298,7 @@ export default function ChatPage() {
 
     return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, startAnonymous]);
+  }, [loading, startAnonymous, sessionParam]);
 
   // Reopen the socket if it's dead and we have a session (used by the focus/visibility
   // heal and by send()). Browsers may drop a backgrounded socket; coming back should
@@ -409,7 +458,26 @@ export default function ChatPage() {
   );
 
   return (
-    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-[1120px] flex-1 flex-col px-3 pb-3 pt-5 sm:px-6">
+    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-[1120px] flex-1 flex-col px-3 pb-3 pt-4 sm:px-6">
+      {/* Which chat this is, plus the way into past chats and a fresh one */}
+      <div className="mb-3 flex items-center gap-2">
+        <button onClick={() => setChatsOpen(true)}
+          className="inline-flex h-9 items-center gap-2 rounded-full border border-line-2 bg-surface px-3.5 text-[14px] font-semibold text-ink transition-colors hover:bg-surface-2">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+          Your chats
+        </button>
+        <p className="min-w-0 flex-1 truncate px-1 text-[14px] text-muted">
+          {continuing
+            ? <>Continuing <span className="font-semibold text-ink-2">{continuing.title}</span>{continuing.when && <span> ({continuing.when})</span>}</>
+            : 'New chat'}
+        </p>
+        <button onClick={onNewChat} disabled={!continuing && messages.filter(m => m.sender === 'user').length === 0}
+          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-canvas-2 disabled:pointer-events-none disabled:opacity-40">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+          New chat
+        </button>
+      </div>
+      {openNotice && <Banner tone="warm" className="mb-3">{openNotice}</Banner>}
       {escalated && crisisBanner}
       {consultSuggested && !escalated && (
         <Banner tone="warm" className="mb-3">
@@ -583,6 +651,8 @@ export default function ChatPage() {
         </aside>
       </div>
 
+      <ChatsDrawer open={chatsOpen} onClose={closeChats} currentId={sessionRef.current}
+        onOpen={onOpenChat} onNew={onNewChat} />
       <ConsultModal open={showConsult} onClose={() => setShowConsult(false)} onBooked={onBooked} sessionId={sessionRef.current} />
       {openSkill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={openSkill.skill.title}>

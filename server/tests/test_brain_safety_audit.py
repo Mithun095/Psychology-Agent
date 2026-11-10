@@ -101,7 +101,7 @@ def test_light_jailbreak_redirect_only_without_risk(monkeypatch):
 
 def test_profile_keeps_key_facts_when_model_omits_them(monkeypatch):
     monkeypatch.setattr(profile, "get_llm", lambda: _router_returning('{"rolling_summary": "new"}'))
-    d = asyncio.run(profile.refresh("old", ["Final-year student"], "hi", "hello"))
+    d = asyncio.run(profile.refresh("old", ["Final-year student"], [{"user": "hi", "assistant": "hello"}]))
     assert d.rolling_summary == "new" and d.key_facts == ["Final-year student"]
 
 

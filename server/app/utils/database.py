@@ -50,6 +50,8 @@ async def create_indexes():
     for coll, keys in (
         ("messages", [("session_id", 1), ("created_at", -1)]),   # history: newest N
         ("sessions", [("user_id", 1), ("created_at", -1)]),      # my sessions, newest first
+        ("sessions", [("user_id", 1), ("updated_at", -1)]),      # "Your chats": most recent activity
+        ("card_pending", [("user_id", 1)]),                       # queued turns for the card
         ("escalations", [("user_id", 1), ("status", 1)]),        # handoff-status, claimed-by
         ("consents", [("professional_id", 1), ("revoked", 1)]),  # a pro's client list
         ("access_logs", [("owner_user_id", 1), ("at", -1)]),
