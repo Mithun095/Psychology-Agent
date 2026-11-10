@@ -34,6 +34,9 @@ from app.services.chat import (
     mark_escalated,
     fold_older_messages,
     CONTEXT_RECENT,
+    maybe_retitle,
+    rename_session,
+    delete_session,
 )
 from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
@@ -269,6 +272,33 @@ async def get_my_sessions(
     ]
 
 
+class RenameChatRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(..., min_length=1, max_length=80)
+
+
+@router.patch("/sessions/{session_id}")
+async def rename_chat(session_id: str, body: RenameChatRequest, current_user: dict = Depends(get_current_user)):
+    """Rename one of your chats (a manual title is never auto-replaced)."""
+    try:
+        return await rename_session(session_id, current_user["id"], body.title)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+
+
+@router.delete("/sessions/{session_id}")
+async def delete_chat(session_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete one of your chats and its messages (not while a counsellor is involved)."""
+    try:
+        return await delete_session(session_id, current_user["id"])
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+
+
 @router.get("/sessions/{session_id}/history", response_model=ChatHistoryResponse)
 async def get_chat_history(
     session_id: str,
@@ -457,6 +487,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
 
     spawn(_update_profile(), "profile update")
     spawn(fold_older_messages(session_id), "chat summary")
+    spawn(maybe_retitle(session_id), "chat title")
 
     orchestration = to_orchestration(result)
 
@@ -594,6 +625,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
 
     spawn(_update_profile(), "profile update")
     spawn(fold_older_messages(session_id), "chat summary")
+    spawn(maybe_retitle(session_id), "chat title")
 
     # Production trace persistence (sampled, de-identified)
     if orchestration:

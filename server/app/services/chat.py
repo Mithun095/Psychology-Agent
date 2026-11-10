@@ -221,3 +221,63 @@ async def fold_older_messages(session_id: str) -> None:
         if summary and summary != session.get("context_summary", ""):
             await sessions.update_one({"session_id": session_id},
                                       {"$set": {"context_summary": summary, "summary_upto": upto + len(older)}})
+
+
+# --- titles, rename, delete ("Your chats") -------------------------------------------------
+RETITLE_AT = (3, 8)  # user messages after which an AI title replaces/refreshes the first-message one
+
+
+async def maybe_retitle(session_id: str) -> None:
+    """Give the chat a proper title after its 3rd and 8th message (never after a manual rename)."""
+    from app.services.brain import make_chat_title
+
+    sessions = get_collection("sessions")
+    session = await sessions.find_one({"session_id": session_id})
+    if not session or session.get("title_custom"):
+        return
+    n = await get_collection("messages").count_documents({"session_id": session_id, "sender_type": "user"})
+    if n not in RETITLE_AT or session.get("titled_at") == n:
+        return
+    msgs = await get_collection("messages").find({"session_id": session_id}) \
+        .sort([("created_at", 1), ("_id", 1)]).limit(16).to_list(length=16)
+    title = await make_chat_title([{"role": m["sender_type"], "content": m["content"]} for m in msgs])
+    if title:
+        # Re-check: a rename that landed while the title was being written wins.
+        await sessions.update_one({"session_id": session_id, "title_custom": {"$ne": True}},
+                                  {"$set": {"title": title, "titled_at": n}})
+
+
+async def rename_session(session_id: str, user_id: str, title: str) -> dict:
+    title = " ".join((title or "").split())
+    if not 1 <= len(title) <= 80:
+        raise ValueError("A title needs 1 to 80 characters.")
+    res = await get_collection("sessions").find_one_and_update(
+        {"session_id": session_id, "user_id": user_id},
+        {"$set": {"title": title, "title_custom": True}}, return_document=True)
+    if not res:
+        raise LookupError("Chat not found")
+    return {"session_id": session_id, "title": title}
+
+
+async def delete_session(session_id: str, user_id: str) -> dict:
+    """Delete one of the user's chats and what was derived from it.
+
+    Not while a clinician is involved (a live takeover or an open/claimed escalation): the
+    crisis handoff must not vanish under them. Closed escalation records go with the chat.
+    """
+    sessions = get_collection("sessions")
+    session = await sessions.find_one({"session_id": session_id, "user_id": user_id})
+    if not session:
+        raise LookupError("Chat not found")
+    live = await get_collection("escalations").find_one(
+        {"session_id": session_id, "status": {"$in": ["open", "claimed"]}})
+    if session.get("human_controlled") or live:
+        raise PermissionError("A counsellor is still involved in this chat, so it can't be deleted yet.")
+    counts = {}
+    for name in ("messages", "audit_logs", "production_traces", "ctrs_scores", "safety_violations"):
+        counts[name] = (await get_collection(name).delete_many({"session_id": session_id})).deleted_count
+    counts["escalations"] = (await get_collection("escalations").delete_many(
+        {"session_id": session_id, "user_id": user_id})).deleted_count
+    await get_collection("appointments").update_many({"session_id": session_id}, {"$set": {"session_id": None}})
+    await sessions.delete_one({"_id": session["_id"]})
+    return {"deleted": True, **counts}

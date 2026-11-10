@@ -22,7 +22,7 @@ from core.agent import run_agent, create_initial_state  # noqa: E402
 from core.config import settings as _brain_settings  # noqa: E402
 from core.profile import refresh as _refresh_profile, merge_facts as _merge_facts, active_facts as _active_facts  # noqa: E402
 from core.greeting import greet as _greet  # noqa: E402
-from core.chat_summary import summarize as _summarize_chat  # noqa: E402
+from core.chat_summary import summarize as _summarize_chat, make_title as _make_title  # noqa: E402
 from core.skills import suggest_skill as _suggest_skill  # noqa: E402
 from prompts.templates import (  # noqa: E402
     normalize_region as _normalize_region,
@@ -215,3 +215,8 @@ def to_orchestration(result: Dict[str, Any]) -> Dict[str, Any]:
 async def summarize_chat(previous: str, messages: List[Dict[str, Any]]) -> str:
     """Fold older messages of a long chat into its running summary (Chat Summary agent)."""
     return await _summarize_chat(previous, messages)
+
+
+async def make_chat_title(messages: List[Dict[str, Any]]) -> str:
+    """A short, discreet title for a chat (Chat Title agent); "" when it can't make a safe one."""
+    return await _make_title(messages)
