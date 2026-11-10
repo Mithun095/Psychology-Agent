@@ -22,7 +22,10 @@ Quote the member briefly (a few words) where it helps. Total length: 90-160 word
 Refer to the person as "the member" or "they" — never infer gender from names or partners.
 Ground rules (a clinician will act on this, so accuracy beats completeness):
 - "Aria (AI)" lines are the app's chatbot, NOT a clinician — no clinician has spoken yet.
-- State urgency exactly as the REASON gives it; never upgrade a low/medium flag to "immediate".
+- State urgency exactly as the REASON and PRIORITY give it. For a low or medium PRIORITY never
+  use "immediate", "urgent", "emergency" or "assessment is needed now".
+- Attribute every line to its real speaker: never present something Aria said or asked
+  (e.g. "are you safe?") as the member's words.
 - Describe themes as what the member reports ("reports low mood"), never as diagnoses.
 - Don't mention safety plans, treatment, medication or history unless they are in the input.
 - If the member mentions a method, means at hand (pills, a weapon, a rope...) or a timeline

@@ -163,6 +163,9 @@ export default function ProDashboard() {
         // The brief arrives a moment after the alert: refresh the open detail panel too.
         setSel(cur => (cur?.kind === 'escalation' && cur.esc.id === item.id ? { kind: 'escalation', esc: item } : cur));
       }
+      else if (d.type === 'appointments_changed') {
+        api.incomingAppointments().then(setAppts).catch(() => {}); // a member booked or cancelled
+      }
       else if (d.type === 'user_message') {
         const cur = selRef.current;
         if (cur?.kind === 'escalation' && cur.esc.session_id === d.session_id) {
@@ -246,7 +249,8 @@ export default function ProDashboard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Your on-call status" value={availability} onChange={e => changeAvailability(e.target.value as api.Availability)}
-            className="field h-9 w-36 py-0 text-[14px]">
+            className="field h-9 w-48 py-0 text-[14px]">
+            {availability === 'auto' && <option value="auto">On call while open</option>}
             <option value="available">Available</option>
             <option value="busy">Busy</option>
             <option value="away">Away</option>
@@ -429,17 +433,17 @@ export default function ProDashboard() {
               {clientProfile ? (
                 <div className="mt-5 space-y-5">
                   <div>
-                    <span className="eyebrow">Summary</span>
+                    <span className="eyebrow">Summary, as shown to the member</span>
                     <p className="mt-1.5 text-[15px] leading-relaxed text-ink">{clientProfile.rolling_summary || 'No summary yet.'}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Chip tone={clientProfile.current_risk === 'none' ? 'neutral' : 'warm'}>Risk: {clientProfile.current_risk}</Chip>
                     {clientProfile.issue_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)}
                   </div>
-                  {clientProfile.sensitive_categories && clientProfile.sensitive_categories.length > 0 && (
+                  {(clientProfile.sensitive_categories || []).some(c => /substance|alcohol|drug/i.test(c)) && (
                     <div className="rounded-ctl border border-warm/30 bg-warm-soft px-4 py-3 text-[14px] text-warm-deep">
-                      <span className="font-semibold">Sensitive, protected under 42 CFR Part 2:</span>{' '}
-                      {clientProfile.sensitive_categories.join(', ')}
+                      <span className="font-semibold">Substance-use disclosure.</span>{' '}
+                      Records of substance-use treatment may be protected under 42 CFR Part 2; don&apos;t re-disclose without consent.
                     </div>
                   )}
                   {clientProfile.key_facts.length > 0 && (

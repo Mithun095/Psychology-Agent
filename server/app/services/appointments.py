@@ -75,8 +75,22 @@ async def book(user_id: str, professional_id: str, preferred_date: datetime, not
     reason = "The member asked to book a session with a consultant."
     if note.strip():
         reason += f' Their note: "{note.strip()[:300]}"'
-    spawn(attach_brief("appointments", str(res.inserted_id), user_id, session_id, reason), "referral brief")
+    async def _brief_then_notify():
+        await attach_brief("appointments", str(res.inserted_id), user_id, session_id, reason)
+        await _notify_clinician(professional_id)  # the brief is now on it
+
+    spawn(_brief_then_notify(), "referral brief")
+    await _notify_clinician(professional_id)  # the request itself, straight away
     return (await _enrich([_clean(await appts.find_one({"_id": res.inserted_id}))]))[0]
+
+
+async def _notify_clinician(professional_id: str) -> None:
+    """Tell the clinician's open dashboard their sessions list changed (best-effort)."""
+    try:
+        from app.utils.websocket import manager
+        await manager.send_personal_message({"type": "appointments_changed"}, professional_id)
+    except Exception:  # noqa: BLE001 - live refresh is a nicety; the list loads on reload anyway
+        pass
 
 
 async def list_for_member(user_id: str) -> List[dict]:
@@ -125,6 +139,7 @@ async def decide(appt_id: str, professional_id: str, new_status: str) -> dict:
     )
     if not res.matched_count:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Appointment is already {doc['status']}")
+    await _notify_clinician(doc["professional_id"])
     # Member-facing: the referral brief is written for the clinician, never returned here.
     out = _clean(await appts.find_one({"_id": doc["_id"]}))
     out.pop("brief", None)
@@ -144,6 +159,7 @@ async def cancel(appt_id: str, user_id: str) -> dict:
     )
     if not res.matched_count:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Appointment is already {doc['status']}")
+    await _notify_clinician(doc["professional_id"])
     # Member-facing: the referral brief is written for the clinician, never returned here.
     out = _clean(await appts.find_one({"_id": doc["_id"]}))
     out.pop("brief", None)

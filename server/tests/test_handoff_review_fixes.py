@@ -110,6 +110,16 @@ async def test_unset_availability_is_busy_not_on_call(db):  # I2
     assert await prof.recipients("on_call") == [] and await prof.recipients("everyone") == [p]
 
 
+async def test_unset_availability_is_on_call_only_while_dashboard_open(db, monkeypatch):
+    from app.utils.websocket import manager
+    p = await _pro(db, availability=None)
+    busy = await _pro(db, availability="busy")
+    monkeypatch.setattr(manager, "professional_ids", {p, busy})
+    assert await prof.recipients("on_call") == [p]  # watching + never set = on call; busy stays busy
+    monkeypatch.setattr(manager, "professional_ids", set())
+    assert await prof.recipients("on_call") == []
+
+
 async def test_slow_channel_does_not_serialise_recipients(db, monkeypatch):  # I3
     async def slow_push(user_id, payload):
         await asyncio.sleep(0.3)

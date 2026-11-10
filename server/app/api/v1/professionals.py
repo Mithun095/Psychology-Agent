@@ -64,7 +64,8 @@ async def set_my_availability(body: AvailabilityRequest, pro: dict = Depends(req
 
 @router.get("/me/availability")
 async def get_my_availability(pro: dict = Depends(require_verified_professional)):
-    return {"availability": pro.get("availability") or "busy"}  # never set = busy (not on call)
+    # never set: on call only while the dashboard is open (see services.professionals.recipients)
+    return {"availability": pro.get("availability") or "auto"}
 
 
 @router.post("/escalations/{escalation_id}/ack")

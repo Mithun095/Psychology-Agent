@@ -46,6 +46,15 @@ class Settings(BaseSettings):
         "http://frontend:3000",
     ]
     
+    # Crisis handoff ladder timings, in seconds (app/services/handoff_ladder.py). Defaults
+    # follow the handoff spec; override per environment (e.g. HANDOFF_FALLBACK_S=120).
+    HANDOFF_ACK_S: int = 60
+    HANDOFF_FALLBACK_S: int = 180
+    HANDOFF_REALERT_S: int = 120
+    HANDOFF_EXPIRE_S: int = 1800
+    HANDOFF_ACK_CLAIM_S: int = 180
+    HANDOFF_MEDIUM_ADMIN_S: int = 900
+
     # App Settings
     # Handoff alerts (app/services/alerts.py). Push needs VAPID keys (generate with
     # `vapid --gen`); email needs SMTP. Unset = that channel is skipped.

@@ -33,6 +33,16 @@ async def build_brief(user_id: str, session_id: Optional[str], reason: str) -> s
         risk += f"; suicidal thoughts mentioned {mentions} time(s) in the last {days} days"
     if latest_risk and latest_risk.get("triage_rationale"):
         risk += f"; triage note: {latest_risk['triage_rationale']}"
+    # The graduated stage, not the raw label, is what the clinician should act on: a first
+    # mention is analysed as "high" risk but handled as a quiet, low-priority flag.
+    stage = str((latest_risk or {}).get("risk_stage") or "")
+    r = reason.lower()
+    if stage == "engage_1" or "engage 1" in r:
+        risk += "; PRIORITY: low — first mention, a quiet flag; Aria is supporting them; not an emergency"
+    elif stage == "engage_2" or "engage 2" in r:
+        risk += "; PRIORITY: medium — repeated mention; review soon; not an emergency"
+    elif stage == "escalate" or "immediate" in r or "imminent" in r:
+        risk += "; PRIORITY: high — a person is needed now"
     # The Profile Card is built from chat turns, so for a brand-new member it only echoes
     # THIS conversation — passing it as "history" made the brief invent a past pattern.
     has_past = await get_collection("sessions").find_one(

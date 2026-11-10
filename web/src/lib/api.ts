@@ -113,7 +113,8 @@ export interface Escalation {
   fallback_shown_at?: string | null;
   sla_breached?: boolean;
 }
-export type Availability = 'available' | 'busy' | 'away';
+/** 'auto' = never set: on call only while the dashboard is open. */
+export type Availability = 'available' | 'busy' | 'away' | 'auto';
 
 export interface Client {
   user_id: string;

@@ -170,8 +170,20 @@ _VERIFIED_PRO = {"role": "professional", "is_verified": True, "is_active": {"$ne
 
 async def recipients(audience: str) -> List[str]:
     """Alert recipients. on_call: verified active professionals explicitly available (spec
-    §5.2). everyone: on-call + busy professionals (never set counts as busy) + active admins."""
-    on_call = {**_VERIFIED_PRO, "availability": "available"}
+    §5.2), plus never-set ones with the dashboard open. everyone: on-call + busy professionals
+    (never set counts as busy) + active admins."""
+    # A verified clinician who has never set a status but has the dashboard open right now
+    # counts as on call: otherwise a freshly verified clinician watching the queue is
+    # skipped and a crisis goes straight to the helpline fallback. An explicit busy/away wins.
+    from app.utils.websocket import manager
+    watching = []
+    for pid in manager.professional_ids:
+        try:
+            watching.append(ObjectId(pid))
+        except Exception:  # noqa: BLE001 - malformed id: ignore
+            pass
+    on_call = {"$or": [{**_VERIFIED_PRO, "availability": "available"},
+                       {**_VERIFIED_PRO, "availability": {"$in": [None]}, "_id": {"$in": watching}}]}
     if audience == "on_call":
         query = on_call
     else:
