@@ -4,8 +4,10 @@
 **/*.pyc
 **/venv/
 **/.venv/
+**/.venv*/
 web/node_modules/
 web/.next/
+web/.next*/
 # Raw downloads aren't needed; processed/ + PDFs build the local RAG corpus
 # (the Chroma+BM25 fallback when Pinecone isn't configured).
 server/brain/data/raw/
