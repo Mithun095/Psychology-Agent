@@ -74,6 +74,7 @@ key_facts — short, specific, durable facts worth remembering across chats, wri
   "Evening walks help"; never "final_year_student" or "has_sister_Riya").
   - At most 10. Deduplicate, update ones that changed, drop stale or trivial ones.
   - Only things the person actually said. No guesses, no diagnoses, no method details.
+  - Durable only: skip passing plans and one-off details ("making tea tonight", "watching a movie").
 
 facts — typed facts the person stated or re-confirmed in the RECENT exchanges only, as
   {"subject", "relation", "object"} triples. Use "user" as the subject for the person.

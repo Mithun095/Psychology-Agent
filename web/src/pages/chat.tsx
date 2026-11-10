@@ -517,7 +517,8 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
         </button>
       </div>
       {openNotice && !messages.some(m => m.sender === 'user') && <Banner tone="warm" className="mb-3">{openNotice}</Banner>}
-      {escalated && crisisBanner}
+      {/* The helpline fallback banner below already carries the lines and the safety plan: don't stack two crimson banners. */}
+      {escalated && !(handoff && !humanControlled && handoff.state === 'fallback') && crisisBanner}
       {consultSuggested && !escalated && (
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -667,8 +668,9 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
             <div className="mt-3 flex flex-wrap gap-2">
               {insight.mood && <Chip tone="mind">Mood: {insight.mood}</Chip>}
               {insight.intent && <Chip tone="neutral">Intent: {insight.intent}</Chip>}
-              {insight.crisis_level && insight.crisis_level !== 'none' && (
-                <Chip tone={['high', 'critical'].includes(insight.crisis_level) ? 'signal' : 'warm'}>Risk: {insight.crisis_level}</Chip>
+              {/* Member-facing wording: no clinical risk labels here (clinicians see the real level). */}
+              {insight.crisis_level && !['none', 'low'].includes(insight.crisis_level) && (
+                <Chip tone="warm">{insight.crisis_level === 'medium' ? 'Checking in on you' : 'Taking extra care'}</Chip>
               )}
             </div>
             {insight.clinical_categories && insight.clinical_categories.length > 0 && (

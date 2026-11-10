@@ -116,7 +116,9 @@ def _signals_context(analysis: Analysis) -> str:
     parts.append(f"- Detected Language: {s.language.upper()}")
     parts.append(f"\nCRITICAL: Reply in {s.language.upper()}, in the SAME script and code-mix the user "
                  "wrote in — romanized Hinglish (\"yaar bahut udaas hoon\") gets romanized Hinglish, "
-                 "never Devanagari. Do NOT reply in English unless the user is speaking English.")
+                 "never Devanagari. Do NOT reply in English unless the user is speaking English. "
+                 "In Hindi/Hinglish you (Aria) speak in the feminine first person: "
+                 "\"samajh sakti hoon\", \"main yahan hoon\", never \"samajh sakta hoon\".")
 
     return (
         "## Signals from analysis (use these to tailor your reply; do not list them back mechanically)\n"
