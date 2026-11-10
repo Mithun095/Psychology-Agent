@@ -1,41 +1,51 @@
 /**
- * VoiceConversation — Claude/ChatGPT-style continuous voice mode.
+ * VoiceConversation — continuous voice mode (Claude/ChatGPT style).
  *
- * Flow:  ready → [user speaks] → listening → [silence 0.75s] → processing
- *     → [Groq Whisper] → waiting → [Aria replies] → aria (TTS)
- *     → [TTS ends | user interrupts] → ready  (loops)
+ * Flow:  ready → [voice] → listening → [silence 0.9s] → processing (Groq Whisper)
+ *     → waiting (Aria thinks) → preparing (first audio chunk generating)
+ *     → aria (audible) → [TTS ends | user interrupts] → ready  (loops)
  *
- * Works in Chrome, Edge, Firefox, Brave (Brave needs Standard shields for TTS).
- * Uses MediaRecorder + amplitude-based VAD — no SpeechRecognition API, so Brave-safe.
- * echoCancellation: true prevents TTS output from re-triggering VAD.
+ * MediaRecorder + a small hand-rolled VAD (no SpeechRecognition API, so Brave-safe).
+ * The VAD only counts sound as speech when it is (1) clearly above the room's own
+ * noise floor, which it keeps learning, (2) voice-shaped — energy in the 250–3400 Hz
+ * band well above the 4.5–9 kHz band, which clicks, taps and hiss fill evenly — and
+ * (3) sustained for ONSET_MS. A take with too little voiced time is thrown away.
  */
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Spinner } from './ui';
+import { TypingThread } from './ui';
 import { getToken } from '../lib/api';
 import { speak, stopSpeaking } from '../lib/tts';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-/* ── VAD constants ─────────────────────────────────────────────────────────── */
-// Amplitude is measured ONLY over the speech-band bins (300-3400 Hz) — not the
-// full spectrum — so background hum, fan noise, and keyboard clicks (which live
-// in sub-bass and ultra-high bins) don't falsely trigger recording.
-const SPEAK_THRESHOLD   = 22;    // 0–255 mean amplitude in speech-band to start recording
-const INTERRUPT_THRESH  = 30;    // interrupt Aria mid-TTS (must be clear speech, not echo)
-const SILENCE_MS        = 900;   // pause this long → stop + transcribe
-const MIN_SPEECH_MS     = 500;   // shorter than this = noise burst, discard
-const BAR_COUNT         = 36;
+/* ── VAD tuning (levels are getByteFrequencyData's 0–255, i.e. dB-scaled) ───── */
+// ponytail: amplitude + spectral-shape heuristic; swap for a Silero/WebRTC VAD model
+// if rooms with TV/music in the background still trip it.
+const BASE_START        = 26;   // never treat anything quieter than this as voice
+const START_MARGIN      = 16;   // must be this far above the learned noise floor to start
+const KEEP_MARGIN       = 9;    // …and this far to count as still talking (hysteresis)
+const SPECTRAL_MARGIN   = 6;    // speech band must beat the high band by this much
+const ONSET_MS          = 160;  // sustained voice before a take counts as speech
+const ONSET_GAP_MS      = 120;  // a break this long during onset = it was a noise
+const INTERRUPT_MARGIN  = 24;   // talking over Aria needs a clearly louder voice…
+const INTERRUPT_MS      = 320;  // …held this long (ignores echo blips and coughs)
+const SILENCE_MS        = 900;  // pause this long → stop + transcribe
+const MIN_VOICED_MS     = 400;  // less voiced time than this in a take = noise, discard
+const BAR_COUNT         = 32;
 
 /* ── State machine ─────────────────────────────────────────────────────────── */
-type CVS = 'idle' | 'ready' | 'listening' | 'processing' | 'waiting' | 'aria';
+type CVS = 'idle' | 'ready' | 'listening' | 'processing' | 'waiting' | 'preparing' | 'aria';
+const THINKING: CVS[] = ['processing', 'waiting', 'preparing'];
 
-const LABEL: Record<CVS, string> = {
-  idle:       '',
-  ready:      'Listening…',
-  listening:  'Listening…',
-  processing: 'Transcribing…',
-  waiting:    'Aria is thinking…',
-  aria:       'Aria',
+// Rotating "what Aria is doing" lines, picked at random (never the same twice in a row).
+const PHRASES: Partial<Record<CVS, string[]>> = {
+  processing: ['Catching that', 'Taking that in', 'Listening back'],
+  waiting: [
+    'Thinking it over', 'Gathering my thoughts', 'Reflecting', 'Mulling it over',
+    'Sitting with that', 'Finding the right words', 'Considering', 'Pondering',
+    'Turning it over gently', 'Piecing it together',
+  ],
+  preparing: ['Finding my voice', 'Clearing my throat', 'Warming up', 'Here goes'],
 };
 
 /* ── Props ─────────────────────────────────────────────────────────────────── */
@@ -50,7 +60,6 @@ interface Props {
 
 const WAIT_TIMEOUT_MS = 90_000;  // no reply this long → back to listening
 
-/* ── Helper ─────────────────────────────────────────────────────────────────── */
 function bestMime(): string {
   for (const t of ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']) {
     if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) return t;
@@ -58,29 +67,34 @@ function bestMime(): string {
   return 'audio/webm';
 }
 
+const pick = (list: string[], not?: string) => {
+  const pool = list.length > 1 ? list.filter(p => p !== not) : list;
+  return pool[Math.floor(Math.random() * pool.length)];
+};
+
 /* ── Component ─────────────────────────────────────────────────────────────── */
 export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }: Props) {
-  const [cvs, setCvs]         = useState<CVS>('idle');
-  const [bars, setBars]       = useState<number[]>(Array(BAR_COUNT).fill(0));
+  const [cvs, setCvs]           = useState<CVS>('idle');
+  const [bars, setBars]         = useState<number[]>(Array(BAR_COUNT).fill(0));
   const [ttsError, setTtsError] = useState(false);
   const [supported, setSupported] = useState(false);
+  const [muted, setMuted]       = useState(false);
+  const [phrase, setPhrase]     = useState('');
 
-  /* stable refs — don't need re-renders */
   const cvsRef         = useRef<CVS>('idle');
+  const mutedRef       = useRef(false);
+  const floorRef       = useRef(-1);           // learned room-noise level (-1 = not yet)
   const streamRef      = useRef<MediaStream | null>(null);
   const ctxRef         = useRef<AudioContext | null>(null);
   const analyserRef    = useRef<AnalyserNode | null>(null);
   const animRef        = useRef<number>(0);
   const mrRef          = useRef<MediaRecorder | null>(null);
-  const chunksRef      = useRef<Blob[]>([]);
   const silTimerRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const speechStartRef = useRef<number>(0);
   const lastAriaIdRef  = useRef<string | null>(null);
-  const startVADRef    = useRef<(() => void) | null>(null); // avoid circular deps
+  const startVADRef    = useRef<(() => void) | null>(null);
 
   const setC = (s: CVS) => { setCvs(s); cvsRef.current = s; };
 
-  /* ── browser support check ──────────────────────────────────────────────── */
   useEffect(() => {
     setSupported(
       typeof navigator !== 'undefined' &&
@@ -90,7 +104,6 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     );
   }, []);
 
-  /* ── silence timer helpers ──────────────────────────────────────────────── */
   const clearSil = () => {
     if (silTimerRef.current) { clearTimeout(silTimerRef.current); silTimerRef.current = null; }
   };
@@ -106,138 +119,134 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     ctxRef.current = null;
     analyserRef.current = null;
     stopSpeaking();
-    chunksRef.current = [];
     setBars(Array(BAR_COUNT).fill(0));
   }, []);
 
   /* ── TTS: speak Aria's reply ────────────────────────────────────────────── */
   const speakAria = useCallback((text: string, mood?: string) => {
-    // Guard: only transition to 'ready' if still in 'aria'.
-    // The interrupt handler may have already called setC('ready') before this resolves.
-    const done = () => { if (cvsRef.current === 'aria') setC('ready'); };
-    speak(text, mood).then(done).catch(() => { setTtsError(true); done(); });
+    // The interrupt handler may already have moved us to 'ready' — only finish our own turn.
+    const done = () => { if (cvsRef.current === 'aria' || cvsRef.current === 'preparing') setC('ready'); };
+    const audible = () => { if (cvsRef.current === 'preparing') setC('aria'); };
+    speak(text, mood, audible).then(done).catch(() => { setTtsError(true); done(); });
   }, []);
 
   /* ── transcription → send ───────────────────────────────────────────────── */
   const transcribeAndSend = useCallback(async (chunks: Blob[], mime: string) => {
-    setC('processing');
-    cancelAnimationFrame(animRef.current);
-    setBars(Array(BAR_COUNT).fill(0));
     try {
-      const blob = new Blob(chunks, { type: mime });
-      const fd   = new FormData();
-      fd.append('file', blob, mime.includes('ogg') ? 'audio.ogg' : 'audio.webm');
+      const fd = new FormData();
+      fd.append('file', new Blob(chunks, { type: mime }), mime.includes('ogg') ? 'audio.ogg' : 'audio.webm');
       const res = await fetch(`${API_BASE}/api/v1/chat/transcribe`, {
-        method:  'POST',
-        headers: { Authorization: `Bearer ${getToken() || ''}` },
-        body:    fd,
+        method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}` }, body: fd,
       });
       if (res.ok) {
         const { text } = (await res.json()) as { text: string };
         if (cvsRef.current !== 'processing') return; // closed while transcribing
         const trimmed = text?.trim();
-        if (trimmed) {
-          setC('waiting');
-          onTranscript(trimmed);
-          return;
-        }
+        if (trimmed) { setC('waiting'); onTranscript(trimmed); return; }
       }
     } catch { /* network error — fall through to ready */ }
-    if (cvsRef.current !== 'processing') return;
-    setC('ready'); // empty / error → keep listening
+    if (cvsRef.current === 'processing') setC('ready'); // empty / error → keep listening
   }, [onTranscript]);
 
-  /* ── VAD animation loop ─────────────────────────────────────────────────── */
+  /* ── VAD loop ───────────────────────────────────────────────────────────── */
   const startVAD = useCallback(() => {
     const analyser = analyserRef.current;
     const stream   = streamRef.current;
-    if (!analyser || !stream) return;
+    const ctx      = ctxRef.current;
+    if (!analyser || !stream || !ctx) return;
 
     const mime  = bestMime();
     const freq  = new Uint8Array(analyser.frequencyBinCount);
-    let   mr: MediaRecorder | null  = null;
-    let   localChunks: Blob[]       = [];
+    const binHz = ctx.sampleRate / analyser.fftSize;
+    const bin   = (hz: number) => Math.min(freq.length, Math.round(hz / binHz));
+    const [lo, hi, hLo, hHi] = [bin(250), bin(3400), bin(4500), bin(9000)];
+    const mean  = (a: number, b: number) => { let s = 0; for (let k = a; k < b; k++) s += freq[k]; return s / Math.max(1, b - a); };
+
+    let mr: MediaRecorder | null = null;
+    let takeChunks: Blob[] = [];
+    let candidate = false;           // recording, but not yet confirmed as speech
+    let onsetMs = 0, gapMs = 0, voicedMs = 0, interruptMs = 0;
+    let last = performance.now();
+
+    const drop = () => {
+      clearSil();
+      if (mr) { try { mr.stop(); } catch { /* */ } }
+      mr = null; mrRef.current = null; takeChunks = []; candidate = false;
+    };
 
     const finalize = () => {
       clearSil();
-      const saved = [...localChunks];
-      localChunks = [];
-      if (mr) { try { mr.stop(); } catch { /* */ } mr = null; mrRef.current = null; }
-      chunksRef.current = [];
-      transcribeAndSend(saved, mime);
+      const rec = mr, chunks = takeChunks;
+      mr = null; mrRef.current = null; takeChunks = [];
+      setC('processing');
+      setBars(Array(BAR_COUNT).fill(0));
+      // Wait for the recorder's last slice before uploading, so the end of the sentence isn't cut.
+      if (rec && rec.state !== 'inactive') { rec.onstop = () => transcribeAndSend(chunks, mime); rec.stop(); }
+      else transcribeAndSend(chunks, mime);
     };
 
     const loop = () => {
       const state = cvsRef.current;
       if (state === 'processing' || state === 'waiting' || state === 'idle') return;
+      const now = performance.now();
+      const dt = Math.min(100, now - last);
+      last = now;
+
+      if (mutedRef.current) {
+        if (mr) { drop(); if (state === 'listening') setC('ready'); }
+        setBars(b => (b.some(v => v) ? Array(BAR_COUNT).fill(0) : b));
+        animRef.current = requestAnimationFrame(loop);
+        return;
+      }
 
       analyser.getByteFrequencyData(freq);
-      // Focus on the speech-frequency band (~300–3400 Hz) instead of the full spectrum.
-      // With fftSize=512 → frequencyBinCount=256, each bin ≈ 86 Hz at 44100 Hz.
-      // Bins 0-3 are sub-bass rumble (fans, AC). Bins 40+ are hiss / high-freq noise.
-      // Using bins 4-39 keeps us squarely in the human-voice range.
-      const speechStart = 4;
-      const speechEnd   = Math.min(40, Math.floor(freq.length * 0.16));
-      let speechSum = 0;
-      for (let k = speechStart; k < speechEnd; k++) speechSum += freq[k];
-      const avg = speechSum / (speechEnd - speechStart);
+      const level = mean(lo, hi);
+      const voiceShaped = level - mean(hLo, hHi) > SPECTRAL_MARGIN;
+      if (floorRef.current < 0) floorRef.current = level;
+      const floor = floorRef.current;
+      const startOK = voiceShaped && level > Math.max(BASE_START, floor + START_MARGIN);
+      const keepOK  = voiceShaped && level > Math.max(BASE_START - 6, floor + KEEP_MARGIN);
 
-      setBars(
-        Array.from({ length: BAR_COUNT }, (_, i) => {
-          const idx = Math.floor((i / BAR_COUNT) * freq.length * 0.72);
-          return freq[idx] / 255;
-        }),
-      );
+      setBars(Array.from({ length: BAR_COUNT }, (_, i) => freq[lo + Math.floor((i / BAR_COUNT) * (hi - lo))] / 255));
 
-      /* ── interrupt Aria mid-TTS ── */
-      if (state === 'aria') {
-        if (avg > INTERRUPT_THRESH) {
-          // Cancel TTS first (this fires speakAria's onerror with 'interrupted').
-          // We set cvsRef to 'ready' immediately so speakAria's done() guard skips double-set.
-          setC('ready');            // cvsRef = 'ready' synchronously before cancel fires callbacks
+      /* ── Aria talking (or about to): only a clear, held voice interrupts ── */
+      if (state === 'aria' || state === 'preparing') {
+        interruptMs = startOK && level > floor + INTERRUPT_MARGIN ? interruptMs + dt : Math.max(0, interruptMs - dt);
+        if (interruptMs >= INTERRUPT_MS) {
+          setC('ready');            // before stopSpeaking so speakAria's done() is a no-op
           stopSpeaking();
-          cancelAnimationFrame(animRef.current);
-          mr = null; localChunks = [];
-          // useEffect([cvs]) will restart VAD for the new 'ready' cycle
-          return;
+          return;                   // the [cvs] effect restarts the loop for 'ready'
         }
         animRef.current = requestAnimationFrame(loop);
         return;
       }
 
-      /* ── ready / listening ── */
-      const speaking = avg > SPEAK_THRESHOLD;
+      /* ── keep learning the room while nobody's talking ── */
+      if (state === 'ready' && !candidate && !startOK) {
+        floorRef.current += (level - floor) * (level < floor ? 0.1 : 0.02);
+      }
 
-      if (speaking) {
-        clearSil();
-        if (state === 'ready') {
-          // Start MediaRecorder
-          localChunks = [];
-          try {
-            mr = new MediaRecorder(stream, { mimeType: mime });
-          } catch {
-            mr = new MediaRecorder(stream);
-          }
-          mr.ondataavailable = (e) => { if (e.data.size > 0) localChunks.push(e.data); };
+      if (state === 'ready') {
+        if (candidate) {
+          if (keepOK) { onsetMs += dt; gapMs = 0; } else gapMs += dt;
+          if (gapMs > ONSET_GAP_MS) drop();                       // a click/tap, not speech
+          else if (onsetMs >= ONSET_MS) { candidate = false; voicedMs = onsetMs; setC('listening'); }
+        } else if (startOK) {
+          // Start recording right away so the first syllable is kept; confirm it's speech after.
+          const buf: Blob[] = [];
+          takeChunks = buf;
+          try { mr = new MediaRecorder(stream, { mimeType: mime }); } catch { mr = new MediaRecorder(stream); }
+          mr.ondataavailable = e => { if (e.data.size > 0) buf.push(e.data); };
           mr.start(80);
-          mrRef.current     = mr;
-          speechStartRef.current = Date.now();
-          setC('listening');
+          mrRef.current = mr;
+          candidate = true; onsetMs = dt; gapMs = 0;
         }
-      } else {
-        // Silence
-        if (state === 'listening' && !silTimerRef.current) {
-          const spokenMs = Date.now() - speechStartRef.current;
+      } else if (state === 'listening') {
+        if (keepOK) { voicedMs += dt; clearSil(); }
+        else if (!silTimerRef.current) {
           silTimerRef.current = setTimeout(() => {
             silTimerRef.current = null;
-            if (spokenMs < MIN_SPEECH_MS) {
-              // Too short — noise, discard
-              if (mr) { try { mr.stop(); } catch { /* */ } mr = null; mrRef.current = null; }
-              localChunks = [];
-              setC('ready');
-            } else {
-              finalize();
-            }
+            if (voicedMs < MIN_VOICED_MS) { drop(); setC('ready'); } else finalize();
           }, SILENCE_MS);
         }
       }
@@ -249,12 +258,11 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     animRef.current = requestAnimationFrame(loop);
   }, [transcribeAndSend]);
 
-  // Keep startVAD accessible from effects without dependency chains
   useEffect(() => { startVADRef.current = startVAD; }, [startVAD]);
 
-  /* ── restart VAD on 'ready' (listen cycle) AND 'aria' (interrupt detection) ── */
+  /* ── (re)start the loop for listening and for interrupt detection ─────── */
   useEffect(() => {
-    if (cvs !== 'ready' && cvs !== 'aria') return;
+    if (cvs !== 'ready' && cvs !== 'aria' && cvs !== 'preparing') return;
     if (!analyserRef.current || !streamRef.current) return;
     startVADRef.current?.();
   }, [cvs]);
@@ -266,48 +274,72 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     return () => clearTimeout(t);
   }, [cvs]);
 
+  /* ── rotating thinking phrase ───────────────────────────────────────────── */
+  useEffect(() => {
+    const list = PHRASES[cvs];
+    if (!list) return;
+    let cur = pick(list);
+    setPhrase(cur);
+    const t = setInterval(() => { cur = pick(list, cur); setPhrase(cur); }, 2600);
+    return () => clearInterval(t);
+  }, [cvs]);
+
   /* ── handle Aria's reply: speak it ─────────────────────────────────────── */
   useEffect(() => {
     if (!ariaReply || cvsRef.current === 'idle') return;
     if (ariaReply.id === lastAriaIdRef.current) return;
     lastAriaIdRef.current = ariaReply.id;
-    if (cvsRef.current === 'waiting' || cvsRef.current === 'aria') {
-      setC('aria');
+    if (cvsRef.current === 'waiting' || cvsRef.current === 'aria' || cvsRef.current === 'preparing') {
+      setC('preparing');
       speakAria(ariaReply.text, ariaReply.mood);
     }
   }, [ariaReply, speakAria]);
 
-  /* ── Escape to close ────────────────────────────────────────────────────── */
+  const toggleMute = useCallback(() => {
+    const m = !mutedRef.current;
+    mutedRef.current = m;
+    setMuted(m);
+    // A disabled track sends silence: nothing reaches the recorder while muted.
+    streamRef.current?.getAudioTracks().forEach(t => { t.enabled = !m; });
+  }, []);
+
+  const close = useCallback(() => {
+    stopAll();
+    setC('idle');
+  }, [stopAll]);
+
+  /* ── keyboard: Esc ends, M mutes ────────────────────────────────────────── */
   useEffect(() => {
     if (cvs === 'idle') return;
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+      else if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey) toggleMute();
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  });
+  }, [cvs, close, toggleMute]);
 
-  /* ── cleanup on unmount ─────────────────────────────────────────────────── */
   useEffect(() => () => stopAll(), [stopAll]);
 
   /* ── open: request mic, start AudioContext ─────────────────────────────── */
   const open = useCallback(async () => {
     if (disabled) return;
     setTtsError(false);
+    mutedRef.current = false; setMuted(false);
+    floorRef.current = -1;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation:  true,   // prevents TTS playback from re-triggering VAD
-          noiseSuppression:  true,
-          autoGainControl:   true,
-        },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
       streamRef.current = stream;
       const ctx      = new AudioContext();
       ctxRef.current = ctx;
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;  // 256 bins → finer frequency resolution, better speech/noise separation
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.6;
       ctx.createMediaStreamSource(stream).connect(analyser);
       analyserRef.current = analyser;
-      setC('ready'); // triggers the 'ready' useEffect → startVAD
+      setC('ready');
     } catch (e: unknown) {
       const msg = (e instanceof Error ? e.message : '').toLowerCase();
       alert(
@@ -317,11 +349,6 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
       );
     }
   }, [disabled]);
-
-  const close = useCallback(() => {
-    stopAll();
-    setC('idle');
-  }, [stopAll]);
 
   if (!supported) return null;
 
@@ -345,148 +372,205 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
     );
   }
 
-  /* ── ACTIVE: full-screen overlay ─────────────────────────────────────────── */
-  const amp = bars.reduce((s, v) => s + v, 0) / bars.length;
+  /* ── ACTIVE: full-screen overlay in the app's own theme ─────────────────── */
+  const amp      = bars.reduce((s, v) => s + v, 0) / bars.length;
+  const thinking = THINKING.includes(cvs);
+  const hearing  = cvs === 'listening';
+  // Theme tokens: primary for listening/speaking, mind (the app's "thinking" accent) while Aria thinks.
+  const tone = thinking ? '--mind' : '--primary';
+  const c = (a: number) => `rgb(var(${tone}) / ${a})`;
 
-  const orbColor = {
-    ready:      'radial-gradient(circle at 38% 36%, #b5ab9c, #6b645b)',
-    listening:  'radial-gradient(circle at 38% 36%, #cfd8bf, #3f6a37)',
-    processing: 'radial-gradient(circle at 38% 36%, #c7d8e1, #4f6f84)',
-    waiting:    'radial-gradient(circle at 38% 36%, #c7d8e1, #4f6f84)',
-    aria:       'radial-gradient(circle at 38% 36%, #efcbb5, #c15f3c)',
-    idle:       '',
-  }[cvs];
+  const title =
+    muted && !thinking && cvs !== 'aria' ? 'You’re muted'
+    : cvs === 'ready' ? 'I’m listening'
+    : cvs === 'listening' ? 'Listening…'
+    : cvs === 'aria' ? 'Aria is speaking'
+    : phrase;
 
-  const orbGlow = {
-    ready:      `rgba(148,163,184,${0.1 + amp * 0.2})`,
-    listening:  `rgba(16,185,129,${0.3 + amp * 0.4})`,
-    processing: `rgba(37,99,235,0.2)`,
-    waiting:    `rgba(37,99,235,0.2)`,
-    aria:       `rgba(124,58,237,${0.35 + amp * 0.3})`,
-    idle:       'transparent',
-  }[cvs];
-
-  const barColor = cvs === 'aria' ? 'rgba(196,181,253,0.85)' : cvs === 'listening' ? 'rgba(110,231,183,0.85)' : 'rgba(255,255,255,0.6)';
+  const hint =
+    muted ? 'Aria can’t hear you · press M or the mic to unmute'
+    : cvs === 'aria' || cvs === 'preparing' ? 'Just start talking to interrupt'
+    : cvs === 'ready' || cvs === 'listening' ? 'Take your time · pause when you’re done'
+    : '';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex select-none flex-col items-center justify-between"
-      style={{ background: 'rgba(28,26,23,0.94)', backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)' }}
+      className="fixed inset-0 z-50 flex select-none flex-col items-center justify-between bg-canvas/95 text-ink backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-label="Voice conversation with Aria"
     >
+      {/* soft state-coloured glow behind everything */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 transition-[background] duration-700"
+        style={{ background: `radial-gradient(60% 45% at 50% 45%, ${c(cvs === 'ready' ? 0.08 : 0.16)}, transparent 70%)` }}
+      />
+
       {banner && <div className="absolute inset-x-4 top-20 z-10 mx-auto max-w-2xl">{banner}</div>}
+
       {/* ── Top bar ── */}
-      <div className="flex w-full items-center justify-between px-6 pt-8">
+      <div className="relative flex w-full max-w-3xl items-center justify-between px-5 pt-6 sm:px-8">
         <div className="flex items-center gap-2.5">
           <span
-            className="h-2 w-2 rounded-full"
-            style={{
-              backgroundColor: cvs === 'aria' ? '#d97757' : cvs === 'listening' ? '#8fae7f' : '#8a8378',
-              boxShadow: `0 0 8px ${cvs === 'aria' ? '#d97757' : cvs === 'listening' ? '#8fae7f' : 'transparent'}`,
-            }}
+            className={`h-2 w-2 rounded-full ${thinking ? 'animate-thinking' : ''}`}
+            style={{ backgroundColor: muted ? 'rgb(var(--muted))' : c(1), boxShadow: `0 0 10px ${c(0.7)}` }}
           />
-          <span className="text-[13px] font-medium text-white/50">Aria Voice</span>
+          <span className="font-display text-[15px] font-semibold tracking-tight">Aria</span>
+          <span className="text-[13px] text-muted">· voice</span>
         </div>
         <button
           onClick={close}
-          className="rounded-full p-2 text-white/35 transition-colors hover:text-white/70 focus:outline-none"
+          className="rounded-full p-2 text-muted transition-colors hover:bg-ink/5 hover:text-ink focus:outline-none focus-visible:shadow-focus"
           aria-label="Close voice mode"
         >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
 
-      {/* ── Center: orb + waveform + label ── */}
-      <div className="flex flex-col items-center gap-10">
-        {/* Concentric rings */}
-        <div className="relative flex items-center justify-center">
-          {[210, 155, 108].map((base, i) => (
+      {/* ── Center: orb + activity + label ── */}
+      <div className="relative flex flex-col items-center gap-9 px-4">
+        <div className="relative flex h-60 w-60 items-center justify-center">
+          {/* halo rings */}
+          {[1, 0.72].map((s, i) => (
             <span
               key={i}
-              className="absolute rounded-full"
+              aria-hidden
+              className={`absolute rounded-full ${cvs === 'ready' || cvs === 'aria' ? 'animate-breathe' : ''}`}
               style={{
-                width:  `${base + amp * 38}px`,
-                height: `${base + amp * 38}px`,
-                border: `1px solid ${
-                  cvs === 'aria' ? `rgba(167,139,250,${0.11 - i * 0.025})`
-                  : cvs === 'listening' ? `rgba(52,211,153,${0.12 - i * 0.03})`
-                  : `rgba(255,255,255,${0.055 - i * 0.012})`
-                }`,
-                transition: 'width 0.07s ease, height 0.07s ease, border-color 0.4s ease',
+                width: `${(s * 100) + amp * 14}%`, height: `${(s * 100) + amp * 14}%`,
+                border: `1px solid ${c(hearing ? 0.35 - i * 0.1 : 0.18 - i * 0.05)}`,
+                animationDelay: `${i * 1.2}s`,
+                transition: 'width 90ms ease, height 90ms ease, border-color 400ms ease',
               }}
             />
           ))}
 
-          {/* Orb */}
+          {/* thinking: a slowly turning dashed "doodle" ring */}
+          {thinking && (
+            <span
+              aria-hidden
+              className="absolute h-[86%] w-[86%] animate-spin-slow rounded-full"
+              style={{ border: `2px dashed ${c(0.35)}` }}
+            />
+          )}
+
+          {/* the orb */}
           <div
-            className="relative z-10 flex h-28 w-28 items-center justify-center rounded-full"
+            className={`relative z-10 flex h-32 w-32 items-center justify-center ${thinking ? 'animate-morph' : 'rounded-full'}`}
             style={{
-              background: orbColor,
-              transform:  `scale(${1 + amp * 0.18})`,
-              boxShadow:  `0 0 ${32 + amp * 70}px ${orbGlow}, 0 0 0 2px rgba(255,255,255,0.04)`,
-              transition: 'transform 0.07s ease, background 0.4s ease',
+              background: cvs === 'ready'
+                ? 'rgb(var(--surface))'
+                : `radial-gradient(circle at 35% 30%, ${c(0.55)}, ${c(1)} 70%)`,
+              border: cvs === 'ready' ? `2px solid ${c(0.45)}` : 'none',
+              transform: `scale(${1 + (hearing ? amp * 0.22 : 0)})`,
+              boxShadow: `0 0 ${30 + amp * 80}px ${c(hearing ? 0.35 + amp * 0.4 : 0.25)}, 0 12px 30px -12px rgb(var(--scrim) / 0.35)`,
+              transition: 'transform 90ms ease, background 500ms ease, box-shadow 200ms ease',
             }}
           >
-            {(cvs === 'processing' || cvs === 'waiting') ? (
-              <Spinner className="!h-9 !w-9 !border-white/25 !border-t-white" />
+            {thinking ? (
+              <TypingDotsOnOrb />
             ) : cvs === 'aria' ? (
-              <AriaSpeakIcon />
+              <SpeakingBars />
+            ) : muted ? (
+              <MicOffIcon className="h-9 w-9 text-muted" />
             ) : (
-              <MicIcon className="h-8 w-8 text-white/80" />
+              <MicIcon className={`h-9 w-9 ${cvs === 'ready' ? 'text-primary' : 'text-on-primary'}`} />
             )}
           </div>
         </div>
 
-        {/* Waveform bars */}
-        <div className="flex h-12 items-end gap-[2.5px]">
+        {/* live mic level (only while it's the user's turn) */}
+        <div className={`flex h-10 items-center gap-[3px] transition-opacity duration-300 ${cvs === 'ready' || hearing ? 'opacity-100' : 'opacity-0'}`} aria-hidden>
           {bars.map((h, i) => (
-            <div
+            <span
               key={i}
-              className="w-[2.5px] rounded-full"
+              className="w-[3px] rounded-full"
               style={{
-                height:          `${Math.max(3, h * 42 + 3)}px`,
-                backgroundColor: barColor,
-                opacity:         Math.max(0.12, h * 0.88 + 0.12),
-                transition:      'height 0.05s ease, opacity 0.05s ease',
+                height: `${Math.max(4, (cvs === 'ready' || hearing) && !muted ? h * 38 + 4 : 4)}px`,
+                backgroundColor: c(hearing ? 0.9 : 0.35),
+                transition: 'height 60ms ease, background-color 300ms ease',
               }}
             />
           ))}
         </div>
 
-        {/* State label */}
-        <p className="text-[20px] font-display italic text-white/75" style={{ transition: 'opacity 0.2s' }}>
-          {LABEL[cvs]}
-        </p>
+        {/* state label — thinking phrases fade in each time they change */}
+        <div className="flex min-h-[64px] flex-col items-center gap-2 text-center" aria-live="polite">
+          <p key={title} className="flex animate-fadein items-center gap-2 font-display text-[22px] font-medium tracking-tight">
+            {title}
+            {thinking && <TypingThread label="Aria is thinking" />}
+          </p>
+          {hint && <p className="text-[13px] text-muted">{hint}</p>}
+        </div>
 
-        {/* TTS not supported notice */}
         {ttsError && (
-          <p className="rounded-lg bg-amber-500/15 px-4 py-2 text-[12px] text-amber-300">
-            Voice reply unavailable — your browser is blocking audio output.{' '}
-            <span className="opacity-70">Aria will still reply in text. Try Chrome or Edge for full voice mode.</span>
+          <p className="max-w-sm rounded-xl bg-warm-soft px-4 py-2 text-center text-[12px] text-warm-deep">
+            Voice reply unavailable — your browser is blocking audio. Aria will still reply in text.
           </p>
         )}
       </div>
 
-      {/* ── Bottom hints ── */}
-      <div className="flex flex-col items-center gap-2 pb-12">
-        {cvs === 'aria' && (
-          <p className="text-[14px] text-white/50">Speak to interrupt</p>
-        )}
-        {(cvs === 'ready' || cvs === 'listening') && (
-          <p className="text-[14px] text-white/50">
-            Pause to send &nbsp;·&nbsp; Esc or ✕ to end
-          </p>
-        )}
+      {/* ── Bottom controls: mute + end ── */}
+      <div className="relative flex items-center gap-5 pb-10 sm:pb-12">
+        <button
+          onClick={toggleMute}
+          aria-pressed={muted}
+          aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
+          title={muted ? 'Unmute (M)' : 'Mute (M)'}
+          className={[
+            'flex h-14 w-14 items-center justify-center rounded-full border shadow-card transition-all duration-200 focus:outline-none focus-visible:shadow-focus',
+            muted
+              ? 'border-signal/40 bg-signal-soft text-signal'
+              : 'border-line bg-surface text-ink hover:border-primary hover:text-primary',
+          ].join(' ')}
+        >
+          {muted ? <MicOffIcon className="h-6 w-6" /> : <MicIcon className="h-6 w-6" />}
+        </button>
+        <button
+          onClick={close}
+          aria-label="End voice conversation"
+          title="End (Esc)"
+          className="flex h-14 items-center gap-2 rounded-full bg-signal px-6 text-[14px] font-semibold text-canvas shadow-card transition-all duration-200 hover:brightness-110 focus:outline-none focus-visible:shadow-focus"
+        >
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+          End
+        </button>
       </div>
     </div>
   );
 }
 
-/* ── Icons ─────────────────────────────────────────────────────────────────── */
+/* ── Bits ──────────────────────────────────────────────────────────────────── */
+function TypingDotsOnOrb() {
+  return (
+    <span className="inline-flex items-end gap-1.5">
+      {[0, 1, 2].map(i => (
+        <span key={i} className="h-2.5 w-2.5 animate-dot rounded-full bg-white/90" style={{ animationDelay: `${i * 160}ms` }} />
+      ))}
+    </span>
+  );
+}
+
+function SpeakingBars() {
+  // Aria's audio isn't routed through the analyser, so this is a calm, steady "talking" motion.
+  return (
+    <span className="flex h-10 items-center gap-1.5">
+      {[0.55, 0.9, 1, 0.8, 0.5].map((h, i) => (
+        <span
+          key={i}
+          className="w-1.5 animate-thinking rounded-full bg-white/90"
+          style={{ height: `${h * 100}%`, animationDelay: `${i * 140}ms`, animationDuration: '0.9s' }}
+        />
+      ))}
+    </span>
+  );
+}
+
 function MicIcon({ className = 'h-5 w-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -498,16 +582,15 @@ function MicIcon({ className = 'h-5 w-5' }: { className?: string }) {
   );
 }
 
-function AriaSpeakIcon() {
+function MicOffIcon({ className = 'h-5 w-5' }: { className?: string }) {
   return (
-    <svg className="h-8 w-8 text-white/90" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M9 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" />
-      <path d="M5 10a4 4 0 0 0 8 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M9 14v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M6 17h6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      {/* Sound waves */}
-      <path d="M17 8c1.1 1 1.8 2.4 1.8 4s-.7 3-1.8 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.9"/>
-      <path d="M19.5 6c1.8 1.7 3 4.1 3 6.8s-1.2 5.1-3 6.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/>
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="2" y1="2" x2="22" y2="22" />
+      <path d="M18.9 13.4A7 7 0 0 0 19 12v-2" />
+      <path d="M5 10v2a7 7 0 0 0 12 5" />
+      <path d="M15 9.3V5a3 3 0 0 0-5.7-1.3" />
+      <path d="M9 9v3a3 3 0 0 0 5.1 2.1" />
+      <line x1="12" y1="19" x2="12" y2="22" />
     </svg>
   );
 }

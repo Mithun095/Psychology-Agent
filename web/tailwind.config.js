@@ -52,10 +52,24 @@ module.exports = {
       keyframes: {
         rise: { '0%': { opacity: '0', transform: 'translateY(6px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
         breathe: { '0%,100%': { transform: 'scale(1)', opacity: '0.55' }, '50%': { transform: 'scale(1.06)', opacity: '0.9' } },
+        // Voice mode's "thinking" orb: a soft blob that keeps changing shape
+        morph: {
+          '0%,100%': { borderRadius: '42% 58% 63% 37% / 41% 44% 56% 59%' },
+          '33%': { borderRadius: '63% 37% 41% 59% / 58% 61% 39% 42%' },
+          '66%': { borderRadius: '38% 62% 52% 48% / 62% 38% 62% 38%' },
+        },
+        fadein: { '0%': { opacity: '0', transform: 'translateY(4px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+        thinking: { '0%,100%': { opacity: '0.35' }, '50%': { opacity: '1' } },
+        dot: { '0%,80%,100%': { transform: 'translateY(0)', opacity: '0.4' }, '40%': { transform: 'translateY(-4px)', opacity: '1' } },
       },
       animation: {
         rise: 'rise 0.35s ease-out both',
         breathe: 'breathe 6s ease-in-out infinite',
+        morph: 'morph 5s ease-in-out infinite',
+        'spin-slow': 'spin 9s linear infinite',
+        fadein: 'fadein 0.45s ease-out both',
+        thinking: 'thinking 1.3s ease-in-out infinite',
+        dot: 'dot 1.2s ease-in-out infinite',
       },
     },
   },

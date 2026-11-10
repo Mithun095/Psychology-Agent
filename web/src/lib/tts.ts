@@ -7,6 +7,9 @@ import { getToken } from './api';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const MAX_CHUNK = 170; // server cap is 200 chars including the vocal-direction tags
+// Orpheus time grows with length (~0.7 s for a short phrase vs ~1.5 s at 150 chars), so
+// the first chunk is kept short: Aria starts talking sooner while the rest generates.
+const FIRST_CHUNK = 80;
 
 // Browser-voice delivery per mood: slower and lower when they're low, calmer when
 // anxious, a touch brighter when they're doing well.
@@ -25,20 +28,24 @@ export function cleanForSpeech(text: string): string {
   return text.replace(/[#*`_~\[\]>]/g, '').replace(/\(?https?:\/\/\S+\)?/g, '').replace(/\s+/g, ' ').trim();
 }
 
-/** Split into sentence chunks of at most MAX_CHUNK chars (long sentences split on spaces). */
+/** Split into sentence chunks of at most MAX_CHUNK chars (FIRST_CHUNK for the first one);
+ *  long sentences split at a comma when there is one, else at a space. */
 export function chunkText(text: string): string[] {
   const sentences = text.match(/[^.!?…]+[.!?…]*["')\]]*\s*/g) || [text];
   const out: string[] = [];
   let buf = '';
   const push = (s: string) => { if (s.trim()) out.push(s.trim()); };
+  const cap = () => (out.length ? MAX_CHUNK : FIRST_CHUNK);
   for (const s of sentences) {
-    if ((buf + s).length <= MAX_CHUNK) { buf += s; continue; }
+    if ((buf + s).length <= cap()) { buf += s; continue; }
     push(buf); buf = '';
     let rest = s;
-    while (rest.length > MAX_CHUNK) {
-      const cut = rest.lastIndexOf(' ', MAX_CHUNK);
-      push(rest.slice(0, cut > 0 ? cut : MAX_CHUNK));
-      rest = rest.slice(cut > 0 ? cut : MAX_CHUNK);
+    while (rest.length > cap()) {
+      const max = cap();
+      const comma = rest.lastIndexOf(', ', max);
+      const cut = comma > max / 3 ? comma + 1 : rest.lastIndexOf(' ', max);
+      push(rest.slice(0, cut > 0 ? cut : max));
+      rest = rest.slice(cut > 0 ? cut : max);
     }
     buf = rest;
   }
@@ -52,12 +59,13 @@ export function stopSpeaking() {
   if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
 }
 
-function browserSpeak(text: string, mood: string | undefined, isStopped: () => boolean): Promise<void> {
+function browserSpeak(text: string, mood: string | undefined, isStopped: () => boolean, onStart?: () => void): Promise<void> {
   return new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || !window.speechSynthesis || isStopped()) { resolve(); return; }
     const u = new SpeechSynthesisUtterance(text);
     const p = PROSODY[mood || ''] || { rate: 1, pitch: 1 };
     u.rate = p.rate; u.pitch = p.pitch;
+    u.onstart = () => onStart?.();
     u.onend = () => resolve();
     u.onerror = e => (e.error === 'interrupted' || e.error === 'canceled' ? resolve() : reject(new Error(e.error)));
     // Brave/Chrome can return no voices on first call; speak once they load (or after 600ms anyway).
@@ -81,10 +89,11 @@ async function fetchChunk(text: string, mood: string | undefined, signal: AbortS
   return URL.createObjectURL(await res.blob());
 }
 
-function play(url: string, register: (a: HTMLAudioElement) => void): Promise<void> {
+function play(url: string, register: (a: HTMLAudioElement) => void, onStart?: () => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const a = new Audio(url);
     register(a);
+    a.onplaying = () => onStart?.();
     a.onended = () => resolve();
     a.onpause = () => resolve(); // stop() pauses
     a.onerror = () => reject(new Error('audio playback failed'));
@@ -95,8 +104,9 @@ function play(url: string, register: (a: HTMLAudioElement) => void): Promise<voi
 /**
  * Speak `text` in Aria's voice. Resolves when finished or stopped; rejects only if the
  * browser fallback voice is blocked too. Starting a new speech stops the previous one.
+ * `onStart` fires once, when sound actually begins (not when generation starts).
  */
-export async function speak(text: string, mood?: string): Promise<void> {
+export async function speak(text: string, mood?: string, onStart?: () => void): Promise<void> {
   stopSpeaking();
   const clean = cleanForSpeech(text).slice(0, 2500);
   if (!clean) return;
@@ -107,6 +117,8 @@ export async function speak(text: string, mood?: string): Promise<void> {
   const handle = { stop: () => { stopped = true; ctrl.abort(); audio?.pause(); window.speechSynthesis?.cancel(); } };
   current = handle;
   const isStopped = () => stopped;
+  let started = false;
+  const begin = () => { if (!started && !stopped) { started = true; onStart?.(); } };
 
   const chunks = chunkText(clean);
   if (!orpheusOff) {
@@ -120,7 +132,7 @@ export async function speak(text: string, mood?: string): Promise<void> {
         if (stopped) break;
         const url = await urls[i];
         if (stopped) { URL.revokeObjectURL(url); break; }
-        await play(url, a => { audio = a; });
+        await play(url, a => { audio = a; }, begin);
         URL.revokeObjectURL(url);
       }
       if (current === handle) current = null;
@@ -128,11 +140,11 @@ export async function speak(text: string, mood?: string): Promise<void> {
     } catch {
       if (stopped) return;
       // Orpheus failed mid-reply: say the rest in the browser voice.
-      await browserSpeak(chunks.slice(i).join(' '), mood, isStopped);
+      await browserSpeak(chunks.slice(i).join(' '), mood, isStopped, begin);
       if (current === handle) current = null;
       return;
     }
   }
-  await browserSpeak(clean, mood, isStopped);
+  await browserSpeak(clean, mood, isStopped, begin);
   if (current === handle) current = null;
 }
