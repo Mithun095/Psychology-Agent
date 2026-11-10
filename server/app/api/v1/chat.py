@@ -35,7 +35,7 @@ from app.services.chat import (
 from app.services.auth import get_user_by_id
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
 from core.background import spawn  # brain/ is on sys.path via app.services.brain
-from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention
+from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention, flush_card
 from app.services.escalation import brief_escalation, create_escalation
 from app.utils.websocket import manager
 from app.utils.security import redeem_ws_ticket
@@ -237,14 +237,15 @@ async def create_new_session(
 @router.get("/sessions", response_model=List[SessionResponse])
 async def get_my_sessions(
     current_user: dict = Depends(get_current_user),
-    limit: int = Query(10, ge=1, le=100)
+    limit: int = Query(10, ge=1, le=100),
+    non_empty: bool = Query(False, description="Only chats with messages, by latest activity"),
 ):
     """
     Get current user's chat sessions
-    
-    Returns list of sessions (most recent first)
+
+    Returns list of sessions (most recent first). non_empty=true powers "Your chats".
     """
-    sessions = await get_user_sessions(current_user["id"], limit)
+    sessions = await get_user_sessions(current_user["id"], limit, non_empty=non_empty)
     
     return [
         SessionResponse(
@@ -255,6 +256,8 @@ async def get_my_sessions(
             crisis_detected=session.get("crisis_detected", False),
             escalated_to_professional=session.get("escalated_to_professional", False),
             human_controlled=bool(session.get("human_controlled")),
+            title=session.get("title"),
+            last_preview=session.get("last_preview"),
             message_count=session.get("message_count", 0),
             created_at=session["created_at"],
             updated_at=session["updated_at"]
@@ -300,6 +303,8 @@ async def get_chat_history(
             crisis_detected=session.get("crisis_detected", False),
             escalated_to_professional=session.get("escalated_to_professional", False),
             human_controlled=bool(session.get("human_controlled")),
+            title=session.get("title"),
+            last_preview=session.get("last_preview"),
             message_count=session.get("message_count", 0),
             created_at=session["created_at"],
             updated_at=session["updated_at"]
@@ -326,6 +331,14 @@ async def get_greeting(current_user: dict = Depends(get_current_user)):
     members), or a friendly welcome for someone new. Best-effort: always returns
     a usable greeting even if the brain/profile is unavailable.
     """
+    # A new chat is opening: fold turns still queued for the card into it, so this chat's
+    # replies see an up-to-date card. Background — the greeting must not wait on it.
+    async def _flush():
+        try:
+            await flush_card(current_user["id"])
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ card flush skipped: {e}")
+    spawn(_flush(), "card flush")
     try:
         # An LLM call per page load: share the chat quota (over it → the static fallback).
         if not chat_limiter.allow(current_user["id"]):

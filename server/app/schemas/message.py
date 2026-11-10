@@ -50,6 +50,8 @@ class SessionResponse(BaseModel):
     crisis_detected: bool
     escalated_to_professional: bool
     human_controlled: bool = False  # a clinician has taken over (client restores the banner)
+    title: Optional[str] = None         # first message, for the "Your chats" list
+    last_preview: Optional[str] = None  # latest message, one line
     message_count: int
     created_at: datetime
     updated_at: datetime

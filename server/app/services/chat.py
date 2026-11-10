@@ -33,21 +33,38 @@ async def create_session(user_id: str) -> SessionModel:
     return new_session
 
 
-async def get_user_sessions(user_id: str, limit: int = 10) -> List[dict]:
-    """Get user's chat sessions"""
+def _snippet(text: str, n: int) -> str:
+    """One-line preview: whitespace collapsed, cut at a word boundary."""
+    text = " ".join((text or "").split())
+    if len(text) <= n:
+        return text
+    cut = text[:n].rsplit(" ", 1)[0] or text[:n]
+    return cut + "…"
+
+
+async def get_user_sessions(user_id: str, limit: int = 10, non_empty: bool = False) -> List[dict]:
+    """The user's chat sessions, newest first.
+
+    non_empty=True is the "Your chats" list: only conversations that have messages,
+    ordered by most recent activity, each with a title (its first message) and preview.
+    """
     sessions_collection = get_collection("sessions")
-    
-    cursor = sessions_collection.find(
-        {"user_id": user_id}
-    ).sort("created_at", -1).limit(limit)
-    
-    sessions = await cursor.to_list(length=limit)
-    
-    # Convert ObjectId to string
+    query: dict = {"user_id": user_id}
+    if non_empty:
+        query["message_count"] = {"$gt": 0}
+    order = "updated_at" if non_empty else "created_at"
+    sessions = await sessions_collection.find(query).sort(order, -1).limit(limit).to_list(length=limit)
+
     for session in sessions:
-        session["id"] = str(session["_id"])
-        del session["_id"]
-    
+        session["id"] = str(session.pop("_id"))
+        if non_empty and not session.get("title"):
+            # Chats from before titles existed: derive once from the first message, then keep.
+            first = await get_collection("messages").find_one(
+                {"session_id": session["session_id"], "sender_type": "user"}, sort=[("created_at", 1)])
+            if first:
+                session["title"] = _snippet(first.get("content", ""), 60)
+                await sessions_collection.update_one(
+                    {"session_id": session["session_id"]}, {"$set": {"title": session["title"]}})
     return sessions
 
 
@@ -85,15 +102,20 @@ async def save_message(
     # Insert into database
     await messages_collection.insert_one(new_message.model_dump(by_alias=True))
     
-    # Update session message count and timestamp
+    # Session list bookkeeping: count, activity time, preview, and (once) a title.
     await sessions_collection.update_one(
         {"session_id": session_id},
         {
             "$inc": {"message_count": 1},
-            "$set": {"updated_at": datetime.utcnow()}
+            "$set": {"updated_at": datetime.utcnow(), "last_preview": _snippet(content, 120)},
         }
     )
-    
+    if sender_type == "user":
+        await sessions_collection.update_one(
+            {"session_id": session_id, "title": {"$in": [None, ""]}},
+            {"$set": {"title": _snippet(content, 60)}},
+        )
+
     return new_message
 
 
