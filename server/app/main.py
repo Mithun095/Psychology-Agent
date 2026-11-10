@@ -20,7 +20,8 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.api.v1 import auth, chat, users, appointments, admin, profile, consent, professionals, screeners, safety_plan, safety, skills, push
-from app.utils.database import connect_to_mongo, close_mongo_connection
+from app.utils.database import connect_to_mongo, close_mongo_connection, get_database
+from app.utils.http_guard import HttpGuard
 from app.utils.utc_json import UTCJSONResponse
 
 
@@ -89,6 +90,8 @@ async def lifespan(app: FastAPI):
     print("✅ Closed MongoDB connection")
 
 
+_PROD = settings.ENVIRONMENT == "production"
+
 # Initialize FastAPI app
 app = FastAPI(
     title="Psychology Agent API",
@@ -96,9 +99,15 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
     default_response_class=UTCJSONResponse,  # naive UTC datetimes → "...Z"
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # The full API map is no business of the public internet in production.
+    docs_url=None if _PROD else "/docs",
+    redoc_url=None if _PROD else "/redoc",
+    openapi_url=None if _PROD else "/openapi.json",
 )
+
+# Body cap + security headers. Added before CORS so CORS stays outermost and a 413
+# still carries Access-Control-* headers the browser needs to read it.
+app.add_middleware(HttpGuard)
 
 # CORS middleware
 app.add_middleware(
@@ -124,11 +133,17 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    """Detailed health check"""
+    """Liveness + an honest DB probe. Always 200: Render restarts an instance whose
+    health check fails, and a cold restart can't fix an Atlas outage."""
+    try:
+        await asyncio.wait_for(get_database().command("ping"), timeout=2)
+        db = "connected"
+    except Exception:  # noqa: BLE001
+        db = "unreachable"
     return {
-        "status": "healthy",
+        "status": "healthy" if db == "connected" else "degraded",
         "environment": settings.ENVIRONMENT,
-        "database": "connected",
+        "database": db,
     }
 
 

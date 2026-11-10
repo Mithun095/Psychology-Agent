@@ -5,6 +5,7 @@ Handles user authentication, registration, and token management
 Author: Vignesh (Backend Developer)
 """
 
+import asyncio
 from datetime import datetime
 from typing import Optional
 import re
@@ -44,7 +45,9 @@ async def register_user(user_data: UserRegister) -> Token:
     new_user = UserModel(
         username=username,
         email=user_data.email,
-        hashed_password=get_password_hash(user_data.password),
+        # bcrypt is ~seconds of CPU on a small instance: off the event loop, or every
+        # WebSocket and the handoff sweeper stall while it runs.
+        hashed_password=await asyncio.to_thread(get_password_hash, user_data.password),
         is_anonymous=user_data.is_anonymous,
         role=role,
         is_professional=is_professional,
@@ -134,7 +137,7 @@ async def login_user(login_data: UserLogin) -> Token:
         )
     
     # Verify password
-    if not verify_password(login_data.password, user["hashed_password"]):
+    if not await asyncio.to_thread(verify_password, login_data.password, user["hashed_password"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password"

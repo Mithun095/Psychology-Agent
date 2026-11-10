@@ -6,6 +6,7 @@ Author: Vignesh (Backend Developer)
 """
 
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import ServerSelectionTimeoutError
 from app.config import settings
 
 # Global database client
@@ -39,8 +40,36 @@ async def create_indexes():
         # skill_practices: history reads filter by user_id and sort by completed_at
         await db["skill_practices"].create_index([("user_id", 1), ("completed_at", -1)])
         print("✅ Database indexes verified/created successfully.")
+    except ServerSelectionTimeoutError:
+        print("⚠️ MongoDB unreachable — skipping index setup")
+        return  # one selection timeout at boot, not one per index block
     except Exception as e:
         print(f"⚠️ Failed to create database indexes: {e}")
+    # Hot per-user reads/sorts and the account-deletion filters. One try each, so a
+    # single failure (e.g. a conflicting legacy index) can't skip the rest.
+    for coll, keys in (
+        ("messages", [("session_id", 1), ("created_at", -1)]),   # history: newest N
+        ("sessions", [("user_id", 1), ("created_at", -1)]),      # my sessions, newest first
+        ("escalations", [("user_id", 1), ("status", 1)]),        # handoff-status, claimed-by
+        ("consents", [("professional_id", 1), ("revoked", 1)]),  # a pro's client list
+        ("access_logs", [("owner_user_id", 1), ("at", -1)]),
+        ("mood_logs", [("user_id", 1), ("at", -1)]),
+        ("screener_results", [("user_id", 1), ("created_at", -1)]),
+        ("safety_plans", [("user_id", 1), ("is_active", 1)]),
+        ("push_subscriptions", [("endpoint", 1)]),
+        ("push_subscriptions", [("user_id", 1)]),
+        ("safety_violations", [("created_at", -1)]),
+        ("ctrs_scores", [("session_id", 1)]),
+        ("audit_logs", [("session_id", 1)]),
+        ("production_traces", [("session_id", 1)]),
+    ):
+        try:
+            await db[coll].create_index(keys)
+        except ServerSelectionTimeoutError:
+            print("⚠️ MongoDB unreachable — skipping remaining index setup")
+            return  # don't pay the selection timeout once per index at boot
+        except Exception as e:
+            print(f"⚠️ Index on {coll} skipped: {e}")
     try:
         # One open/claimed escalation per session, enforced by the DB: concurrent turns
         # otherwise both insert and split a crisis takeover between two clinicians.
@@ -64,7 +93,10 @@ async def create_indexes():
 async def connect_to_mongo():
     """Connect to MongoDB"""
     global db_client
-    db_client = AsyncIOMotorClient(settings.DATABASE_URL)
+    # Half the 30s default, so an Atlas outage doesn't pile up requests on a 512 MB
+    # instance — but above a replica-set election (~12s), so a routine failover never
+    # fails an escalation write.
+    db_client = AsyncIOMotorClient(settings.DATABASE_URL, serverSelectionTimeoutMS=15000)
     # Never log DATABASE_URL: it carries the DB password (and logs ship to the host).
     await create_indexes()
 

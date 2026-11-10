@@ -8,9 +8,9 @@ making the environment safe). Versioned per-user with full history.
 Reference: https://sprc.org/resources/stanley-brown-safety-plan/
 """
 
-from typing import List, Dict
+from typing import Annotated, List, Dict
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.api.deps import get_current_user
 from app.services.safety_plan import (
@@ -26,12 +26,14 @@ router = APIRouter()
 
 class PlanStepPayload(BaseModel):
     step_number: int = Field(..., ge=1, le=6)
-    title: str = Field(default="")
-    items: List[str] = Field(default_factory=list)
+    # Generous storage bounds only (the UI sets none): a 422 must never stop a member
+    # saving their safety plan. The 1 MB body cap is the abuse limit.
+    title: str = Field(default="", max_length=500)
+    items: List[Annotated[str, StringConstraints(max_length=2000)]] = Field(default_factory=list, max_length=50)
 
 
 class SavePlanPayload(BaseModel):
-    steps: List[PlanStepPayload] = Field(..., min_length=1)
+    steps: List[PlanStepPayload] = Field(..., min_length=1, max_length=6)
 
     @field_validator("steps")
     @classmethod

@@ -39,7 +39,7 @@ from app.services.profile import update_profile_after_turn, get_profile, recent_
 from app.services.escalation import brief_escalation, create_escalation
 from app.utils.websocket import manager
 from app.utils.security import redeem_ws_ticket
-from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter, client_ip
+from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter
 
 
 router = APIRouter()
@@ -327,6 +327,9 @@ async def get_greeting(current_user: dict = Depends(get_current_user)):
     a usable greeting even if the brain/profile is unavailable.
     """
     try:
+        # An LLM call per page load: share the chat quota (over it → the static fallback).
+        if not chat_limiter.allow(current_user["id"]):
+            raise RuntimeError("greeting rate-limited")
         profile = await get_profile(current_user["id"])
         greeting = await generate_greeting(profile)
         returning = bool(profile and int(profile.get("turn_count", 0) or 0) > 0)
@@ -666,7 +669,6 @@ _MAX_AUDIO_BYTES = 10 * 1024 * 1024
 
 @router.post("/transcribe")
 async def transcribe_audio(
-    request: Request,
     file: UploadFile = File(...),
     current_user: dict = Depends(get_current_user),
 ):
@@ -675,7 +677,8 @@ async def transcribe_audio(
     Accepts WebM/OGG/WAV from the browser MediaRecorder. Returns {"text": "..."}.
     Uses the same GROQ_API_KEYS pool as the brain — no new credentials needed.
     """
-    if not transcribe_limiter.allow(client_ip(request)):
+    # Per user, not per IP: behind a proxy/NAT many members share one address.
+    if not transcribe_limiter.allow(current_user["id"]):
         raise HTTPException(status_code=429, detail="Too many transcriptions — try again in a moment.")
     # ponytail: Starlette has already spooled the upload to disk by now; this caps
     # what we hold in memory and forward to Groq. Front with a proxy body limit if needed.
@@ -737,7 +740,6 @@ class SpeakRequest(BaseModel):
 @router.post("/speak")
 async def speak_text(
     body: SpeakRequest,
-    request: Request,
     current_user: dict = Depends(get_current_user),
 ):
     """Expressive TTS for one sentence-chunk of Aria's reply (Groq Orpheus, WAV).
@@ -745,7 +747,7 @@ async def speak_text(
     The client splits a reply into <=200-char chunks and plays them in order; on any
     error here it falls back to the browser's own voice.
     """
-    if not speak_limiter.allow(client_ip(request)):
+    if not speak_limiter.allow(current_user["id"]):
         raise HTTPException(status_code=429, detail="Too many speech requests — try again in a moment.")
     keys_raw = os.environ.get("GROQ_API_KEYS") or os.environ.get("GROQ_API_KEY") or ""
     keys = [k.strip() for k in keys_raw.split(",") if k.strip()]

@@ -47,11 +47,17 @@ signup_limiter = SlidingWindowLimiter(max_events=20, window_seconds=3600.0)
 transcribe_limiter = SlidingWindowLimiter(max_events=20, window_seconds=60.0)
 # One reply is spoken as several <=200-char sentence chunks, so this is per chunk.
 speak_limiter = SlidingWindowLimiter(max_events=90, window_seconds=60.0)
+# Password guessing: keyed by "ip:username", so a stranger can't lock a member out of
+# their account from elsewhere, and one network can't hammer one account.
+login_limiter = SlidingWindowLimiter(max_events=10, window_seconds=900.0)
 
 
 def client_ip(request) -> str:
-    # ponytail: direct peer address — behind a reverse proxy this is the proxy's IP;
-    # read X-Forwarded-For from a trusted proxy if we deploy behind one.
+    # Render runs uvicorn with proxy headers trusted, so request.client.host is already the
+    # caller's address (verified live 2026-11-10: a plain request logs the real IP). It is the
+    # leftmost X-Forwarded-For entry, so a determined client can spoof it to dodge a limit.
+    # ponytail: accepted — keying on a proxy/edge entry instead risks one shared bucket for
+    # every visitor, which would lock people out of /auth/anonymous (the crisis entry point).
     return request.client.host if request.client else "unknown"
 
 

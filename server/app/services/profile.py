@@ -8,7 +8,7 @@ elsewhere — this service only reads/writes the card.
 """
 
 import asyncio
-from collections import defaultdict
+import weakref
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
@@ -24,8 +24,16 @@ _ISSUE_CAP = 25
 # Serialises the read-modify-write in update_profile_after_turn per user, so two
 # overlapping turns can't drop each other's mood points/facts.
 # ponytail: in-process locks — single-process ceiling (use $push/$inc or a Mongo
-# version field if we scale out); one Lock per user ever seen, never evicted.
-_profile_locks: Dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+# version field if we scale out). Weak values (as chat._turn_lock): an idle user's
+# lock is freed, so a long-running instance doesn't keep one per user ever seen.
+_profile_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+def _profile_lock(user_id: str) -> asyncio.Lock:
+    lock = _profile_locks.get(user_id)
+    if lock is None:
+        lock = _profile_locks[user_id] = asyncio.Lock()
+    return lock
 
 
 def _clean(profile: dict) -> dict:
@@ -107,7 +115,7 @@ async def update_profile_after_turn(
     brain_result: dict,
 ) -> dict:
     """Fold one chat turn into the user's Profile Card. Best-effort, never raises."""
-    async with _profile_locks[user_id]:
+    async with _profile_lock(user_id):
         return await _update_profile_after_turn(user_id, user_message, assistant_message, brain_result)
 
 

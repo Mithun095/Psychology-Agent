@@ -12,8 +12,10 @@ router = APIRouter()
 
 
 class Subscription(BaseModel):
-    endpoint: str = Field(..., min_length=10, max_length=1000)
-    keys: Dict[str, str] = Field(default_factory=dict)
+    # https only: the server POSTs to this URL, so a plain-http/internal address would
+    # turn alerts into server-side requests to wherever the client pointed us.
+    endpoint: str = Field(..., min_length=10, max_length=1000, pattern=r"^https://")
+    keys: Dict[str, str] = Field(default_factory=dict, max_length=5)
 
 
 class Unsubscribe(BaseModel):
