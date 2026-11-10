@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Brand } from '../components/Brand';
@@ -43,7 +43,26 @@ export default function Landing() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { if (!loading && user) router.replace(homeForRole(user.role)); }, [loading, user, router]);
+  // Skip while start() is navigating to /chat itself, or the two navigations race.
+  useEffect(() => { if (!loading && user && !busy) router.replace(homeForRole(user.role)); }, [loading, user, router, busy]);
+
+  // "Behind this reply" lights bead by bead, once, when it is actually seen — and never
+  // before the hero thread has finished drawing, so the two moments don't overlap.
+  const beadsRef = useRef<HTMLOListElement>(null);
+  const [lit, setLit] = useState(false);
+  useEffect(() => {
+    const el = beadsRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setLit(true); return; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const born = performance.now();
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      timer = setTimeout(() => setLit(true), Math.max(0, 1800 - (performance.now() - born)));
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => { io.disconnect(); clearTimeout(timer); };
+  }, []);
 
   const start = async () => {
     setBusy(true);
@@ -67,7 +86,7 @@ export default function Landing() {
           <ThemeToggle />
           <Link href="/login" className="whitespace-nowrap px-2 py-2 text-[15px] font-semibold text-ink hover:text-primary sm:px-3">Sign in</Link>
           <button onClick={start} disabled={busy}
-            className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-pill px-4 text-[15px] font-semibold text-pill-on transition-[background-color,box-shadow] hover:bg-pill-2 hover:shadow-warm-2 disabled:opacity-60">
+            className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-pill px-4 text-[15px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:bg-pill-2 hover:shadow-warm-2 active:scale-[0.98] disabled:opacity-60">
             <span className="sm:hidden">Start</span><span className="hidden sm:inline">Start talking</span>
           </button>
         </div>
@@ -92,7 +111,7 @@ export default function Landing() {
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
               <button onClick={start} disabled={busy}
-                className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 disabled:opacity-60">
+                className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 active:translate-y-0 active:scale-[0.98] disabled:opacity-60">
                 {busy ? 'Opening your conversation…' : 'Start talking, no sign-up'}
               </button>
               <Link href="/register" className="link">Create an account</Link>
@@ -128,11 +147,13 @@ export default function Landing() {
                   </div>
                   <div className="border-t border-line bg-surface-2 px-5 py-5 min-[821px]:border-l min-[821px]:border-t-0 sm:px-6">
                     <h3 className="mb-3 text-[14px] font-semibold text-muted">Behind this reply</h3>
-                    <ol className="relative">
-                      <span aria-hidden className="absolute bottom-3 left-[7px] top-3 w-[2px] rounded bg-thread/70" />
-                      {DECIDED.map(d => (
+                    <ol ref={beadsRef} className="relative">
+                      <span aria-hidden className="absolute bottom-3 left-[7px] top-3 w-[2px] rounded bg-thread/25" />
+                      <span aria-hidden className={cx('absolute bottom-3 left-[7px] top-3 w-[2px] origin-top rounded bg-thread/70 transition-transform duration-[1300ms] ease-out', lit ? 'scale-y-100' : 'scale-y-0')} />
+                      {DECIDED.map((d, i) => (
                         <li key={d.name} className="relative flex items-center gap-3 py-2">
-                          <span aria-hidden className={cx('relative h-4 w-4 flex-none rounded-full ring-2 ring-thread', d.tint)} />
+                          <span aria-hidden style={{ transitionDelay: `${i * 260}ms` }}
+                            className={cx('relative h-4 w-4 flex-none rounded-full ring-2 transition-[background-color,box-shadow] duration-500', lit ? cx('ring-thread', d.tint) : 'bg-surface ring-line-2')} />
                           <span className="w-[5.5rem] flex-none text-[15px] font-semibold text-ink">{d.name}</span>
                           <span className="text-[14.5px] text-muted">{d.note}</span>
                         </li>
@@ -226,10 +247,10 @@ export default function Landing() {
             </div>
             <div className="border-t border-line-2">
               {FAQ.map((f, i) => (
-                <details key={f.q} open={i === 0} className="group border-b border-line-2">
+                <details key={f.q} open={i === 0} className="faq group border-b border-line-2">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-display text-[1.35rem] font-medium leading-[1.2] tracking-[-0.012em] text-ink transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
                     {f.q}
-                    <span aria-hidden className="flex-none text-[1.4rem] text-muted transition-transform group-open:rotate-45">+</span>
+                    <span aria-hidden className="flex-none text-[1.4rem] text-muted transition-transform duration-300 group-open:rotate-45">+</span>
                   </summary>
                   <p className="max-w-[62ch] pb-6 pr-10 text-[16px] leading-relaxed text-muted">{f.a}</p>
                 </details>
@@ -246,7 +267,7 @@ export default function Landing() {
               <p className="mx-auto mt-5 max-w-[42ch] text-[clamp(1.05rem,1.5vw,1.22rem)] leading-relaxed text-ink-2">Start with one sentence. Aria will meet you there.</p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
                 <button onClick={start} disabled={busy}
-                  className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 disabled:opacity-60">
+                  className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 active:translate-y-0 active:scale-[0.98] disabled:opacity-60">
                   Start talking, no sign-up
                 </button>
                 <Link href="/login" className="link">Sign in</Link>

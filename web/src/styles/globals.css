@@ -160,7 +160,7 @@
   .eyebrow { @apply text-[13px] font-semibold text-muted; }
   .field {
     @apply w-full rounded-ctl border border-line-2 bg-surface px-4 py-3 text-[15px] text-ink
-           placeholder:text-muted/70 transition-colors focus:border-thread focus:outline-none;
+           placeholder:text-muted transition-colors focus:border-thread focus:outline-none;
   }
   .link { @apply font-semibold text-ink underline decoration-thread decoration-2 underline-offset-[5px] hover:decoration-primary; }
   /* The thread: one hand-drawn terracotta line (Aria's signature). */
@@ -178,7 +178,40 @@
 
 @keyframes threadDraw { to { stroke-dashoffset: 0; } }
 
+/* A live agent: a soft halo breathes out from its bead (base state = no halo). */
+.bead-live::after {
+  content: ''; position: absolute; inset: -2px; border-radius: 9999px;
+  box-shadow: 0 0 0 0 rgb(var(--thread) / .45); opacity: 0;
+  animation: beadHalo 1.8s ease-out infinite;
+}
+@keyframes beadHalo {
+  0% { box-shadow: 0 0 0 0 rgb(var(--thread) / .45); opacity: 1; }
+  100% { box-shadow: 0 0 0 9px rgb(var(--thread) / 0); opacity: 0; }
+}
+/* The glowing head that travels down the orchestra thread. */
+.thread-head { box-shadow: 0 0 10px 3px rgb(var(--thread) / .45); }
+
+/* Typing: a short bright stretch travels along a faint drawn wave (like the brand mark). */
+.wave-run { stroke-dasharray: .32 1; animation: waveRun 1.9s cubic-bezier(.45,.05,.4,1) infinite; }
+@keyframes waveRun { from { stroke-dashoffset: 1.32; } to { stroke-dashoffset: 0; } }
+
+/* Messages settle in: the user's from the composer side, Aria's from her side. */
+@keyframes settle { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.msg-in { animation: settle .42s cubic-bezier(.2,.7,.2,1) both; }
+
+/* FAQ: answers open smoothly where the browser supports animating to height:auto. */
+.faq { interpolate-size: allow-keywords; }
+.faq::details-content { height: 0; overflow: clip; transition: height .32s cubic-bezier(.2,.7,.2,1), content-visibility .32s allow-discrete; }
+.faq[open]::details-content { height: auto; }
+
+/* Theme switch: a quiet cross-fade of the whole page (skipped under reduced motion in JS). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; animation-timing-function: ease; }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .thread-draw { stroke-dashoffset: 0; }
+  .bead-live::after { animation: none; }
+  .wave-run { stroke-dasharray: none; animation: none; }
+  .faq::details-content { transition: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }

@@ -23,7 +23,7 @@ export function Button({ variant = 'primary', size = 'md', className, children, 
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
   return (
     <button
-      className={cx('inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold leading-none transition-[background-color,box-shadow,transform,color] duration-150 disabled:pointer-events-none disabled:opacity-50',
+      className={cx('inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold leading-none transition-[background-color,box-shadow,transform,color] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
         BTN[variant], BTN_SIZE[size], className)}
       {...rest}
     >{children}</button>
@@ -58,7 +58,7 @@ const BANNER: Record<BannerTone, string> = {
   success: 'bg-ok-soft border-ok/30 text-ok',
 };
 export function Banner({ tone = 'info', className, children }: { tone?: BannerTone; className?: string; children: ReactNode }) {
-  return <div role="status" className={cx('rounded-ctl border px-4 py-3 text-[15px] leading-snug', BANNER[tone], className)}>{children}</div>;
+  return <div role={tone === 'signal' ? 'alert' : 'status'} className={cx('rounded-ctl border px-4 py-3 text-[15px] leading-snug', BANNER[tone], className)}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- Fields
@@ -80,12 +80,16 @@ export function Avatar({ name, tone = 'primary' }: { name?: string; tone?: 'prim
 }
 
 // ---------------------------------------------------------------- Spinner / typing
-export function TypingDots() {
+/** Aria is writing: a bright stretch travels along a faint drawn wave (the brand thread). */
+export function TypingThread({ label = 'Aria is writing' }: { label?: string }) {
+  const d = 'M2 9 C 7 9 8 3 13 3 C 18 3 18 13 23 13 C 28 13 29 5 34 5 C 37 5 38 7 40 8';
   return (
-    <span className="inline-flex items-end gap-1">
-      {[0, 1, 2].map(i => (
-        <span key={i} className="h-1.5 w-1.5 rounded-full bg-thread animate-dot" style={{ animationDelay: `${i * 160}ms` }} />
-      ))}
+    <span className="inline-flex items-center">
+      <svg width="42" height="16" viewBox="0 0 42 16" fill="none" aria-hidden className="overflow-visible">
+        <path d={d} pathLength={1} className="thread-line" style={{ stroke: 'rgb(var(--thread) / .25)', strokeWidth: 2.4 }} />
+        <path d={d} pathLength={1} className="thread-line wave-run" style={{ strokeWidth: 2.4 }} />
+      </svg>
+      <span className="sr-only">{label}</span>
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react';
 import { Shell } from '../components/Shell';
-import { Banner, Button, Chip, TypingDots, cx } from '../components/ui';
+import { Banner, Button, Chip, TypingThread, cx } from '../components/ui';
 import { AgentOrchestra, liveLabel } from '../components/AgentOrchestra';
 import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
@@ -63,10 +63,24 @@ export default function ChatPage() {
   const sessionRef = useRef<string | null>(null);
   const reconnectAttempts = useRef(0);
   const cancelledRef = useRef(false);
-  const endRef = useRef<HTMLDivElement>(null);
   const MAX_RECONNECT = 6;
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, thinking]);
+  // Follow the conversation only while the reader is at the bottom (don't yank someone
+  // reading back up), but always when they've just sent something themselves.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const atBottomRef = useRef(true);
+  const onScroll = () => {
+    const el = scrollerRef.current;
+    if (el) atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    if (!atBottomRef.current && messages[messages.length - 1]?.sender !== 'user') return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
+    atBottomRef.current = true;
+  }, [messages, thinking]);
 
   // Pull clinician messages the socket missed (poll fallback, and after every reconnect).
   const seenProRef = useRef<Set<string>>(new Set());
@@ -450,10 +464,10 @@ export default function ChatPage() {
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Conversation */}
         <div className="flex min-h-0 min-w-0 flex-col">
-          <div className="scroll-soft flex-1 space-y-5 overflow-y-auto px-1 pb-2" aria-live="polite" aria-atomic="false">
+          <div ref={scrollerRef} onScroll={onScroll} className="scroll-soft flex-1 space-y-5 overflow-y-auto px-1 pb-2" aria-live="polite" aria-atomic="false">
             {messages.map(m => (
-              <div key={m.id} className={cx('flex animate-rise', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
-                <div className={cx('max-w-[86%] sm:max-w-[78%]',
+              <div key={m.id} className={cx('flex', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
+                <div className={cx('msg-in max-w-[86%] sm:max-w-[78%]', m.sender === 'user' ? 'origin-bottom-right' : 'origin-bottom-left',
                   m.sender === 'user' && 'rounded-card rounded-br-md bg-pill px-4 py-3 text-[16px] leading-[1.5] text-pill-on',
                   m.sender === 'agent' && 'rounded-card rounded-bl-md border border-line bg-surface px-5 py-4 font-display text-[17.5px] leading-[1.55] text-ink shadow-warm-1',
                   m.sender === 'professional' && 'rounded-card rounded-bl-md border border-warm/30 bg-warm-soft px-5 py-4 text-[16px] leading-[1.55] text-ink')}>
@@ -494,16 +508,15 @@ export default function ChatPage() {
               </div>
             ))}
             {(thinking || (greetingLoading && !fatal)) && (
-              <div className="flex justify-start animate-rise">
-                <div className="flex items-center gap-3 rounded-card rounded-bl-md border border-line bg-surface px-5 py-3.5 shadow-warm-1">
-                  <TypingDots />
+              <div className="flex justify-start">
+                <div className="msg-in flex min-h-[52px] origin-bottom-left items-center gap-3 rounded-card rounded-bl-md border border-line bg-surface px-5 py-3.5 shadow-warm-1">
+                  <TypingThread />
                   {thinking && liveLabel(live) && (
                     <span key={liveLabel(live)} className="animate-rise font-display text-[16px] italic text-muted">{liveLabel(live)}</span>
                   )}
                 </div>
               </div>
             )}
-            <div ref={endRef} />
           </div>
 
           {/* Composer */}
@@ -519,7 +532,7 @@ export default function ChatPage() {
                     : (reconnecting ? 'Reconnecting…' : 'Connecting…')
                 }
                 disabled={!!fatal}
-                className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-[16px] text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
+                className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 [field-sizing:content] sm:px-3 text-[16px] text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
               />
               <VoiceConversation
                 onTranscript={onTranscript}
@@ -588,7 +601,7 @@ export default function ChatPage() {
                 onCancel={() => setOpenSkill(null)}
               />
             ) : (
-              <div className="card flex items-center gap-2 p-6 text-muted"><TypingDots /></div>
+              <div className="card flex items-center gap-2 p-6 text-muted"><TypingThread label="Loading the exercise" /></div>
             )}
           </div>
         </div>
