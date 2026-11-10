@@ -12,7 +12,7 @@ const SAFE_SCHEME = /^(https?:|tel:|sms:|mailto:)/i;
 const INLINE = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)|(https?:\/\/[^\s)]+)/g;
 
 const linkClass =
-  'font-medium underline decoration-primary/40 underline-offset-2 hover:decoration-primary';
+  'font-semibold underline decoration-thread decoration-2 underline-offset-[4px] hover:decoration-primary';
 
 function Link({ href, children, k }: { href: string; children: React.ReactNode; k: string }) {
   if (!SAFE_SCHEME.test(href.trim())) return <React.Fragment key={k}>{children}</React.Fragment>;

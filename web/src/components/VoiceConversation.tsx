@@ -349,11 +349,11 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
   const amp = bars.reduce((s, v) => s + v, 0) / bars.length;
 
   const orbColor = {
-    ready:      'radial-gradient(circle at 38% 36%, #94a3b8, #475569)',
-    listening:  'radial-gradient(circle at 38% 36%, #6ee7b7, #059669)',
-    processing: 'radial-gradient(circle at 38% 36%, #93c5fd, #2563eb)',
-    waiting:    'radial-gradient(circle at 38% 36%, #93c5fd, #2563eb)',
-    aria:       'radial-gradient(circle at 38% 36%, #c4b5fd, #7c3aed)',
+    ready:      'radial-gradient(circle at 38% 36%, #b5ab9c, #6b645b)',
+    listening:  'radial-gradient(circle at 38% 36%, #cfd8bf, #3f6a37)',
+    processing: 'radial-gradient(circle at 38% 36%, #c7d8e1, #4f6f84)',
+    waiting:    'radial-gradient(circle at 38% 36%, #c7d8e1, #4f6f84)',
+    aria:       'radial-gradient(circle at 38% 36%, #efcbb5, #c15f3c)',
     idle:       '',
   }[cvs];
 
@@ -371,7 +371,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
   return (
     <div
       className="fixed inset-0 z-50 flex select-none flex-col items-center justify-between"
-      style={{ background: 'rgba(4,4,8,0.93)', backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)' }}
+      style={{ background: 'rgba(28,26,23,0.94)', backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)' }}
       role="dialog"
       aria-modal="true"
       aria-label="Voice conversation with Aria"
@@ -383,8 +383,8 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
           <span
             className="h-2 w-2 rounded-full"
             style={{
-              backgroundColor: cvs === 'aria' ? '#a78bfa' : cvs === 'listening' ? '#34d399' : '#64748b',
-              boxShadow: `0 0 8px ${cvs === 'aria' ? '#a78bfa' : cvs === 'listening' ? '#34d399' : 'transparent'}`,
+              backgroundColor: cvs === 'aria' ? '#d97757' : cvs === 'listening' ? '#8fae7f' : '#8a8378',
+              boxShadow: `0 0 8px ${cvs === 'aria' ? '#d97757' : cvs === 'listening' ? '#8fae7f' : 'transparent'}`,
             }}
           />
           <span className="text-[13px] font-medium text-white/50">Aria Voice</span>
@@ -458,7 +458,7 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
         </div>
 
         {/* State label */}
-        <p className="text-[18px] font-light tracking-wide text-white/75" style={{ transition: 'opacity 0.2s' }}>
+        <p className="text-[20px] font-display italic text-white/75" style={{ transition: 'opacity 0.2s' }}>
           {LABEL[cvs]}
         </p>
 
@@ -474,10 +474,10 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
       {/* ── Bottom hints ── */}
       <div className="flex flex-col items-center gap-2 pb-12">
         {cvs === 'aria' && (
-          <p className="text-[11px] uppercase tracking-widest text-white/22">Speak to interrupt</p>
+          <p className="text-[14px] text-white/50">Speak to interrupt</p>
         )}
         {(cvs === 'ready' || cvs === 'listening') && (
-          <p className="text-[11px] uppercase tracking-widest text-white/22">
+          <p className="text-[14px] text-white/50">
             Pause to send &nbsp;·&nbsp; Esc or ✕ to end
           </p>
         )}

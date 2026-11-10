@@ -1,10 +1,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../components/Shell';
-import { Banner, Card, Chip, Spinner } from '../components/ui';
+import { Banner, Card, Chip, Spinner, cx } from '../components/ui';
 import { SkillExercise } from '../components/SkillExercise';
 import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
 import type { DbtModule, DbtSkill, SkillPractice } from '../lib/api';
+
+// One soft tint per DBT module, in the order the modules arrive.
+const MODULE_TINTS = ['bg-tint-sage', 'bg-tint-sky', 'bg-tint-peach', 'bg-tint-ochre'];
 
 export default function SkillsPage() {
   const { user } = useRequireAuth();
@@ -49,33 +52,36 @@ export default function SkillsPage() {
         </div>
       ) : (
         <div className="mx-auto max-w-4xl animate-rise">
-          <div className="mb-6">
-            <span className="eyebrow">Evidence-based tool</span>
-            <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">DBT Skills</h1>
-            <p className="mt-1 text-[14px] text-muted">
-              Short, guided exercises from Dialectical Behavior Therapy. Pick one that fits how you feel right now.
+          <div className="mb-8 max-w-[62ch]">
+            <h1 className="display text-[clamp(2rem,4vw,3rem)]">Skills to steady yourself</h1>
+            <p className="mt-3 text-[16px] leading-relaxed text-muted">
+              Short, guided exercises from dialectical behaviour therapy (DBT). Pick one that fits how you feel right now.
             </p>
           </div>
 
           {error && <Banner tone="signal" className="mb-4">{error}</Banner>}
 
-          <div className="space-y-8">
-            {modules.map(module => (
-              <section key={module.id}>
-                <h2 className="font-display text-xl font-semibold text-ink">{module.title}</h2>
-                <p className="mt-1 text-[13px] text-muted">{module.description}</p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="space-y-6">
+            {modules.map((module, mi) => (
+              <section key={module.id} aria-labelledby={`mod-${module.id}`}
+                className={cx('rounded-hero p-4 sm:p-6', MODULE_TINTS[mi % MODULE_TINTS.length])}>
+                <div className="max-w-[62ch] px-1">
+                  <h2 id={`mod-${module.id}`} className="font-display text-[1.5rem] font-medium tracking-[-0.015em] text-ink">{module.title}</h2>
+                  <p className="mt-1 text-[15px] leading-relaxed text-ink-2">{module.description}</p>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {module.skills.map(skill => (
                     <button
                       key={skill.id}
+                      type="button"
                       onClick={() => setActive({ module, skill })}
-                      className="card p-4 text-left transition-colors hover:border-primary/50"
+                      className="card group flex flex-col p-4 text-left transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-warm-2 sm:p-5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-ink">{skill.title}</span>
-                        <Chip tone="neutral">{skill.duration_minutes} min</Chip>
-                      </div>
-                      <p className="mt-2 text-[13px] leading-relaxed text-muted">{skill.when_to_use}</p>
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="font-display text-[1.2rem] font-medium leading-snug tracking-[-0.015em] text-ink group-hover:text-primary">{skill.title}</span>
+                        <Chip tone="neutral" className="mt-0.5">{skill.duration_minutes} min</Chip>
+                      </span>
+                      <span className="mt-2 text-[15px] leading-relaxed text-muted">{skill.when_to_use}</span>
                     </button>
                   ))}
                 </div>
@@ -84,20 +90,22 @@ export default function SkillsPage() {
           </div>
 
           {history.length > 0 && (
-            <Card className="mt-10 p-6">
-              <span className="eyebrow">Your practice</span>
-              <ul className="mt-3 divide-y divide-line">
-                {history.slice(0, 10).map(p => (
-                  <li key={p.id} className="flex items-center justify-between py-2 text-[14px]">
-                    <span className="text-ink">{titleOf(p.skill_id)}</span>
-                    <span className="flex items-center gap-3 text-[12px] text-muted">
-                      {p.rating ? <Chip tone="primary">helped {p.rating}/5</Chip> : null}
-                      {p.completed_at && new Date(p.completed_at).toLocaleDateString()}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            <section className="mt-10">
+              <h2 className="font-display text-[1.35rem] font-medium tracking-[-0.015em] text-ink">Your practice</h2>
+              <Card className="mt-3">
+                <ul className="divide-y divide-line">
+                  {history.slice(0, 10).map(p => (
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 sm:px-5">
+                      <span className="text-[15px] font-semibold text-ink">{titleOf(p.skill_id)}</span>
+                      {p.rating ? <Chip tone="ok">Helped {p.rating} of 5</Chip> : null}
+                      <span className="ml-auto text-[14px] text-muted">
+                        {p.completed_at && new Date(p.completed_at).toLocaleDateString()}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </section>
           )}
         </div>
       )}

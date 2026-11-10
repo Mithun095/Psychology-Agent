@@ -90,72 +90,82 @@ function PlanWizard({
 
   return (
     <div className="mx-auto max-w-2xl animate-rise">
-      <div className="mb-6">
-        <div className="flex items-center justify-between">
+      <div className="mb-5">
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="eyebrow">Safety Plan Builder</span>
-            <p className="mt-1 text-[13px] text-muted">Step {stepIndex + 1} of {total}</p>
+            <p className="eyebrow">Building your safety plan</p>
+            <p className="mt-1 text-[15px] text-muted">Step {stepIndex + 1} of {total}</p>
           </div>
-          <button onClick={onCancel} className="text-[13px] text-muted hover:text-ink">Cancel</button>
+          <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
         </div>
-        <div className="mt-3 h-1.5 w-full rounded-full bg-line overflow-hidden">
-          <div className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }} />
-        </div>
+        <ol aria-label="Steps" className="mt-4 flex gap-1.5">
+          {template.map((t, i) => (
+            <li key={t.step_number} aria-current={i === stepIndex ? 'step' : undefined}
+              className={cx('h-1.5 flex-1 rounded-full transition-colors duration-500',
+                i < stepIndex ? 'bg-thread' : i === stepIndex ? 'bg-thread/50' : 'bg-line')}>
+              <span className="sr-only">{t.title}{i < stepIndex ? ', done' : ''}</span>
+            </li>
+          ))}
+        </ol>
+        <span className="sr-only" aria-live="polite">{progress}% done</span>
       </div>
 
       {error && <Banner tone="signal" className="mb-4">{error}</Banner>}
 
-      <Card className="p-6 md:p-8">
-        <h2 className="font-display text-2xl font-semibold text-ink leading-snug">
-          {currentTpl.title}
-        </h2>
-        <p className="mt-2 text-[14px] leading-relaxed text-muted">{currentTpl.description}</p>
-        
-        <div className="mt-6 rounded-xl border border-mind/20 bg-mind-soft/30 p-4">
-          <span className="text-[13px] font-medium text-mind">Prompt:</span>
-          <p className="mt-1 text-[14px] text-ink">{currentTpl.prompt}</p>
-          <div className="mt-3 text-[12px] text-muted">
-            <span className="font-medium">Examples:</span> {currentTpl.examples.join(' • ')}
+      <Card className="p-5 shadow-warm-2 sm:p-8">
+        <div className="flex items-start gap-4">
+          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft font-display text-[1.2rem] font-medium text-primary-deep">
+            {currentTpl.step_number}
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">
+              {currentTpl.title}
+            </h2>
+            <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-muted">{currentTpl.description}</p>
           </div>
         </div>
 
-        <div className="mt-8 space-y-3">
+        <div className="mt-6 rounded-ctl bg-surface-2 p-4">
+          <p className="text-[16px] leading-relaxed text-ink">{currentTpl.prompt}</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted">
+            For example: {currentTpl.examples.join(', ')}
+          </p>
+        </div>
+
+        <div className="mt-6 space-y-2.5">
           {currentStep.items.map((item, idx) => (
             <div key={idx} className="flex items-center gap-2">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink/5 text-[11px] text-muted font-medium">
-                {idx + 1}
-              </span>
               <Input
                 value={item}
                 onChange={e => updateItem(idx, e.target.value)}
-                placeholder="Type a strategy or sign here..."
-                className="flex-1 !py-2.5"
+                placeholder="Write it in your own words"
+                aria-label={`${currentTpl.title}, item ${idx + 1}`}
+                className="min-w-0 flex-1"
                 autoFocus={idx === currentStep.items.length - 1 && idx > 0}
               />
               <button
+                type="button"
                 onClick={() => removeItem(idx)}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-signal-soft hover:text-signal transition-colors"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-ctl text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                aria-label={`Remove item ${idx + 1}`}
                 title="Remove"
               >
-                ✕
+                <svg viewBox="0 0 16 16" aria-hidden className="h-4 w-4"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
               </button>
             </div>
           ))}
-          <button
-            onClick={addItem}
-            className="flex items-center gap-1.5 text-[13px] font-medium text-primary hover:text-primary-deep"
-          >
-            <span className="text-lg leading-none">+</span> Add another
-          </button>
+          <Button variant="ghost" size="sm" onClick={addItem} className="-ml-3.5">
+            <svg viewBox="0 0 16 16" aria-hidden className="h-4 w-4"><path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            Add another
+          </Button>
         </div>
 
-        <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
+        <div className="mt-7 flex items-center justify-between gap-3 border-t border-line pt-5">
           <Button variant="ghost" onClick={back} disabled={stepIndex === 0}>
-            ← Back
+            Back
           </Button>
           <Button onClick={next}>
-            {stepIndex + 1 === total ? 'Save Safety Plan' : 'Next Step →'}
+            {stepIndex + 1 === total ? 'Save my plan' : 'Next step'}
           </Button>
         </div>
       </Card>
@@ -204,66 +214,64 @@ export default function SafetyPlanPage() {
           onCancel={() => setView('dashboard')}
         />
       ) : (
-        <div className="animate-rise max-w-3xl mx-auto">
-          <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <span className="eyebrow">Evidence-based tool</span>
-              <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Your Safety Plan</h1>
-              <p className="mt-1 text-[14px] text-muted">
-                A brief, co-created plan to help you navigate moments of intense distress.
+        <div className="mx-auto max-w-3xl animate-rise">
+          <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-[58ch]">
+              <h1 className="display text-[clamp(2rem,4vw,3rem)]">Your safety plan</h1>
+              <p className="mt-3 text-[16px] leading-relaxed text-muted">
+                A short plan you write for yourself, to reach for when things feel too much.
               </p>
             </div>
-            <Button onClick={() => setView('wizard')}>
-              {plan ? 'Update Plan' : 'Create Plan'}
-            </Button>
+            {plan && (
+              <Button onClick={() => setView('wizard')} className="self-start sm:self-auto">Update my plan</Button>
+            )}
           </div>
 
           {!plan ? (
-            <Card className="p-10 text-center flex flex-col items-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-primary text-2xl mb-4">
-                🛡️
-              </div>
-              <h2 className="text-lg font-semibold text-ink">You don't have a safety plan yet.</h2>
-              <p className="mt-2 max-w-md text-[14px] text-muted leading-relaxed">
-                The Stanley-Brown Safety Plan is a step-by-step guide you create for yourself,
-                filled with your own warning signs and coping strategies. It acts as a roadmap
-                when things feel overwhelming.
+            <div className="wash-sage rounded-hero p-6 sm:p-10">
+              <h2 className="font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">You don&apos;t have a safety plan yet</h2>
+              <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-ink-2">
+                The Stanley-Brown safety plan is a step-by-step guide you make for yourself, with your own
+                warning signs, ways to cope and people to call. It is there for the moments when things feel overwhelming.
               </p>
-              <Button className="mt-6" onClick={() => setView('wizard')}>Start Building</Button>
-            </Card>
+              <Button className="mt-6" onClick={() => setView('wizard')}>Start my plan</Button>
+            </div>
           ) : (
-            <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                <Chip tone="primary">Active · Version {plan.version}</Chip>
-                <span className="text-[12px] text-muted font-mono">
+            <div>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <Chip tone="ok">Active, version {plan.version}</Chip>
+                <span className="text-[14px] text-muted">
                   Last updated {new Date(plan.updated_at || plan.created_at || '').toLocaleDateString()}
                 </span>
               </div>
-              
-              {plan.steps.map(step => (
-                <Card key={step.step_number} className="p-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/5 text-[13px] font-semibold text-muted">
+
+              <ol className="relative space-y-4">
+                <span aria-hidden className="absolute bottom-8 left-[37px] top-8 w-[2px] rounded bg-thread/50 sm:left-[41px]" />
+                {plan.steps.map(step => (
+                  <li key={step.step_number} className="card relative flex gap-4 p-5 sm:p-6">
+                    <span aria-hidden className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft font-display text-[1.1rem] font-medium text-primary-deep ring-4 ring-surface">
                       {step.step_number}
                     </span>
-                    <h3 className="font-display text-lg font-semibold text-ink">
-                      {step.title}
-                    </h3>
-                  </div>
-                  {step.items.length > 0 ? (
-                    <ul className="space-y-2 pl-[44px]">
-                      {step.items.map((item, idx) => (
-                        <li key={idx} className="relative text-[14px] text-ink leading-relaxed">
-                          <span className="absolute -left-4 top-1.5 h-1.5 w-1.5 rounded-full bg-primary/40" />
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="pl-[44px] text-[13px] text-muted italic">No items added for this step.</p>
-                  )}
-                </Card>
-              ))}
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <h3 className="font-display text-[1.3rem] font-medium leading-snug tracking-[-0.015em] text-ink">
+                        <span className="sr-only">Step {step.step_number}: </span>{step.title}
+                      </h3>
+                      {step.items.length > 0 ? (
+                        <ul className="mt-2 space-y-1.5">
+                          {step.items.map((item, idx) => (
+                            <li key={idx} className="flex gap-2.5 text-[15px] leading-relaxed text-ink">
+                              <span aria-hidden className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-thread" />
+                              <span className="min-w-0 break-words">{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-[15px] text-muted">Nothing added for this step yet.</p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
             </div>
           )}
         </div>

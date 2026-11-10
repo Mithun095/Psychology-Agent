@@ -1,40 +1,23 @@
 import Link from 'next/link';
 
-/** A small constellation mark — specialist agents converging on one response. */
-export function Mark({ size = 28 }: { size?: number }) {
+/** Aria's mark: one unbroken line that dips and lifts — a breath held, then let go. */
+export const BREATH_PATH = 'M4 20 C 10 20 12 9 20 9 C 28 9 27 24 35 24 C 43 24 44 7 52 7 C 57 7 59 12 60 15';
+
+export function Mark({ size = 40, draw = false }: { size?: number; draw?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="9" className="fill-primary" />
-      {/* converging links */}
-      <g className="stroke-on-primary" strokeOpacity="0.55" strokeWidth="1.1">
-        <line x1="9" y1="9" x2="16" y2="20" />
-        <line x1="23" y1="9" x2="16" y2="20" />
-        <line x1="9" y1="18" x2="16" y2="20" />
-        <line x1="23" y1="18" x2="16" y2="20" />
-      </g>
-      {/* agent nodes */}
-      <g className="fill-on-primary">
-        <circle cx="9" cy="9" r="2" fillOpacity="0.9" />
-        <circle cx="23" cy="9" r="2" fillOpacity="0.9" />
-        <circle cx="9" cy="18" r="1.7" fillOpacity="0.7" />
-        <circle cx="23" cy="18" r="1.7" fillOpacity="0.7" />
-      </g>
-      {/* the synthesized reply */}
-      <circle cx="16" cy="21" r="3.4" className="fill-accent" />
+    <svg width={size} height={size * 0.5} viewBox="0 0 64 32" fill="none" aria-hidden="true" className="shrink-0">
+      <path d={BREATH_PATH} pathLength={1} className={draw ? 'thread-line thread-draw' : 'thread-line'} style={{ strokeWidth: 4.2 }} />
+      <circle cx="60" cy="15" r="3.2" className="fill-thread" />
     </svg>
   );
 }
 
 export function Brand({ href = '/', subtitle }: { href?: string; subtitle?: string }) {
   return (
-    <Link href={href} className="group inline-flex items-center gap-2.5">
+    <Link href={href} aria-label="Aria home" className="group inline-flex items-center gap-2.5 rounded-full">
       <Mark />
-      <span className="leading-none">
-        <span className="block font-display text-[17px] font-semibold tracking-tight text-ink">Aria</span>
-        <span className="block font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-          {subtitle || 'triage companion'}
-        </span>
-      </span>
+      <span className="font-display text-[23px] font-semibold leading-none tracking-[-0.02em] text-ink">Aria</span>
+      {subtitle && <span className="hidden text-[13px] font-medium text-muted sm:inline">{subtitle}</span>}
     </Link>
   );
 }

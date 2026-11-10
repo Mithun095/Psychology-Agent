@@ -36,17 +36,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="ambient flex min-h-screen flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6"><Brand /><ThemeToggle /></header>
-      <div className="flex flex-1 items-center justify-center px-4 py-8">
-        <div className="w-full max-w-sm animate-rise">
-          <div className="card p-7">
-            <h1 className="font-display text-2xl font-semibold tracking-tight">Welcome back</h1>
-            <p className="mt-1 text-[13px] text-muted">Sign in to pick up where you left off.</p>
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <header className="mx-auto flex h-20 w-[min(1120px,100%-32px)] items-center justify-between sm:w-[min(1120px,100%-64px)]"><Brand /><ThemeToggle /></header>
+      <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 sm:items-center sm:pt-0">
+        <div className="w-full max-w-[420px]">
+          <div className="card p-6 sm:p-8">
+            <h1 className="display text-[2.2rem]">Welcome back</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted">Sign in to pick up where you left off.</p>
 
-            {error && <Banner tone="signal" className="mt-4">{error}</Banner>}
+            {error && <Banner tone="signal" className="mt-5">{error}</Banner>}
 
-            <form onSubmit={submit} className="mt-5 space-y-4">
+            <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
                 <Label htmlFor="username">Username</Label>
                 <Input id="username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required />
@@ -55,23 +55,24 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
               </div>
-              <Button type="submit" size="lg" className="w-full" disabled={busy !== ''}>
+              <Button type="submit" size="lg" className="mt-2 w-full" disabled={busy !== ''}>
                 {busy === 'login' ? <Spinner /> : 'Sign in'}
               </Button>
             </form>
 
-            <div className="my-5 flex items-center gap-3 text-[12px] text-muted">
+            <div className="my-5 flex items-center gap-3 text-[14px] text-muted">
               <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
             </div>
-            <Button variant="soft" size="lg" className="w-full" onClick={guest} disabled={busy !== ''}>
+            <Button variant="outline" size="lg" className="w-full" onClick={guest} disabled={busy !== ''}>
               {busy === 'guest' ? <Spinner /> : 'Continue as guest'}
             </Button>
+            <p className="mt-3 text-center text-[14px] text-muted">No account needed. Your chat stays private.</p>
           </div>
-          <p className="mt-5 text-center text-[13px] text-muted">
-            New here? <Link href="/register" className="link font-medium">Create an account</Link>
+          <p className="mt-6 text-center text-[15px] text-muted">
+            New here? <Link href="/register" className="link">Create an account</Link>
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

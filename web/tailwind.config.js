@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const c = (v) => `rgb(var(--${v}) / <alpha-value>)`;
+
 module.exports = {
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx}',
@@ -7,47 +9,54 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Theme tokens live in globals.css (sage / night).
-        canvas: 'rgb(var(--canvas) / <alpha-value>)',
-        surface: 'rgb(var(--surface) / <alpha-value>)',
-        ink: 'rgb(var(--ink) / <alpha-value>)',
-        muted: 'rgb(var(--muted) / <alpha-value>)',
-        line: 'rgb(var(--line) / <alpha-value>)',
-        scrim: 'rgb(var(--scrim) / <alpha-value>)',
-        accent: 'rgb(var(--accent) / <alpha-value>)',
-        // Trust / actions
-        primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', soft: 'rgb(var(--primary-soft) / <alpha-value>)', deep: 'rgb(var(--primary-deep) / <alpha-value>)' },
-        'on-primary': 'rgb(var(--on-primary) / <alpha-value>)',
-        // The thinking agents (cognition) — the orchestration accent
-        mind: { DEFAULT: 'rgb(var(--mind) / <alpha-value>)', soft: 'rgb(var(--mind-soft) / <alpha-value>)' },
-        // Human handoff
-        warm: { DEFAULT: 'rgb(var(--warm) / <alpha-value>)', soft: 'rgb(var(--warm-soft) / <alpha-value>)', deep: 'rgb(var(--warm-deep) / <alpha-value>)' },
-        // Crisis only
-        signal: { DEFAULT: 'rgb(var(--signal) / <alpha-value>)', soft: 'rgb(var(--signal-soft) / <alpha-value>)' },
+        // Theme tokens live in globals.css (sage = warm paper, night = warm dark).
+        canvas: { DEFAULT: c('canvas'), 2: c('canvas-2') },
+        surface: { DEFAULT: c('surface'), 2: c('surface-2') },
+        ink: { DEFAULT: c('ink'), 2: c('ink-2') },
+        muted: c('muted'),
+        line: { DEFAULT: c('line'), 2: c('line-2') },
+        scrim: c('scrim'),
+        accent: c('accent'),
+        thread: c('thread'),
+        pill: { DEFAULT: c('pill'), 2: c('pill-2') },
+        'pill-on': c('pill-on'),
+        primary: { DEFAULT: c('primary'), soft: c('primary-soft'), deep: c('primary-deep') },
+        'on-primary': c('on-primary'),
+        mind: { DEFAULT: c('mind'), soft: c('mind-soft') },
+        warm: { DEFAULT: c('warm'), soft: c('warm-soft'), deep: c('warm-deep') },
+        signal: { DEFAULT: c('signal'), soft: c('signal-soft') },
+        ok: { DEFAULT: c('ok'), soft: c('ok-soft') },
+        tint: { sage: c('tint-sage'), peach: c('tint-peach'), ochre: c('tint-ochre'), sky: c('tint-sky') },
       },
       fontFamily: {
-        display: ['"Bricolage Grotesque"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        display: ['Newsreader', 'Georgia', '"Times New Roman"', 'serif'],
+        sans: ['"Hanken Grotesk"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
       },
       borderRadius: {
-        xl: '0.9rem',
-        '2xl': '1.25rem',
-        '3xl': '1.75rem',
+        ctl: '12px',
+        card: '20px',
+        hero: '28px',
+        xl: '12px',
+        '2xl': '20px',
+        '3xl': '28px',
       },
       boxShadow: {
-        card: '0 1px 2px rgb(var(--scrim) / 0.04), 0 8px 24px -12px rgb(var(--scrim) / 0.14)',
-        lift: '0 2px 4px rgb(var(--scrim) / 0.06), 0 18px 40px -16px rgb(var(--scrim) / 0.24)',
-        focus: '0 0 0 3px rgb(var(--primary) / 0.3)',
+        'warm-1': '0 1px 2px rgb(var(--scrim) / .06), 0 1px 1px rgb(var(--scrim) / .04)',
+        'warm-2': '0 6px 14px rgb(var(--scrim) / .08), 0 1px 3px rgb(var(--scrim) / .05)',
+        'warm-3': '0 18px 40px -8px rgb(var(--scrim) / .22), 0 4px 10px rgb(var(--scrim) / .08)',
+        card: '0 1px 2px rgb(var(--scrim) / .06), 0 1px 1px rgb(var(--scrim) / .04)',
+        lift: '0 18px 40px -8px rgb(var(--scrim) / .22), 0 4px 10px rgb(var(--scrim) / .08)',
+        focus: '0 0 0 3px rgb(var(--thread) / .35)',
       },
       keyframes: {
-        rise: { '0%': { opacity: '0', transform: 'translateY(8px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+        rise: { '0%': { opacity: '0', transform: 'translateY(6px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
         breathe: { '0%,100%': { transform: 'scale(1)', opacity: '0.55' }, '50%': { transform: 'scale(1.06)', opacity: '0.9' } },
         thinking: { '0%,100%': { opacity: '0.35' }, '50%': { opacity: '1' } },
         dot: { '0%,80%,100%': { transform: 'translateY(0)', opacity: '0.4' }, '40%': { transform: 'translateY(-4px)', opacity: '1' } },
       },
       animation: {
-        rise: 'rise 0.4s ease-out both',
+        rise: 'rise 0.35s ease-out both',
         breathe: 'breathe 6s ease-in-out infinite',
         thinking: 'thinking 1.3s ease-in-out infinite',
         dot: 'dot 1.2s ease-in-out infinite',

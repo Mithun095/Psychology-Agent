@@ -44,19 +44,20 @@ export function SkillExercise({
   };
 
   return (
-    <Card className="p-6 md:p-8">
+    <Card className="p-5 shadow-warm-2 sm:p-8">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <span className="eyebrow">{moduleTitle || 'DBT skill'}</span>
-          <h2 className="mt-1 font-display text-2xl font-semibold leading-snug text-ink">{skill.title}</h2>
-          <p className="mt-1 text-[13px] text-muted">
-            {rating_screen ? 'All steps done' : `Step ${stepIndex + 1} of ${total}`} · about {skill.duration_minutes} min
+        <div className="min-w-0">
+          <p className="eyebrow">{moduleTitle || 'DBT skill'}</p>
+          <h2 className="mt-1 font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">{skill.title}</h2>
+          <p className="mt-1 text-[15px] text-muted">
+            {rating_screen ? 'All steps done' : `Step ${stepIndex + 1} of ${total}`}, about {skill.duration_minutes} min
           </p>
         </div>
-        <button onClick={onCancel} disabled={saving} className="text-[13px] text-muted hover:text-ink">Close</button>
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>Close</Button>
       </div>
-      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-line">
-        <div className="h-full rounded-full bg-primary transition-all duration-500 ease-out" style={{ width: `${progress}%` }} />
+      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-line"
+        role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label="Exercise progress">
+        <div className="h-full rounded-full bg-thread transition-all duration-500 ease-out" style={{ width: `${progress}%` }} />
       </div>
 
       {error && <Banner tone="signal" className="mt-4">{error}</Banner>}
@@ -64,38 +65,48 @@ export function SkillExercise({
       {!rating_screen ? (
         <>
           {stepIndex === 0 && (
-            <p className="mt-6 rounded-xl border border-mind/20 bg-mind-soft/30 p-4 text-[13px] leading-relaxed text-ink">
-              <span className="font-medium text-mind">When it helps: </span>{skill.when_to_use}
+            <p className="mt-6 max-w-[62ch] rounded-ctl bg-surface-2 px-4 py-3 text-[15px] leading-relaxed text-ink-2">
+              <span className="font-semibold text-ink">When it helps: </span>{skill.when_to_use}
             </p>
           )}
-          <p className="mt-6 text-[16px] leading-relaxed text-ink" aria-live="polite">{skill.steps[stepIndex]}</p>
-          <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
-            <Button variant="ghost" onClick={() => setStepIndex(stepIndex - 1)} disabled={stepIndex === 0}>← Back</Button>
-            <Button onClick={() => setStepIndex(stepIndex + 1)}>{stepIndex + 1 === total ? 'Finish' : 'Next step →'}</Button>
+          <p key={stepIndex} className="mt-7 max-w-[60ch] animate-rise font-display text-[1.35rem] leading-[1.45] text-ink" aria-live="polite">
+            {skill.steps[stepIndex]}
+          </p>
+          <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-5">
+            <Button variant="ghost" onClick={() => setStepIndex(stepIndex - 1)} disabled={stepIndex === 0}>Back</Button>
+            <Button onClick={() => setStepIndex(stepIndex + 1)}>{stepIndex + 1 === total ? 'Finish' : 'Next step'}</Button>
           </div>
         </>
       ) : saving ? (
         <div className="mt-8 flex items-center gap-2 text-muted"><Spinner /> Saving…</div>
       ) : (
         <>
-          <p className="mt-6 text-[16px] font-medium text-ink">Nice work. Did this help?</p>
-          <p className="mt-1 text-[13px] text-muted">Optional, and there's no wrong answer. Some skills feel hard the first few times.</p>
-          <div className="mt-4 grid grid-cols-5 gap-2" role="radiogroup" aria-label="How much did this help?">
-            {RATINGS.map(r => (
-              <button
-                key={r.value}
-                role="radio"
-                aria-checked={rating === r.value}
-                onClick={() => setRating(r.value)}
-                className={cx('rounded-xl border px-1 py-3 text-center transition-colors sm:px-2',
-                  rating === r.value ? 'border-primary bg-primary-soft text-primary' : 'border-line hover:border-primary/50')}
-              >
-                <div className="text-lg font-semibold">{r.value}</div>
-                <div className="mt-0.5 text-[10px] leading-tight text-muted sm:text-[11px]">{r.label}</div>
-              </button>
-            ))}
+          <p className="mt-7 font-display text-[1.35rem] font-medium leading-snug text-ink">Nice work. Did this help?</p>
+          <p className="mt-1 max-w-[60ch] text-[15px] leading-relaxed text-muted">Optional, and there&apos;s no wrong answer. Some skills feel hard the first few times.</p>
+          <div className="mt-5 grid grid-cols-5 gap-1.5 sm:gap-2" role="radiogroup" aria-label="How much did this help?">
+            {RATINGS.map(r => {
+              const on = rating === r.value;
+              return (
+                <button
+                  key={r.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setRating(r.value)}
+                  className={cx('relative flex flex-col items-center rounded-ctl border px-1 pb-2.5 pt-3 text-center transition-colors sm:px-2',
+                    on ? 'border-thread bg-primary-soft text-primary-deep' : 'border-line-2 bg-surface text-ink hover:border-thread')}
+                >
+                  <span aria-hidden className={cx('absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full transition-opacity',
+                    on ? 'bg-thread opacity-100' : 'opacity-0')}>
+                    <svg viewBox="0 0 12 12" className="h-2.5 w-2.5"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="rgb(var(--surface))" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+                  <span className="font-display text-[1.4rem] font-medium leading-none">{r.value}</span>
+                  <span className={cx('mt-1.5 text-[11px] leading-tight sm:text-[13px]', on ? 'text-primary-deep' : 'text-muted')}>{r.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
+          <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-5">
             <Button variant="ghost" onClick={() => finish(undefined)}>Skip rating</Button>
             <Button onClick={() => finish(rating)} disabled={rating === undefined}>Save</Button>
           </div>

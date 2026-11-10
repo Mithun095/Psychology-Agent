@@ -24,7 +24,7 @@ export function ThemeToggle() {
 
   return (
     <button onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink">
+      className="flex h-10 w-10 flex-none items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas-2 hover:text-ink">
       {dark ? (
         <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="4" />

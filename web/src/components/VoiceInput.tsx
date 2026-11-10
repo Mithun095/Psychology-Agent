@@ -241,7 +241,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
           aria-label={vs === 'recording' ? 'Voice recording' : 'Processing voice'}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center select-none"
           style={{
-            background: 'rgba(6,6,10,0.88)',
+            background: 'rgba(28,26,23,0.9)',
             backdropFilter: 'blur(18px)',
             WebkitBackdropFilter: 'blur(18px)',
           }}
@@ -295,7 +295,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
                 ))}
               </div>
 
-              <p className="mb-10 text-[17px] font-light tracking-[0.07em] text-white/80">
+              <p className="mb-10 text-[17px] font-display italic text-white/80">
                 Listening&hellip;
               </p>
 
@@ -319,7 +319,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
                 </button>
               </div>
 
-              <p className="mt-8 text-[11px] uppercase tracking-widest text-white/20">
+              <p className="mt-8 text-[14px] text-white/50">
                 Tap stop to send &nbsp;·&nbsp; Esc to cancel
               </p>
 
@@ -338,7 +338,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
                   <path d="M19 10a7 7 0 0 1-14 0" />
                 </svg>
               </div>
-              <p className="text-[13px] font-medium uppercase tracking-widest text-white/40">Heard</p>
+              <p className="text-[14px] font-medium text-white/55">Heard</p>
               <p className="max-w-sm text-[20px] font-light leading-snug text-white/90">&ldquo;{transcript}&rdquo;</p>
               <div className="flex items-center gap-2 text-white/30">
                 <Spinner className="!h-4 !w-4 !border-white/20 !border-t-white/50" />
@@ -351,7 +351,7 @@ export function VoiceInput({ onTranscript, disabled }: Props) {
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white/10">
                 <Spinner className="!h-9 !w-9 !border-white/25 !border-t-white" />
               </div>
-              <p className="text-[17px] font-light tracking-wide text-white/80">Transcribing…</p>
+              <p className="text-[19px] font-display italic text-white/80">Transcribing…</p>
               {error && (
                 <p className="rounded-lg bg-red-500/20 px-4 py-2 text-sm text-red-400">{error}</p>
               )}

@@ -386,7 +386,7 @@ export default function ChatPage() {
               <strong>You don't have to handle this alone.</strong> A real person can help right now. In immediate
               danger, call your local emergency number.{' '}
               {region === 'india'
-                ? <>In India: <span className="font-mono">Tele-MANAS 14416</span> (24/7).</>
+                ? <>In India, call <b>Tele-MANAS 14416</b>, free and open 24 hours.</>
                 : <>The helplines in Aria&apos;s message above are for your region.</>}
             </div>
             <Button size="sm" variant="danger" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
@@ -395,7 +395,7 @@ export default function ChatPage() {
   );
 
   return (
-    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-6xl flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
+    <Shell fullHeight mainClassName="mx-auto flex w-full min-h-0 max-w-[1120px] flex-1 flex-col px-3 pb-3 pt-5 sm:px-6">
       {escalated && crisisBanner}
       {consultSuggested && !escalated && (
         <Banner tone="warm" className="mb-3">
@@ -403,10 +403,9 @@ export default function ChatPage() {
             <div>
               This has felt heavy for a little while now. Talking with a real consultant could help more than I can on
               my own — I can connect you with one whenever you're ready.
-              <span className="mt-1 block text-[12px] opacity-80">
+              <span className="mt-1.5 block text-[14px] opacity-90">
                 {region === 'india'
-                  ? <>Need someone right now? <span className="font-mono">Tele-MANAS 14416</span> ·{' '}
-                    <span className="font-mono">Vandrevala 1860-2662-345</span> (24/7).</>
+                  ? <>Need someone right now? Call <b>Tele-MANAS 14416</b> or <b>Vandrevala 1860-2662-345</b>, both open 24 hours.</>
                   : <>Need someone right now? Call your local emergency number or crisis line.</>}
               </span>
             </div>
@@ -423,12 +422,12 @@ export default function ChatPage() {
             <strong className="block text-base">Talk to someone right now</strong>
             <span className="block">Our counsellor is delayed. These lines are free and answered now. I&apos;m still here with you.</span>
             <ul className="mt-2 space-y-1">
-              <li>Emergency: <a className="font-mono underline" href={`tel:${handoff.emergency}`}>{handoff.emergency}</a></li>
+              <li>Emergency: <a className="font-bold underline" href={`tel:${handoff.emergency}`}>{handoff.emergency}</a></li>
               {handoff.resources.slice(0, 4).map(r => {
                 const num = r.contact.match(/\+?\d[\d\s-]{2,}\d/)?.[0];
                 return (
                   <li key={r.name}>{r.name}:{' '}
-                    {num ? <a className="font-mono underline" href={`tel:${num.replace(/[\s-]/g, '')}`}>{r.contact}</a> : r.contact}
+                    {num ? <a className="font-bold underline" href={`tel:${num.replace(/[\s-]/g, '')}`}>{r.contact}</a> : r.contact}
                   </li>
                 );
               })}
@@ -444,26 +443,26 @@ export default function ChatPage() {
         )
       )}
       {reconnecting && !fatal && (
-        <Banner tone="warm" className="mb-3">Connection lost — trying to reconnect…</Banner>
+        <Banner tone="warm" className="mb-3">Connection lost. Reconnecting…</Banner>
       )}
       {fatal && <Banner tone="signal" className="mb-3">{fatal}</Banner>}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_330px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Conversation */}
         <div className="flex min-h-0 min-w-0 flex-col">
-          <div className="scroll-soft flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite" aria-atomic="false">
+          <div className="scroll-soft flex-1 space-y-5 overflow-y-auto px-1 pb-2" aria-live="polite" aria-atomic="false">
             {messages.map(m => (
               <div key={m.id} className={cx('flex animate-rise', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
-                <div className={cx('max-w-[82%] rounded-2xl px-4 py-3 text-[15px] leading-[1.65]',
-                  m.sender === 'user' && 'bg-primary text-on-primary rounded-br-md',
-                  m.sender === 'agent' && 'card rounded-bl-md',
-                  m.sender === 'professional' && 'rounded-bl-md border border-warm/30 bg-warm-soft text-warm-deep')}>
-                  {m.sender === 'professional' && <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm">Clinician</div>}
+                <div className={cx('max-w-[86%] sm:max-w-[78%]',
+                  m.sender === 'user' && 'rounded-card rounded-br-md bg-pill px-4 py-3 text-[16px] leading-[1.5] text-pill-on',
+                  m.sender === 'agent' && 'rounded-card rounded-bl-md border border-line bg-surface px-5 py-4 font-display text-[17.5px] leading-[1.55] text-ink shadow-warm-1',
+                  m.sender === 'professional' && 'rounded-card rounded-bl-md border border-warm/30 bg-warm-soft px-5 py-4 text-[16px] leading-[1.55] text-ink')}>
+                  {m.sender === 'professional' && <div className="mb-1 text-[13px] font-semibold text-warm-deep">Your clinician</div>}
                   {m.sender === 'user'
                     ? (
                       <p className="whitespace-pre-wrap">
                         {m.isVoice && (
-                          <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-on-primary/20 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider align-middle">
+                          <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-pill-on/15 px-2 py-0.5 text-[12px] font-semibold align-middle">
                             <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/></svg>
                             voice
                           </span>
@@ -478,16 +477,15 @@ export default function ChatPage() {
                           <button
                             onClick={() => startSkill(m)}
                             disabled={m.practised}
-                            className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-mind/25 bg-mind-soft/40 px-3 py-2 text-left text-[13px] transition-colors hover:border-mind/50 disabled:opacity-60"
+                            className="mt-3 flex w-full items-center justify-between gap-3 rounded-ctl border border-line-2 bg-tint-sage/50 px-3.5 py-2.5 text-left font-sans text-[14.5px] transition-colors hover:bg-tint-sage disabled:opacity-60"
                           >
                             <span>
-                              <span className="font-medium text-mind">{m.practised ? 'Practised' : 'Try a skill'}</span>
-                              <span className="text-ink"> · {m.skill.title}</span>
+                              <span className="font-semibold text-ink">{m.practised ? 'Practised: ' : 'Try a skill: '}</span>
+                              <span className="text-ink-2">{m.skill.title}</span>
                             </span>
-                            {!m.practised && <span aria-hidden className="text-mind">→</span>}
                           </button>
                         )}
-                        <div className="mt-2 flex justify-end">
+                        <div className="mt-2 flex justify-end font-sans">
                           <ReadAloud text={m.content} mood={m.mood} />
                         </div>
                       </div>
@@ -497,10 +495,10 @@ export default function ChatPage() {
             ))}
             {(thinking || (greetingLoading && !fatal)) && (
               <div className="flex justify-start animate-rise">
-                <div className="card flex items-center gap-3 rounded-2xl rounded-bl-md px-4 py-3">
+                <div className="flex items-center gap-3 rounded-card rounded-bl-md border border-line bg-surface px-5 py-3.5 shadow-warm-1">
                   <TypingDots />
                   {thinking && liveLabel(live) && (
-                    <span key={liveLabel(live)} className="animate-rise text-[13px] text-muted">{liveLabel(live)}</span>
+                    <span key={liveLabel(live)} className="animate-rise font-display text-[16px] italic text-muted">{liveLabel(live)}</span>
                   )}
                 </div>
               </div>
@@ -510,7 +508,7 @@ export default function ChatPage() {
 
           {/* Composer */}
           <div className="mt-3">
-            <div className="card flex items-end gap-2 p-2 transition-shadow focus-within:border-primary/50 focus-within:shadow-focus">
+            <div className="flex items-end gap-2 rounded-card border border-line-2 bg-surface p-2 shadow-warm-2 transition-[border-color,box-shadow] focus-within:border-thread focus-within:shadow-focus">
               <textarea
                 aria-label="Message text"
                 value={input} onChange={e => setInput(e.target.value)} onKeyDown={onKey}
@@ -521,7 +519,7 @@ export default function ChatPage() {
                     : (reconnecting ? 'Reconnecting…' : 'Connecting…')
                 }
                 disabled={!!fatal}
-                className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] text-ink placeholder:text-muted/70 focus:outline-none focus-visible:shadow-none"
+                className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-[16px] text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
               />
               <VoiceConversation
                 onTranscript={onTranscript}
@@ -531,8 +529,8 @@ export default function ChatPage() {
               />
               <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
             </div>
-            <p className="mt-2 text-center text-[11px] text-muted">
-              Private &amp; confidential · Aria offers support, not medical advice or diagnosis.
+            <p className="mt-2 text-center text-[13px] text-muted">
+              Private to you. Aria offers support, not medical advice or diagnosis.
             </p>
           </div>
         </div>
@@ -540,32 +538,32 @@ export default function ChatPage() {
         {/* Insight rail */}
         <aside className="hidden min-h-0 flex-col gap-4 overflow-y-auto lg:flex">
           <AgentOrchestra trace={trace} live={live} thinking={thinking} />
-          <div className="card p-4">
-            <span className="eyebrow">This conversation</span>
+          <div className="rounded-card border border-line bg-surface-2 p-4">
+            <h2 className="text-[14px] font-semibold text-muted">How Aria read this</h2>
             <div className="mt-3 flex flex-wrap gap-2">
-              {insight.mood && <Chip tone="mind">mood · {insight.mood}</Chip>}
-              {insight.intent && <Chip tone="neutral">intent · {insight.intent}</Chip>}
+              {insight.mood && <Chip tone="mind">Mood: {insight.mood}</Chip>}
+              {insight.intent && <Chip tone="neutral">Intent: {insight.intent}</Chip>}
               {insight.crisis_level && insight.crisis_level !== 'none' && (
-                <Chip tone={['high', 'critical'].includes(insight.crisis_level) ? 'signal' : 'warm'}>risk · {insight.crisis_level}</Chip>
+                <Chip tone={['high', 'critical'].includes(insight.crisis_level) ? 'signal' : 'warm'}>Risk: {insight.crisis_level}</Chip>
               )}
             </div>
             {insight.clinical_categories && insight.clinical_categories.length > 0 && (
               <div className="mt-3">
-                <div className="text-[11px] text-muted">Themes</div>
+                <div className="text-[13px] font-semibold text-muted">Themes</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  {insight.clinical_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)}
+                  {insight.clinical_categories.map(c => <Chip key={c} tone="neutral">{c}</Chip>)}
                 </div>
               </div>
             )}
             {insight.triage_rationale && (
               <div className="mt-3 border-t border-line pt-3">
-                <div className="text-[11px] text-muted">Triage decision</div>
-                <p className="mt-1 text-[12px] leading-relaxed text-ink">{insight.triage_rationale}</p>
+                <div className="text-[13px] font-semibold text-muted">Triage decision</div>
+                <p className="mt-1 text-[14.5px] leading-relaxed text-ink">{insight.triage_rationale}</p>
               </div>
             )}
             {!insight.mood && !insight.triage_rationale && (
-              <p className="mt-3 text-[12px] leading-relaxed text-muted">
-                As you talk, you'll see which agents weighed in and how Aria read the moment.
+              <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
+                As you talk, this shows the mood, intent and level of care Aria picked up.
               </p>
             )}
           </div>

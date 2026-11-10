@@ -108,171 +108,189 @@ export default function ProfilePage() {
 
   if (!user) return null;
 
+  const title = 'font-display text-[1.3rem] font-medium tracking-[-0.015em] text-ink';
+  const quiet = 'text-[15px] text-muted';
+  const date = (d: string) => new Date(d).toLocaleDateString();
+
   return (
     <Shell>
       {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
-      <div className="mb-6">
-        <span className="eyebrow">Your profile card</span>
-        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">What Aria understands so far</h1>
-        <p className="mt-1 text-[14px] text-muted">Private to you. A clinician sees it only if you share it — and you can revoke that anytime.</p>
+      <div className="mb-8 max-w-[68ch]">
+        <p className="eyebrow">My card</p>
+        <h1 className="display mt-2 text-[clamp(2rem,4vw,3rem)]">What Aria understands so far</h1>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">Private to you. A clinician sees it only if you share it, and you can take that back at any time.</p>
       </div>
 
       {loading ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading your card…</div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           {/* The card */}
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             {showEma && (
               <EmaWidget onComplete={() => setShowEma(false)} />
             )}
 
             <Card className="p-6">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Rolling summary</span>
-                <Chip tone={riskTone(profile?.current_risk)}>current risk · {profile?.current_risk || 'none'}</Chip>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={title}>Rolling summary</h2>
+                <Chip tone={riskTone(profile?.current_risk)}>Current risk: {profile?.current_risk || 'none'}</Chip>
               </div>
-              <p className="mt-3 text-[15px] leading-relaxed text-ink">
+              <p className="mt-3 max-w-[68ch] text-[16px] leading-relaxed text-ink-2">
                 {profile?.rolling_summary || 'Nothing yet. After a few messages, a quiet summary of what you’re going through will appear here.'}
               </p>
-              <div className="mt-4 text-[12px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? ` · updated ${new Date(profile.updated_at.endsWith('Z') ? profile.updated_at : profile.updated_at + 'Z').toLocaleString()}` : ''}</div>
+              <p className="mt-4 text-[13px] text-muted">{profile?.turn_count ?? 0} turns reflected{profile?.updated_at ? `, updated ${new Date(profile.updated_at.endsWith('Z') ? profile.updated_at : profile.updated_at + 'Z').toLocaleString()}` : ''}</p>
             </Card>
 
             <Card className="p-6">
-              <span className="eyebrow">Screener scores</span>
-              <div className="mt-3"><ScreenerTrend results={screenerHistory} /></div>
+              <h2 className={title}>Screener scores</h2>
+              <div className="mt-4"><ScreenerTrend results={screenerHistory} /></div>
             </Card>
 
             <Card className="p-6">
-              <span className="eyebrow">Mood trend</span>
-              <div className="mt-3"><MoodTrend points={profile?.mood_trend || []} /></div>
+              <h2 className={title}>Mood trend</h2>
+              <div className="mt-4"><MoodTrend points={profile?.mood_trend || []} /></div>
             </Card>
 
             <Card className="p-6">
-              <span className="eyebrow">Mood journal</span>
-              <p className="mt-2 text-[13px] text-muted">How are you feeling right now?</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <h2 className={title}>Mood journal</h2>
+              <p id="mood-q" className={cx('mt-1', quiet)}>How are you feeling right now?</p>
+              <div role="group" aria-labelledby="mood-q" className="mt-4 flex flex-wrap gap-2">
                 {MOODS.map(m => (
-                  <button key={m} onClick={() => setPickMood(m)}
-                    className={cx('rounded-full px-3 py-1.5 text-[12px] font-medium capitalize transition',
-                      pickMood === m ? 'bg-primary text-on-primary' : 'bg-ink/5 text-muted hover:bg-ink/10')}>
+                  <button key={m} type="button" onClick={() => setPickMood(m)} aria-pressed={pickMood === m}
+                    className={cx('rounded-full border px-3.5 py-1.5 text-[14px] font-medium capitalize transition-colors',
+                      pickMood === m ? 'border-primary bg-primary text-on-primary' : 'border-line-2 bg-surface text-ink-2 hover:bg-surface-2')}>
                     {m}
                   </button>
                 ))}
               </div>
-              <Input className="mt-3" value={moodNote} onChange={e => setMoodNote(e.target.value)} placeholder="Add a note (optional)" />
-              <Button className="mt-3" size="sm" onClick={logCheckin} disabled={!pickMood || logging}>{logging ? <Spinner /> : 'Log check-in'}</Button>
+              <div className="mt-4">
+                <Label htmlFor="mood-note">Note <span className="font-normal text-muted">(optional)</span></Label>
+                <Input id="mood-note" value={moodNote} onChange={e => setMoodNote(e.target.value)} placeholder="What’s behind it?" />
+              </div>
+              <Button className="mt-4" size="sm" onClick={logCheckin} disabled={!pickMood || logging}>{logging ? <Spinner /> : 'Log check-in'}</Button>
               {journal.length > 0 && (
-                <div className="mt-4 space-y-1.5 border-t border-line pt-3">
+                <ul className="mt-5 space-y-2 border-t border-line pt-4">
                   {journal.slice(0, 5).map(e => (
-                    <div key={e.id} className="flex items-center justify-between text-[12px]">
-                      <span className="capitalize text-ink">{e.mood}{e.note ? <span className="text-muted"> — {e.note}</span> : ''}</span>
-                      <span className="font-mono text-muted">{new Date(e.at).toLocaleDateString()}</span>
-                    </div>
+                    <li key={e.id} className="flex items-baseline justify-between gap-3 text-[14px]">
+                      <span className="min-w-0 capitalize text-ink">{e.mood}{e.note ? <span className="normal-case text-muted">: {e.note}</span> : ''}</span>
+                      <span className="shrink-0 text-[13px] text-muted">{date(e.at)}</span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </Card>
 
             <div className="grid gap-5 sm:grid-cols-2">
               <Card className="p-6">
-                <span className="eyebrow">Themes</span>
+                <h2 className={title}>Themes</h2>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {profile && profile.issue_categories.length > 0
-                    ? profile.issue_categories.map(c => <Chip key={c} tone="primary">{c}</Chip>)
-                    : <span className="text-[13px] text-muted">None identified yet.</span>}
+                    ? profile.issue_categories.map(c => <span key={c} className="rounded-full bg-tint-sage px-3 py-1 text-[14px] font-medium text-ink">{c}</span>)
+                    : <span className={quiet}>None identified yet.</span>}
                 </div>
               </Card>
               <Card className="p-6">
-                <span className="eyebrow">Key facts</span>
-                <ul className="mt-3 space-y-1.5">
-                  {profile && profile.key_facts.length > 0
-                    ? profile.key_facts.map((f, i) => <li key={i} className="flex gap-2 text-[13px] text-ink"><span className="text-primary">•</span>{f}</li>)
-                    : <span className="text-[13px] text-muted">Nothing noted yet.</span>}
-                </ul>
+                <h2 className={title}>Key facts</h2>
+                {profile && profile.key_facts.length > 0
+                  ? (
+                    <ul className="mt-3 space-y-2">
+                      {profile.key_facts.map((f, i) => (
+                        <li key={i} className="flex gap-2.5 text-[15px] leading-snug text-ink-2">
+                          <span aria-hidden className="mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full bg-thread" />{f}
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                  : <p className={cx('mt-3', quiet)}>Nothing noted yet.</p>}
               </Card>
             </div>
           </div>
 
           {/* Sharing */}
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <Card className="p-6">
-              <span className="eyebrow">Share with a clinician</span>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">Create a 24-hour code and give it to a clinician you trust. They redeem it to gain access.</p>
-              <div className="mt-3 flex flex-wrap gap-3 text-[13px]">
-                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={scope.profile} onChange={e => setScope(s => ({ ...s, profile: e.target.checked }))} /> Profile card</label>
-                <label className="inline-flex items-center gap-2"><input type="checkbox" checked={scope.transcript} onChange={e => setScope(s => ({ ...s, transcript: e.target.checked }))} /> Transcripts</label>
-              </div>
-              <Button className="mt-4 w-full" onClick={mintToken} disabled={busy}>{busy ? <Spinner /> : 'Create share code'}</Button>
+              <h2 className={title}>Share with a clinician</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">Create a 24-hour code and give it to a clinician you trust. They redeem it to gain access.</p>
+              <fieldset className="mt-4">
+                <legend className="mb-2 text-[14px] font-semibold text-ink">What they can see</legend>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] text-ink">
+                  <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-primary" checked={scope.profile} onChange={e => setScope(s => ({ ...s, profile: e.target.checked }))} /> Profile card</label>
+                  <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-primary" checked={scope.transcript} onChange={e => setScope(s => ({ ...s, transcript: e.target.checked }))} /> Transcripts</label>
+                </div>
+              </fieldset>
+              <Button className="mt-5 w-full" onClick={mintToken} disabled={busy}>{busy ? <Spinner /> : 'Create share code'}</Button>
               {token && (
-                <div className="mt-4 rounded-xl border border-line bg-canvas p-3">
-                  <div className="break-all font-mono text-[12px] text-ink">{token.token}</div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-[11px] text-muted">Expires {new Date(token.expires_at).toLocaleString()}</span>
-                    <button onClick={copy} className="link text-[12px]">{copied ? 'Copied' : 'Copy'}</button>
+                <div className="mt-4 rounded-ctl bg-tint-ochre/50 p-4">
+                  <div className="break-all font-mono text-[14px] text-ink" aria-label="Share code">{token.token}</div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[13px] text-ink-2">Expires {new Date(token.expires_at).toLocaleString()}</span>
+                    <button type="button" onClick={copy} className="link text-[14px]">{copied ? 'Copied' : 'Copy code'}</button>
                   </div>
                 </div>
               )}
             </Card>
 
             <Card className="p-6">
-              <span className="eyebrow">Active shares</span>
+              <h2 className={title}>Active shares</h2>
               <div className="mt-3 space-y-2">
-                {consents.length === 0 && <p className="text-[13px] text-muted">You haven’t shared with anyone.</p>}
+                {consents.length === 0 && <p className={quiet}>You haven’t shared with anyone.</p>}
                 {consents.map(c => (
-                  <div key={c.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
-                    <div>
-                      <div className="font-mono text-[12px] text-ink">clinician · {c.professional_id.slice(-6)}</div>
-                      <div className="mt-0.5 flex gap-1">{c.scope.map(s => <Chip key={s} tone="neutral">{s}</Chip>)}</div>
+                  <div key={c.id} className="flex items-center justify-between gap-3 rounded-ctl bg-surface-2 px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-semibold text-ink">Clinician ending {c.professional_id.slice(-6)}</div>
+                      <div className="mt-1 flex flex-wrap gap-1">{c.scope.map(s => <Chip key={s} tone="warm">{s}</Chip>)}</div>
                     </div>
-                    <button onClick={() => revoke(c.id)} className="text-[12px] font-medium text-signal hover:underline">Revoke</button>
+                    <Button variant="outline" size="sm" onClick={() => revoke(c.id)}>Revoke</Button>
                   </div>
                 ))}
               </div>
             </Card>
 
             <Card className="p-6">
-              <span className="eyebrow">Who accessed your data</span>
-              <div className="mt-3 space-y-1.5">
-                {logs.length === 0 && <p className="text-[13px] text-muted">No access yet.</p>}
+              <h2 className={title}>Who accessed your data</h2>
+              <ul className="mt-3 space-y-2">
+                {logs.length === 0 && <li className={quiet}>No one yet.</li>}
                 {logs.slice(0, 8).map((l, i) => (
-                  <div key={i} className="flex items-center justify-between text-[12px]">
-                    <span className="text-ink">{l.accessor_role} viewed your {l.resource}</span>
-                    <span className="font-mono text-muted">{new Date(l.at).toLocaleDateString()}</span>
-                  </div>
+                  <li key={i} className="flex items-baseline justify-between gap-3 text-[14px]">
+                    <span className="min-w-0 text-ink"><span className="capitalize">{l.accessor_role}</span> viewed your {l.resource}</span>
+                    <span className="shrink-0 text-[13px] text-muted">{date(l.at)}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </Card>
 
             <Card className="p-6">
-              <span className="eyebrow">Crisis resources region</span>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">
+              <h2 className={title}>Crisis resources region</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">
                 If things ever get really hard, Aria shares local helplines. Pick the region whose
-                hotlines should show — defaults to {REGION_LABELS[regionDefault] || regionDefault}.
+                hotlines should show. The default is {REGION_LABELS[regionDefault] || regionDefault}.
               </p>
+              <label htmlFor="region" className="sr-only">Helpline region</label>
               <select
-                className="mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] text-ink focus:border-primary focus:outline-none disabled:opacity-60"
+                id="region"
+                className="field mt-4 disabled:opacity-60"
                 value={profile?.region || regionDefault}
                 disabled={savingRegion}
                 onChange={e => saveRegion(e.target.value)}
               >
                 {regions.map(r => <option key={r} value={r}>{REGION_LABELS[r] || r}</option>)}
               </select>
-              {savingRegion && <div className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Spinner /> Saving…</div>}
+              {savingRegion && <div className="mt-2 flex items-center gap-2 text-[13px] text-muted"><Spinner /> Saving…</div>}
             </Card>
           </div>
         </div>
       )}
 
       {!loading && (
-        <Card className="mt-6 border-signal/30 p-6">
-          <span className="eyebrow text-signal">Danger zone</span>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-md text-[13px] leading-relaxed text-muted">
-              Delete your account and erase everything tied to it — conversations, profile card,
-              mood journal, shares, and appointments. This can’t be undone.
+        <Card className="mt-6 bg-surface-2 p-6">
+          <h2 className={title}>Delete your account</h2>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+            <p className="max-w-[60ch] text-[15px] leading-relaxed text-muted">
+              Erase everything tied to your account: conversations, profile card,
+              mood journal, shares and appointments. This can’t be undone.
             </p>
-            <Button variant="danger" onClick={deleteAccount}>Delete my account &amp; data</Button>
+            <Button variant="outline" onClick={deleteAccount}>Delete my account and data</Button>
           </div>
         </Card>
       )}

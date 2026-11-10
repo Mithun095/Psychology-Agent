@@ -7,17 +7,23 @@ import * as api from '../lib/api';
 import type { ScreenerDef, ScreenerResult } from '../lib/api';
 
 /* ---------------------------------------------------------------- helpers */
-const SEVERITY_TONE: Record<string, 'neutral' | 'primary' | 'mind' | 'warm' | 'signal'> = {
+type Tone = 'neutral' | 'ok' | 'warm' | 'signal';
+const SEVERITY_TONE: Record<string, Tone> = {
   // PHQ-9 / GAD-7
-  minimal: 'primary', mild: 'mind', moderate: 'warm',
+  minimal: 'ok', mild: 'neutral', moderate: 'warm',
   'moderately severe': 'signal', severe: 'signal',
   // C-SSRS
-  none: 'primary', low: 'mind', high: 'signal',
+  none: 'ok', low: 'neutral', high: 'signal',
   // EMA
   recorded: 'neutral',
 };
 
+// One soft tint per screener so the cards are easy to tell apart.
+const SCREENER_TINT: Record<string, string> = { phq9: 'bg-tint-sage', gad7: 'bg-tint-sky', cssrs: 'bg-tint-ochre' };
+
 function pct(n: number, max: number) { return Math.round((n / max) * 100); }
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const day = (d?: string) => (d ? new Date(d).toLocaleDateString() : '');
 
 /* ---------------------------------------------------------------- components */
 
@@ -28,18 +34,18 @@ function ScoreRing({ score, max, severity }: { score: number; max: number; sever
   const offset = c - (p / 100) * c;
   const color = severity === 'severe' || severity === 'moderately severe' || severity === 'high' ? 'rgb(var(--signal))'
     : severity === 'moderate' ? 'rgb(var(--warm))'
-    : severity === 'mild' || severity === 'low' ? 'rgb(var(--mind))' : 'rgb(var(--primary))';
+    : severity === 'mild' || severity === 'low' ? 'rgb(var(--ink-2))' : 'rgb(var(--ok))';
   return (
-    <div className="relative mx-auto h-36 w-36">
-      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" className="stroke-line" strokeWidth="10" />
-        <circle cx="60" cy="60" r={r} fill="none" style={{ stroke: color }} strokeWidth="10"
+    <div className="relative h-32 w-32 shrink-0">
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden>
+        <circle cx="60" cy="60" r={r} fill="none" className="stroke-line" strokeWidth="8" />
+        <circle cx="60" cy="60" r={r} fill="none" style={{ stroke: color }} strokeWidth="8"
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={offset}
           className="transition-[stroke-dashoffset] duration-700 ease-out" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-bold" style={{ color }}>{score}</span>
-        <span className="text-xs text-muted">/ {max}</span>
+        <span className="font-display text-[2.4rem] font-medium leading-none text-ink">{score}</span>
+        <span className="mt-1 text-[13px] text-muted">of {max}</span>
       </div>
     </div>
   );
@@ -96,48 +102,52 @@ function ScreenerWizard({
   return (
     <div className="mx-auto max-w-xl animate-rise">
       {/* Header + progress */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="eyebrow">{def.title} — {def.subtitle}</span>
-            <p className="mt-1 text-[13px] text-muted">Question {step + 1} of {total}</p>
+      <div className="mb-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">{def.title}</h1>
+            <p className="mt-0.5 text-[15px] text-muted">{def.subtitle}</p>
           </div>
-          <button onClick={onCancel} className="text-[13px] text-muted hover:text-ink">Cancel</button>
+          <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
         </div>
-        <div className="mt-3 h-1.5 w-full rounded-full bg-line overflow-hidden">
-          <div className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }} />
+        <div className="mt-4 flex items-center gap-3">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"
+            role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={step} aria-label="Questions answered">
+            <div className="h-full rounded-full bg-thread transition-all duration-500 ease-out"
+              style={{ width: `${progress}%` }} />
+          </div>
+          <span className="shrink-0 text-[14px] text-muted">Question {step + 1} of {total}</span>
         </div>
       </div>
 
       {error && <Banner tone="signal" className="mb-4">{error}</Banner>}
 
       {/* Question card */}
-      <Card className="p-6">
-        <p className="text-[11px] text-muted uppercase tracking-widest mb-2">{def.intro}</p>
-        <h2 className="text-lg font-semibold text-ink leading-snug">
+      <Card className="p-5 sm:p-7 shadow-warm-2">
+        <p className="text-[14px] leading-relaxed text-muted">{def.intro}</p>
+        <h2 id="screener-q" className="mt-3 font-display text-[1.4rem] font-medium leading-snug tracking-[-0.015em] text-ink">
           {def.questions[step]}
         </h2>
 
-        <div className="mt-6 grid gap-2">
+        <div className="mt-6 grid gap-2" role="group" aria-labelledby="screener-q">
           {def.options.map(opt => (
-            <button key={opt.value} onClick={() => pick(opt.value)}
+            <button key={opt.value} type="button" onClick={() => pick(opt.value)}
               className={cx(
-                'w-full rounded-xl border px-4 py-3.5 text-left text-[14px] font-medium transition',
-                'border-line bg-surface hover:border-primary hover:bg-primary-soft/40 hover:text-primary-deep',
-                'active:scale-[0.98]',
+                'group flex w-full items-center gap-3 rounded-ctl border border-line-2 bg-surface px-4 py-3.5 text-left text-[15px] font-medium text-ink transition-colors',
+                'hover:border-thread hover:bg-primary-soft focus-visible:border-thread',
               )}>
-              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink/5 text-[12px] text-muted">{opt.value}</span>
-              {opt.label}
+              <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-line-2 transition-colors group-hover:border-thread">
+                <span className="h-2 w-2 rounded-full bg-thread opacity-0 transition-opacity group-hover:opacity-100" />
+              </span>
+              <span className="flex-1">{opt.label}</span>
             </button>
           ))}
         </div>
 
         {step > 0 && (
-          <button onClick={goBack}
-            className="mt-4 flex items-center gap-1 text-[13px] text-muted hover:text-ink transition">
-            ← Previous question
-          </button>
+          <Button variant="ghost" size="sm" onClick={goBack} className="-ml-3.5 mt-4">
+            Previous question
+          </Button>
         )}
       </Card>
     </div>
@@ -149,20 +159,21 @@ function ResultScreen({
   result, onRetake, onBack,
 }: { result: ScreenerResult; onRetake: () => void; onBack: () => void }) {
   return (
-    <div className="mx-auto max-w-xl animate-rise space-y-5">
-      <Card className="p-6 text-center">
-        <span className="eyebrow">{result.title} — Your results</span>
-        <div className="mt-4">
+    <div className="mx-auto max-w-xl animate-rise space-y-4">
+      <Card className="p-5 sm:p-7">
+        <p className="eyebrow">Your result</p>
+        <h1 className="mt-1 font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em] text-ink">{result.title}</h1>
+        <div className="mt-5 flex flex-wrap items-center gap-5">
           <ScoreRing score={result.score} max={result.max_score} severity={result.severity} />
+          <div className="min-w-0 flex-1">
+            <Chip tone={SEVERITY_TONE[result.severity] || 'neutral'} className="text-[14px]">
+              {cap(result.severity)}
+            </Chip>
+            <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-ink">{result.interpretation}</p>
+          </div>
         </div>
-        <div className="mt-3">
-          <Chip tone={SEVERITY_TONE[result.severity] || 'neutral'} className="text-sm px-3 py-1.5">
-            {result.severity}
-          </Chip>
-        </div>
-        <p className="mt-4 text-[14px] leading-relaxed text-ink">{result.interpretation}</p>
-        <p className="mt-3 text-[12px] text-muted">
-          This is a screening tool, not a diagnosis. Please discuss your results with a qualified professional.
+        <p className="mt-5 rounded-ctl bg-surface-2 px-4 py-3 text-[14px] leading-relaxed text-muted">
+          This is a screening tool, not a diagnosis. Please talk your results through with a qualified professional.
         </p>
       </Card>
 
@@ -171,7 +182,7 @@ function ResultScreen({
           <div className="space-y-1">
             <strong>We noticed something important.</strong>
             {result.escalated && (
-              <p>We&apos;ve let our care team know — a clinician will reach out to you in your chat with Aria. Please stay safe; if you&apos;re in danger right now, call the numbers below.</p>
+              <p>We&apos;ve let our care team know. A clinician will reach out to you in your chat with Aria. Please stay safe; if you&apos;re in danger right now, call the numbers below.</p>
             )}
             <RichText text={result.crisis_resources} />
           </div>
@@ -181,13 +192,13 @@ function ResultScreen({
       {result.flagged && !result.crisis_resources && (
         <Banner tone="signal">
           <strong>Your responses indicate you may be going through a very difficult time.</strong>{' '}
-          Please reach out to a crisis helpline or a trusted person. You don't have to face this alone.
+          Please reach out to a crisis helpline or a trusted person. You don&apos;t have to face this alone.
         </Banner>
       )}
 
-      <div className="flex gap-3">
-        <Button variant="outline" className="flex-1" onClick={onBack}>All screeners</Button>
-        <Button variant="soft" className="flex-1" onClick={onRetake}>Retake</Button>
+      <div className="flex flex-wrap gap-3">
+        <Button className="flex-1" onClick={onBack}>All check-ins</Button>
+        <Button variant="outline" className="flex-1" onClick={onRetake}>Take it again</Button>
       </div>
     </div>
   );
@@ -199,11 +210,10 @@ function ScreenerPicker({
 }: { screeners: ScreenerDef[]; history: ScreenerResult[]; onSelect: (d: ScreenerDef) => void; loadingHistory: boolean }) {
   return (
     <div className="animate-rise">
-      <div className="mb-6">
-        <span className="eyebrow">Validated screeners</span>
-        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Check in with yourself</h1>
-        <p className="mt-1 text-[14px] text-muted">
-          Evidence-based questionnaires used by clinicians worldwide. Private, scored instantly, never a diagnosis.
+      <div className="mb-8 max-w-[62ch]">
+        <h1 className="display text-[clamp(2rem,4vw,3rem)]">Check in with yourself</h1>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">
+          Short questionnaires that clinicians use around the world. Private, scored straight away, and never a diagnosis.
         </p>
       </div>
 
@@ -211,33 +221,27 @@ function ScreenerPicker({
         {screeners.map(s => {
           const lastResult = history.find(r => r.screener === s.id);
           return (
-            <button type="button" key={s.id} className="card group relative w-full overflow-hidden p-6 text-left cursor-pointer hover:shadow-lift transition-shadow"
+            <button type="button" key={s.id}
+              className={cx('group flex w-full flex-col rounded-card p-5 text-left text-ink transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-warm-2 sm:p-6',
+                SCREENER_TINT[s.id] || 'bg-tint-peach')}
               onClick={() => onSelect(s)}>
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-display text-lg font-semibold text-ink group-hover:text-primary transition-colors">
-                    {s.title}
-                  </h3>
-                  <p className="text-[13px] text-muted">{s.subtitle} · {s.questions.length} questions</p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary text-lg">
-                  {s.id === 'phq9' ? '📋' : s.id === 'gad7' ? '📊' : s.id === 'cssrs' ? '🛡️' : '📝'}
-                </span>
-              </div>
-              <p className="mt-3 text-[13px] leading-relaxed text-muted">{s.intro}</p>
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="font-display text-[1.45rem] font-medium tracking-[-0.015em]">{s.title}</span>
+                <span className="text-[14px] text-ink-2">{s.questions.length} {s.questions.length === 1 ? 'question' : 'questions'}</span>
+              </span>
+              <span className="mt-0.5 text-[15px] font-medium text-ink-2">{s.subtitle}</span>
+              <span className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{s.intro}</span>
               {lastResult && (
-                <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
+                <span className="mt-4 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3 text-[14px] text-ink-2">
                   <Chip tone={SEVERITY_TONE[lastResult.severity] || 'neutral'}>
-                    Last: {lastResult.score}/{lastResult.max_score} · {lastResult.severity}
+                    Last time {lastResult.score}{lastResult.max_score ? ` of ${lastResult.max_score}` : ''}, {lastResult.severity}
                   </Chip>
-                  {lastResult.created_at && (
-                    <span className="text-[11px] text-muted font-mono">
-                      {new Date(lastResult.created_at).toLocaleDateString()}
-                    </span>
-                  )}
-                </div>
+                  {lastResult.created_at && <span>{day(lastResult.created_at)}</span>}
+                </span>
               )}
-              <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-primary/0 via-primary/40 to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <span className="mt-4 text-[15px] font-semibold underline decoration-thread decoration-2 underline-offset-[5px]">
+                {lastResult ? 'Check in again' : 'Start'}
+              </span>
             </button>
           );
         })}
@@ -245,26 +249,21 @@ function ScreenerPicker({
 
       {/* Past results */}
       {!loadingHistory && history.length > 0 && (
-        <div className="mt-8">
-          <span className="eyebrow">Your history</span>
-          <div className="mt-3 space-y-2">
+        <section className="mt-10">
+          <h2 className="font-display text-[1.35rem] font-medium tracking-[-0.015em] text-ink">Your history</h2>
+          <ul className="card mt-3 divide-y divide-line">
             {history.slice(0, 10).map((r, i) => (
-              <div key={r.id || i}
-                className="flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <span className="font-semibold text-[14px] text-ink">{r.title || r.screener.toUpperCase()}</span>
-                  <Chip tone={SEVERITY_TONE[r.severity] || 'neutral'}>
-                    {r.score}/{r.max_score} · {r.severity}
-                  </Chip>
-                  {r.flagged && <Chip tone="signal">flagged</Chip>}
-                </div>
-                <span className="text-[11px] text-muted font-mono">
-                  {r.created_at ? new Date(r.created_at).toLocaleDateString() : ''}
-                </span>
-              </div>
+              <li key={r.id || i} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 sm:px-5">
+                <span className="text-[15px] font-semibold text-ink">{r.title || r.screener.toUpperCase()}</span>
+                <Chip tone={SEVERITY_TONE[r.severity] || 'neutral'}>
+                  {r.score}{r.max_score ? ` of ${r.max_score}` : ''}, {r.severity}
+                </Chip>
+                {r.flagged && <Chip tone="signal">Flagged</Chip>}
+                <span className="ml-auto text-[14px] text-muted">{day(r.created_at)}</span>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   );

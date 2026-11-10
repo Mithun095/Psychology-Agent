@@ -59,34 +59,35 @@ export function ConsultModal({ open, onClose, onBooked, sessionId }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Talk to a real consultant"
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Talk to a real consultant"
       onKeyDown={e => { if (e.key === 'Escape' && !busy) onClose(); }}>
       <div className="absolute inset-0 bg-scrim/50 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div ref={panelRef} tabIndex={-1} className="card relative z-10 w-full max-w-md p-6 animate-rise focus:outline-none">
+      <div ref={panelRef} tabIndex={-1} className="scroll-soft relative z-10 max-h-[calc(100vh-24px)] w-full max-w-[460px] overflow-y-auto rounded-hero border border-line bg-surface p-6 shadow-warm-3 animate-rise focus:outline-none sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
             <span className="eyebrow">A little extra support</span>
-            <h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Talk to a real consultant</h2>
+            <h2 className="mt-1 font-display text-[1.6rem] font-medium leading-tight tracking-[-0.015em]">Talk to a real consultant</h2>
           </div>
-          <button onClick={onClose} disabled={busy} aria-label="Close" className="text-muted hover:text-ink disabled:opacity-50">✕</button>
+          <button onClick={onClose} disabled={busy} aria-label="Close"
+            className="-mr-2 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-[18px] text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50">✕</button>
         </div>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+        <p className="mt-3 text-[15px] leading-relaxed text-muted">
           I&apos;ll request a session with a verified consultant and share a short summary of
           what we&apos;ve talked about, so you don&apos;t have to start over. They&apos;ll confirm a time with you.
         </p>
 
-        {error && <Banner tone="signal" className="mt-3">{error}</Banner>}
+        {error && <Banner tone="signal" className="mt-4">{error}</Banner>}
 
         {loading ? (
-          <div className="mt-4 flex items-center gap-2 text-muted"><Spinner /> Loading consultants…</div>
+          <div className="mt-5 flex items-center gap-2 text-[15px] text-muted"><Spinner /> Loading consultants…</div>
         ) : clinicians.length === 0 ? (
-          <Banner tone="warm" className="mt-4">
+          <Banner tone="warm" className="mt-5">
             No consultants are available to book just yet. If you need to talk to someone now,
-            you can reach <span className="font-mono">iCall 9152987821</span> or{' '}
-            <span className="font-mono">Vandrevala 1860-2662-345</span> (24/7).
+            you can reach <span className="whitespace-nowrap font-semibold">iCall 9152987821</span> or{' '}
+            <span className="whitespace-nowrap font-semibold">Vandrevala 1860-2662-345</span> (24/7).
           </Banner>
         ) : (
-          <div className="mt-4 space-y-4">
+          <div className="mt-5 space-y-5">
             <div>
               <Label htmlFor="c-pro">Consultant</Label>
               <select id="c-pro" value={proId} onChange={e => setProId(e.target.value)} className="field">
@@ -101,11 +102,11 @@ export function ConsultModal({ open, onClose, onBooked, sessionId }: Props) {
               <Label htmlFor="c-note">Anything to add <span className="font-normal text-muted">(optional)</span></Label>
               <Input id="c-note" value={note} onChange={e => setNote(e.target.value)} placeholder="Anything they should know" />
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={onClose} disabled={busy}>Not now</Button>
-              <Button className="flex-1" onClick={book} disabled={busy}>{busy ? <Spinner /> : 'Book & share'}</Button>
+            <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row">
+              <Button variant="ghost" className="sm:flex-1" onClick={onClose} disabled={busy}>Not now</Button>
+              <Button className="sm:flex-[1.4]" onClick={book} disabled={busy}>{busy ? <Spinner /> : 'Book and share my summary'}</Button>
             </div>
-            <p className="text-center text-[11px] text-muted">You can revoke sharing anytime from your profile.</p>
+            <p className="text-[13px] leading-snug text-muted">You can stop sharing at any time from your card.</p>
           </div>
         )}
       </div>

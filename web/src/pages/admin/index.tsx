@@ -1,17 +1,20 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../../components/Shell';
-import { Banner, Button, Card, Chip, Spinner, Avatar, cx } from '../../components/ui';
+import { Banner, Button, Chip, Spinner, Avatar, cx } from '../../components/ui';
 import { useRequireAuth } from '../../lib/auth';
 import * as api from '../../lib/api';
 import { User, SystemMetrics } from '../../lib/api';
 
 type Filter = 'pending' | 'verified' | 'all';
 
+const PRIO_TONE = { low: 'mind', medium: 'warm', high: 'signal' } as const;
+const PRIO_LABEL = { low: 'Low priority', medium: 'Medium priority', high: 'High priority' } as const;
+
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <div className="font-display text-2xl font-semibold text-ink">{value}</div>
-      <div className="mt-0.5 text-[11px] uppercase tracking-wide text-muted">{label}</div>
+    <div className="flex min-w-0 flex-col-reverse justify-end">
+      <dt className="mt-1.5 text-[13px] leading-snug text-muted">{label}</dt>
+      <dd className="font-display text-[1.75rem] font-medium leading-none tracking-[-0.015em] text-ink">{value}</dd>
     </div>
   );
 }
@@ -64,84 +67,94 @@ export default function AdminDashboard() {
   return (
     <Shell>
       {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
-      <div className="mb-6">
-        <span className="eyebrow">Admin</span>
-        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Clinician verification</h1>
-        <p className="mt-1 text-[14px] text-muted">Only verified clinicians can see escalations or any client data. Verify with care.</p>
+      <div className="mb-8 max-w-[62ch]">
+        <h1 className="display text-[clamp(2rem,4vw,3rem)]">Clinician verification</h1>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">Only verified clinicians can see escalations or any client data. Verify with care.</p>
       </div>
 
       {handoff.high && (
-        <div className="mb-7">
-          <span className="eyebrow mb-2 block">Crisis handoff · high priority · last 30 days</span>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <section className="mb-8">
+          <h2 className="mb-3 font-display text-[1.35rem] font-medium tracking-[-0.015em]">High-priority crisis handoffs, last 30 days</h2>
+          <dl className="card grid grid-cols-2 gap-x-6 gap-y-6 p-5 sm:grid-cols-4 sm:p-6">
             <Stat label="Escalations" value={handoff.high.count} />
-            <Stat label="Ack p50 / p90" value={`${secs(handoff.high.ack_p50_s)} / ${secs(handoff.high.ack_p90_s)}`} />
-            <Stat label="Joined p50" value={secs(handoff.high.claim_p50_s)} />
-            <Stat label="Acked ≤ 60 s" value={handoff.high.within_sla_pct == null ? '—' : `${handoff.high.within_sla_pct}%`} />
+            <Stat label="Time to acknowledge, median / p90" value={`${secs(handoff.high.ack_p50_s)} / ${secs(handoff.high.ack_p90_s)}`} />
+            <Stat label="Time to join, median" value={secs(handoff.high.claim_p50_s)} />
+            <Stat label={'Acknowledged within 60\u00a0s'} value={handoff.high.within_sla_pct == null ? '—' : `${handoff.high.within_sla_pct}%`} />
             <Stat label="Helpline fallbacks" value={handoff.high.fallback_count} />
             <Stat label="Missed" value={handoff.high.missed_count} />
             <Stat label="Dismissed" value={handoff.high.dismissed_count} />
-          </div>
-        </div>
+          </dl>
+        </section>
       )}
       {openEsc.length > 0 && (
-        <div className="mb-7">
-          <span className="eyebrow mb-2 block">Unclaimed escalations</span>
-          <div className="space-y-2">
+        <section className="mb-8">
+          <h2 className="mb-3 font-display text-[1.35rem] font-medium tracking-[-0.015em]">Unclaimed escalations</h2>
+          <ul className="card divide-y divide-line px-5">
             {openEsc.map(e => (
-              <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-[13px]">
-                <span><span className="font-mono">session · {e.session_id.slice(-6)}</span> · {e.priority} · {new Date(e.created_at).toLocaleString()}</span>
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-[14px]">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <Chip tone={PRIO_TONE[e.priority || 'high']}>{PRIO_LABEL[e.priority || 'high']}</Chip>
+                  <span className="font-semibold text-ink">Session <span className="font-mono text-[13px] font-normal">{e.session_id.slice(-6)}</span></span>
+                  <span className="text-muted">{new Date(e.created_at).toLocaleString()}</span>
+                </div>
                 <Button size="sm" variant="outline" onClick={() => dismiss(e.id)}>Dismiss</Button>
-              </div>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
       {metrics && (
-        <div className="mb-7">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="eyebrow">System</span>
-            <span className="font-mono text-[11px] text-muted">
-              Groq keys: {metrics.llm_key_pool.available ?? 0}/{metrics.llm_key_pool.total_keys ?? 0} available
-              {metrics.llm_key_pool.cooling ? ` · ${metrics.llm_key_pool.cooling} cooling` : ''}
+        <section className="mb-10">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="font-display text-[1.35rem] font-medium tracking-[-0.015em]">System</h2>
+            <span className="text-[13px] text-muted">
+              Groq keys: {metrics.llm_key_pool.available ?? 0} of {metrics.llm_key_pool.total_keys ?? 0} available
+              {metrics.llm_key_pool.cooling ? `, ${metrics.llm_key_pool.cooling} cooling down` : ''}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-card border border-line bg-surface-2 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-6">
             <Stat label="Members" value={metrics.users.members ?? 0} />
             <Stat label="Clinicians" value={metrics.users.professionals ?? 0} />
-            <Stat label="Verified" value={metrics.users.verified_professionals ?? 0} />
+            <Stat label="Verified clinicians" value={metrics.users.verified_professionals ?? 0} />
             <Stat label="Sessions" value={metrics.sessions.total ?? 0} />
             <Stat label="Open crises" value={metrics.escalations.open ?? 0} />
             <Stat label="Messages" value={metrics.messages ?? 0} />
-          </div>
-        </div>
+          </dl>
+        </section>
       )}
 
-      <div className="mb-4 inline-flex rounded-xl border border-line bg-surface p-1">
-        {(['pending', 'verified', 'all'] as Filter[]).map(f => (
-          <button key={f} onClick={() => setFilter(f)}
-            className={cx('rounded-lg px-3.5 py-1.5 text-[13px] font-medium capitalize', filter === f ? 'bg-mind-soft text-mind' : 'text-muted hover:text-ink')}>
-            {f}{f === 'pending' && filter === 'pending' && pendingCount > 0 ? ` · ${pendingCount}` : ''}
-          </button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <h2 className="font-display text-[1.35rem] font-medium tracking-[-0.015em]">Clinicians</h2>
+        <div role="group" aria-label="Filter clinicians" className="inline-flex rounded-full border border-line bg-surface p-1">
+          {(['pending', 'verified', 'all'] as Filter[]).map(f => (
+            <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f}
+              className={cx('inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-colors',
+                filter === f ? 'bg-primary-soft text-primary-deep' : 'text-muted hover:text-ink')}>
+              {f === 'pending' ? 'Pending' : f === 'verified' ? 'Verified' : 'All'}
+              {f === 'pending' && filter === 'pending' && pendingCount > 0 && (
+                <span className="rounded-full bg-surface px-1.5 text-[12px] leading-[1.5] text-primary-deep">{pendingCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-muted"><Spinner /> Loading clinicians…</div>
+        <div className="flex items-center gap-2 text-[15px] text-muted"><Spinner /> Loading clinicians…</div>
       ) : pros.length === 0 ? (
-        <Card className="p-8 text-center text-[14px] text-muted">No clinicians {filter !== 'all' ? filter : ''} right now.</Card>
+        <div className="rounded-card border border-line bg-surface-2 p-8 text-[15px] text-muted">No clinicians {filter !== 'all' ? filter : ''} right now.</div>
       ) : (
-        <div className="space-y-2">
+        <ul className="card divide-y divide-line px-4 sm:px-5">
           {pros.map(p => (
-            <Card key={p.id} className="flex flex-wrap items-center justify-between gap-4 p-4">
-              <div className="flex items-center gap-3">
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
+              <div className="flex min-w-0 items-center gap-3">
                 <Avatar name={p.display_name || p.username} tone="warm" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[14px] font-medium text-ink">{p.display_name || p.username}</span>
-                    <Chip tone={p.is_verified ? 'primary' : 'warm'}>{p.is_verified ? 'verified' : 'pending'}</Chip>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[15px] font-semibold text-ink">{p.display_name || p.username}</span>
+                    <Chip tone={p.is_verified ? 'ok' : 'warm'}>{p.is_verified ? 'Verified' : 'Pending review'}</Chip>
                   </div>
-                  <div className="font-mono text-[12px] text-muted">@{p.username}{p.email ? ` · ${p.email}` : ''}</div>
+                  <div className="mt-0.5 break-all text-[14px] text-muted">@{p.username}{p.email ? `, ${p.email}` : ''}</div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -149,9 +162,9 @@ export default function AdminDashboard() {
                   ? <Button size="sm" variant="outline" onClick={() => setVerified(p, false)} disabled={busyId === p.id}>{busyId === p.id ? <Spinner /> : 'Revoke'}</Button>
                   : <Button size="sm" onClick={() => setVerified(p, true)} disabled={busyId === p.id}>{busyId === p.id ? <Spinner /> : 'Verify clinician'}</Button>}
               </div>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </Shell>
   );

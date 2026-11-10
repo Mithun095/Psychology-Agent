@@ -5,12 +5,15 @@ import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
 import { Clinician, Appointment } from '../lib/api';
 
-function statusTone(s: Appointment['status']): 'neutral' | 'primary' | 'warm' | 'signal' {
-  if (s === 'confirmed') return 'primary';
+// ok = confirmed, warm = waiting on the clinician; declined/cancelled stay neutral (signal is crisis-only).
+function statusTone(s: Appointment['status']): 'neutral' | 'ok' | 'warm' {
+  if (s === 'confirmed') return 'ok';
   if (s === 'requested') return 'warm';
-  if (s === 'declined' || s === 'cancelled') return 'signal';
   return 'neutral';
 }
+const STATUS_LABEL: Record<Appointment['status'], string> = {
+  requested: 'Waiting to confirm', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled',
+};
 
 export default function AppointmentsPage() {
   const { user } = useRequireAuth();
@@ -54,21 +57,20 @@ export default function AppointmentsPage() {
   return (
     <Shell>
       {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
-      <div className="mb-6">
-        <span className="eyebrow">Sessions</span>
-        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Book time with a clinician</h1>
-        <p className="mt-1 text-[14px] text-muted">Request a session with a verified clinician. They’ll confirm a time with you.</p>
+      <div className="mb-8 max-w-[60ch]">
+        <h1 className="display text-[clamp(2rem,4vw,3rem)]">Book time with a clinician</h1>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">Request a session with a verified clinician. They&apos;ll confirm a time with you.</p>
       </div>
 
-      {loading ? <div className="flex items-center gap-2 text-muted"><Spinner /> Loading…</div> : (
-        <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-          <Card className="p-6">
-            <span className="eyebrow">Request a session</span>
-            {error && <Banner tone="signal" className="mt-3">{error}</Banner>}
+      {loading ? <div className="flex items-center gap-2 text-[15px] text-muted"><Spinner /> Loading…</div> : (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <Card className="p-5 sm:p-7">
+            <h2 className="font-display text-[1.45rem] font-medium tracking-[-0.015em]">Request a session</h2>
+            {error && <Banner tone="signal" className="mt-4">{error}</Banner>}
             {clinicians.length === 0 ? (
-              <p className="mt-3 text-[13px] text-muted">No verified clinicians are available yet.</p>
+              <p className="mt-3 text-[15px] text-muted">No verified clinicians are available yet.</p>
             ) : (
-              <div className="mt-3 space-y-4">
+              <div className="mt-5 space-y-5">
                 <div>
                   <Label htmlFor="pro">Clinician</Label>
                   <select id="pro" value={proId} onChange={e => setProId(e.target.value)} className="field">
@@ -83,34 +85,35 @@ export default function AppointmentsPage() {
                   <Label htmlFor="note">Note <span className="font-normal text-muted">(optional)</span></Label>
                   <Input id="note" value={note} onChange={e => setNote(e.target.value)} placeholder="Anything they should know" />
                 </div>
-                <Button className="w-full" onClick={book} disabled={busy}>{busy ? <Spinner /> : 'Request session'}</Button>
+                <Button size="lg" className="w-full" onClick={book} disabled={busy}>{busy ? <Spinner /> : 'Request session'}</Button>
               </div>
             )}
           </Card>
 
-          <Card className="p-6">
-            <span className="eyebrow">Your sessions</span>
-            <div className="mt-3 space-y-2">
-              {appts.length === 0 && <p className="text-[13px] text-muted">No sessions yet.</p>}
+          <section className="rounded-card border border-line bg-surface-2 p-5 sm:p-7">
+            <h2 className="font-display text-[1.45rem] font-medium tracking-[-0.015em]">Your sessions</h2>
+            {appts.length === 0 && <p className="mt-3 text-[15px] text-muted">No sessions yet. Requests you make will show up here.</p>}
+            <ul className="mt-3 divide-y divide-line">
               {appts.map(a => (
-                <div key={a.id} className="flex items-center justify-between rounded-xl border border-line px-4 py-3">
-                  <div>
-                    <div className="text-[14px] font-medium text-ink">{a.clinician_name}</div>
-                    <div className="text-[12px] text-muted">{new Date(a.preferred_date).toLocaleString()}{a.note ? ` · ${a.note}` : ''}</div>
+                <li key={a.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4">
+                  <div className="min-w-0">
+                    <div className="text-[16px] font-semibold text-ink">{a.clinician_name}</div>
+                    <div className="mt-0.5 text-[14px] text-muted">{new Date(a.preferred_date).toLocaleString()}</div>
+                    {a.note && <div className="mt-1 break-words text-[14px] text-ink-2">{a.note}</div>}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <Chip tone={statusTone(a.status)}>{a.status}</Chip>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <Chip tone={statusTone(a.status)}>{STATUS_LABEL[a.status] ?? a.status}</Chip>
                     {(a.status === 'requested' || a.status === 'confirmed') && (
-                      <div className="flex items-center gap-3">
-                        <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="text-[12px] font-medium text-primary hover:underline">Add to calendar</button>
-                        <button onClick={() => cancel(a.id)} className="text-[12px] font-medium text-signal hover:underline">Cancel</button>
-                      </div>
+                      <>
+                        <button type="button" onClick={() => api.downloadAppointmentIcs(a.id).catch(() => alert('Could not download the calendar file.'))} className="link text-[14px]">Add to calendar</button>
+                        <button type="button" onClick={() => cancel(a.id)} className="text-[14px] font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">Cancel</button>
+                      </>
                     )}
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
-          </Card>
+            </ul>
+          </section>
         </div>
       )}
     </Shell>
