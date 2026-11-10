@@ -65,7 +65,7 @@ async def connect_to_mongo():
     """Connect to MongoDB"""
     global db_client
     db_client = AsyncIOMotorClient(settings.DATABASE_URL)
-    print(f"✅ Connected to MongoDB: {settings.DATABASE_URL}")
+    # Never log DATABASE_URL: it carries the DB password (and logs ship to the host).
     await create_indexes()
 
 
