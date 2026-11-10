@@ -79,6 +79,16 @@ async def lifespan(app: FastAPI):
 
     from core.background import spawn  # brain/ is on sys.path by now (see app.services.brain)
     spawn(_warm_retrieval(), "retrieval warmup")
+
+    # Open pooled TLS connections to Groq now (no tokens): a fresh connection costs
+    # 0.2–1.9 s from here, and the first reply after a deploy would otherwise pay it.
+    async def _warm_llm():
+        try:
+            from core.llm import get_llm
+            await get_llm().warm()
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠️  LLM connection warmup skipped: {e}")
+    spawn(_warm_llm(), "llm warmup")
     # Handoff ladder: re-alert / fallback / expiry for open escalations (restart-safe).
     from app.services.handoff import run_sweeper
     sweeper = asyncio.create_task(run_sweeper())

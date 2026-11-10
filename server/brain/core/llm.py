@@ -17,8 +17,11 @@ The agent calls `get_llm()` then `await router.ainvoke(messages)` /
 import json
 import re
 import time
+import asyncio
 import threading
 from typing import Dict, List, Optional, Sequence, Tuple
+
+import httpx
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
@@ -158,9 +161,44 @@ class LLMRouter:
         self._pool = GroqKeyPool(settings.groq_keys, settings.groq_cooldown_seconds)
         # Set by the active request via use_trace(); see core.trace.
         self._trace = None
-        # Reuse ChatGroq clients (and their HTTP clients) across calls.
-        self._clients: Dict[Tuple[str, str, float, int, Optional[str]], object] = {}
+        # Reuse ChatGroq clients across calls, all on ONE shared connection pool: httpx's
+        # default keep-alive is 5 s, so people pausing between messages paid fresh TLS
+        # handshakes (~4 per reply) on every turn — slow on a small CPU.
+        self._clients: Dict[tuple, object] = {}
         self._clients_lock = threading.Lock()
+        self._http_sync: Optional[httpx.Client] = None
+        self._http_async: Dict[int, httpx.AsyncClient] = {}  # one per event loop
+
+    _LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=300.0)
+
+    def _http(self):
+        """(sync, async) HTTP clients shared by every key and model."""
+        if self._http_sync is None:
+            self._http_sync = httpx.Client(limits=self._LIMITS, timeout=settings.llm_request_timeout_seconds)
+        try:
+            loop_id = id(asyncio.get_running_loop())
+        except RuntimeError:
+            loop_id = 0
+        client = self._http_async.get(loop_id)
+        if client is None:
+            # An AsyncClient is bound to the loop it first runs on (scripts/tests use several).
+            client = self._http_async[loop_id] = httpx.AsyncClient(
+                limits=self._LIMITS, timeout=settings.llm_request_timeout_seconds)
+        return self._http_sync, client, loop_id
+
+    async def warm(self, connections: int = 3) -> None:
+        """Open pooled connections to Groq ahead of the first turn (no tokens spent)."""
+        keys = settings.groq_keys
+        if not keys:
+            return
+        _, client, _ = self._http()
+        async def ping():
+            try:
+                await client.get("https://api.groq.com/openai/v1/models",
+                                 headers={"Authorization": f"Bearer {keys[0]}"}, timeout=10)
+            except Exception:  # noqa: BLE001 - warming is best-effort
+                pass
+        await asyncio.gather(*(ping() for _ in range(connections)))
 
     @property
     def pool(self) -> GroqKeyPool:
@@ -173,7 +211,8 @@ class LLMRouter:
         # would 400, which on the safety path means fail-closed every turn.
         if not model.startswith("openai/gpt-oss"):
             reasoning_effort = None
-        cache_key = (api_key, model, temperature, max_tokens, reasoning_effort)
+        sync_http, async_http, loop_id = self._http()
+        cache_key = (api_key, model, temperature, max_tokens, reasoning_effort, loop_id)
         client = self._clients.get(cache_key)
         if client is None:
             from langchain_groq import ChatGroq
@@ -191,6 +230,8 @@ class LLMRouter:
                 # guard model) before the pool ever sees it. With spare keys, failing over
                 # is instant; with one key there is nothing to fail over to, so let it wait.
                 max_retries=0 if len(self._pool) > 1 else 2,
+                http_client=sync_http,
+                http_async_client=async_http,
             )
             with self._clients_lock:
                 self._clients.setdefault(cache_key, client)
