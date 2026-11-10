@@ -45,6 +45,7 @@ export function ConsultModal({ open, onClose, onBooked, sessionId }: Props) {
   const book = async () => {
     setError('');
     if (!proId || !when) { setError('Please pick a consultant and a time.'); return; }
+    if (new Date(when) <= new Date()) { setError('Please pick a time in the future.'); return; }
     setBusy(true);
     try {
       await api.bookAppointment({ professional_id: proId, preferred_date: new Date(when).toISOString(), note,
@@ -96,7 +97,8 @@ export function ConsultModal({ open, onClose, onBooked, sessionId }: Props) {
             </div>
             <div>
               <Label htmlFor="c-when">Preferred time</Label>
-              <Input id="c-when" type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
+              <Input id="c-when" type="datetime-local" value={when} onChange={e => setWhen(e.target.value)}
+                min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} />
             </div>
             <div>
               <Label htmlFor="c-note">Anything to add <span className="font-normal text-muted">(optional)</span></Label>

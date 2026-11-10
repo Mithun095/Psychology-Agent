@@ -33,11 +33,19 @@ export default function AdminDashboard() {
   const loadHandoff = useCallback(() => {
     api.adminHandoffMetrics().then(setHandoff).catch(() => {});
     api.adminOpenEscalations().then(setOpenEsc).catch(() => {});
+    api.adminMetrics().then(setMetrics).catch(() => {});
   }, []);
   const [dismissing, setDismissing] = useState('');
   const [actionError, setActionError] = useState('');
   // Admin-only data: wait until the role check has passed before asking for it.
-  useEffect(() => { if (user) loadHandoff(); }, [user, loadHandoff]);
+  // Admins are alerted when no clinician is on call but have no live feed: poll so a new
+  // unclaimed crisis shows up here without a manual reload.
+  useEffect(() => {
+    if (!user) return;
+    loadHandoff();
+    const t = setInterval(loadHandoff, 20000);
+    return () => clearInterval(t);
+  }, [user, loadHandoff]);
   const dismiss = async (id: string) => {
     if (dismissing) return;
     const reason = window.prompt('Why dismiss this escalation? (e.g. duplicate, test)');
@@ -60,7 +68,6 @@ export default function AdminDashboard() {
   }, [filter]);
 
   useEffect(() => { if (user) load(); }, [user, load]);
-  useEffect(() => { if (user) api.adminMetrics().then(setMetrics).catch(() => {}); }, [user]);
 
   const setVerified = async (p: User, verify: boolean) => {
     if (busyId) return;
