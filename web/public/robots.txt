@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /register
+Disallow: /chat
+Disallow: /profile
+Disallow: /screeners
+Disallow: /safety-plan
+Disallow: /skills
+Disallow: /appointments
+Disallow: /pro
+Disallow: /admin

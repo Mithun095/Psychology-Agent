@@ -20,6 +20,7 @@ export default function RegisterPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError(''); setBusy(true);
     try {
       const u = await register({ username: username.trim(), password, email: email.trim() || undefined, role });
@@ -65,7 +66,7 @@ export default function RegisterPage() {
                 Clinician accounts start <strong>pending</strong>. An admin verifies you before you can see any client data.
               </Banner>
             )}
-            {error && <Banner tone="signal" className="mt-4">{error}</Banner>}
+            {error && <Banner tone="warm" className="mt-4">{error}</Banner>}
 
             <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
@@ -82,7 +83,7 @@ export default function RegisterPage() {
                 <p className="mt-1.5 text-[13px] text-muted">At least 6 characters.</p>
               </div>
               <Button type="submit" size="lg" className="mt-2 w-full" disabled={busy}>
-                {busy ? <Spinner /> : 'Create account'}
+                {busy ? <><Spinner /><span className="sr-only">Creating your account</span></> : 'Create account'}
               </Button>
             </form>
           </div>

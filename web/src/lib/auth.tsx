@@ -15,6 +15,11 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+// Set by a deliberate sign-out (menu, account deletion): the caller navigates home itself,
+// so protected pages must not race it with a redirect to /login. An expired token (401)
+// doesn't set it, and still lands on /login.
+let signingOut = false;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,16 +39,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    const u = await api.login({ username, password }); setUser(u); return u;
+    const u = await api.login({ username, password }); signingOut = false; setUser(u); return u;
   }, []);
   const register = useCallback(async (p: { username: string; password: string; email?: string; role: 'user' | 'professional' }) => {
-    const u = await api.register(p); setUser(u); return u;
+    const u = await api.register(p); signingOut = false; setUser(u); return u;
   }, []);
   const startAnonymous = useCallback(async (displayName?: string) => {
-    const u = await api.loginAnonymous(displayName); setUser(u); return u;
+    const u = await api.loginAnonymous(displayName); signingOut = false; setUser(u); return u;
   }, []);
   const refresh = useCallback(async () => { try { setUser(await api.fetchMe()); } catch { /* ignore */ } }, []);
-  const logout = useCallback(() => { api.logout(); setUser(null); }, []);
+  const logout = useCallback(() => { signingOut = true; api.logout(); setUser(null); }, []);
+
+  // The sign-out's own navigation has landed: guard protected pages normally again.
+  const router = useRouter();
+  useEffect(() => {
+    const done = () => { signingOut = false; };
+    router.events.on('routeChangeComplete', done);
+    return () => router.events.off('routeChangeComplete', done);
+  }, [router.events]);
 
   // Any request rejected with 401 mid-session (expired token) signs out cleanly.
   useEffect(() => {
@@ -72,11 +85,13 @@ export function useRequireAuth(allowed?: Role[]) {
   const permitted = !!auth.user && (!allowed || allowed.includes(auth.user.role));
   useEffect(() => {
     if (auth.loading) return;
-    if (!auth.user) { router.replace(`/login?next=${encodeURIComponent(router.asPath)}`); return; }
+    if (!auth.user) { if (!signingOut) router.replace(`/login?next=${encodeURIComponent(router.asPath)}`); return; }
     if (!permitted) { router.replace('/chat'); }
   }, [auth.loading, auth.user, permitted, router]);
   // Pages gate on `user`, so a wrong-role user never renders the page or fires its API calls.
-  return { ...auth, user: permitted ? auth.user : null };
+  // Also wait for the token check: a cached user with an expired token must not render the
+  // page (and fire a burst of doomed requests) before being signed out.
+  return { ...auth, user: permitted && !auth.loading ? auth.user : null };
 }
 
 /** Where a user should land after auth, based on role. */

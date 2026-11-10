@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../../components/Shell';
 import { Banner, Button, Chip, Spinner, Avatar, cx } from '../../components/ui';
 import { useRequireAuth } from '../../lib/auth';
+import { LoadError } from '../../components/LoadError';
 import * as api from '../../lib/api';
 import { User, SystemMetrics } from '../../lib/api';
 
@@ -33,11 +34,18 @@ export default function AdminDashboard() {
     api.adminHandoffMetrics().then(setHandoff).catch(() => {});
     api.adminOpenEscalations().then(setOpenEsc).catch(() => {});
   }, []);
-  useEffect(() => { loadHandoff(); }, [loadHandoff]);
+  const [dismissing, setDismissing] = useState('');
+  const [actionError, setActionError] = useState('');
+  // Admin-only data: wait until the role check has passed before asking for it.
+  useEffect(() => { if (user) loadHandoff(); }, [user, loadHandoff]);
   const dismiss = async (id: string) => {
+    if (dismissing) return;
     const reason = window.prompt('Why dismiss this escalation? (e.g. duplicate, test)');
-    if (!reason) return;
-    try { await api.adminDismissEscalation(id, reason); loadHandoff(); } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not dismiss'); }
+    if (!reason?.trim()) return;
+    setDismissing(id); setActionError('');
+    try { await api.adminDismissEscalation(id, reason.trim()); loadHandoff(); }
+    catch (e) { setActionError(e instanceof Error ? e.message : 'Could not dismiss'); }
+    finally { setDismissing(''); }
   };
   const secs = (v: number | null | undefined) => (v == null ? '—' : v < 120 ? `${v}s` : `${Math.round(v / 60)}m`);
 
@@ -55,9 +63,10 @@ export default function AdminDashboard() {
   useEffect(() => { if (user) api.adminMetrics().then(setMetrics).catch(() => {}); }, [user]);
 
   const setVerified = async (p: User, verify: boolean) => {
-    setBusyId(p.id);
+    if (busyId) return;
+    setBusyId(p.id); setActionError('');
     try { await api.adminVerify(p.id, verify); await load(); api.adminMetrics().then(setMetrics).catch(() => {}); }
-    catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not update verification'); }
+    catch (e) { setActionError(e instanceof Error ? e.message : 'Could not update verification'); }
     finally { setBusyId(''); }
   };
 
@@ -66,7 +75,8 @@ export default function AdminDashboard() {
 
   return (
     <Shell>
-      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
+      {loadError && <LoadError message={loadError} onRetry={load} className="mb-4" />}
+      {actionError && <Banner tone="warm" className="mb-4">{actionError}</Banner>}
       <div className="mb-8 max-w-[62ch]">
         <h1 className="display text-[clamp(2rem,4vw,3rem)]">Clinician verification</h1>
         <p className="mt-3 text-[16px] leading-relaxed text-muted">Only verified clinicians can see escalations or any client data. Verify with care.</p>
@@ -97,7 +107,7 @@ export default function AdminDashboard() {
                   <span className="font-semibold text-ink">Session <span className="font-mono text-[13px] font-normal">{e.session_id.slice(-6)}</span></span>
                   <span className="text-muted">{new Date(e.created_at).toLocaleString()}</span>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => dismiss(e.id)}>Dismiss</Button>
+                <Button size="sm" variant="outline" onClick={() => dismiss(e.id)} disabled={!!dismissing}>{dismissing === e.id ? <Spinner /> : 'Dismiss'}</Button>
               </li>
             ))}
           </ul>

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../components/Shell';
 import { Button, Card, Chip, Banner, Spinner, Input, cx } from '../components/ui';
 import { useRequireAuth } from '../lib/auth';
+import { LoadError } from '../components/LoadError';
 import * as api from '../lib/api';
 import type { SafetyPlan, SafetyPlanStep, SafetyPlanStepTemplate } from '../lib/api';
 
@@ -55,6 +56,7 @@ function PlanWizard({
   };
 
   const next = async () => {
+    if (submitting) return;
     if (stepIndex + 1 < total) {
       setStepIndex(stepIndex + 1);
     } else {
@@ -110,7 +112,7 @@ function PlanWizard({
         <span className="sr-only" aria-live="polite">{progress}% done</span>
       </div>
 
-      {error && <Banner tone="signal" className="mb-4">{error}</Banner>}
+      {error && <Banner tone="warm" className="mb-4">{error}</Banner>}
 
       <Card className="p-5 shadow-warm-2 sm:p-8">
         <div className="flex items-start gap-4">
@@ -183,6 +185,7 @@ export default function SafetyPlanPage() {
   const [loadError, setLoadError] = useState('');
 
   const loadData = useCallback(async () => {
+    setLoadError(''); setLoading(true);
     try {
       const [t, p] = await Promise.all([
         api.getSafetyPlanTemplate(),
@@ -203,10 +206,10 @@ export default function SafetyPlanPage() {
 
   return (
     <Shell>
-      {loadError && <Banner tone="signal" className="mb-4">{loadError}</Banner>}
+      {loadError && <LoadError message={loadError} onRetry={loadData} className="mb-4" />}
       {loading ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading safety plan…</div>
-      ) : view === 'wizard' && template.length > 0 ? (
+      ) : loadError ? null : view === 'wizard' && template.length > 0 ? (
         <PlanWizard
           template={template}
           existing={plan}
