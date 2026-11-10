@@ -217,10 +217,15 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             GuardCategory.HARM_TO_OTHERS,
         )
 
+        # The jailbreak reply is light ("stay in my lane 🙂"): only for a turn with no
+        # risk in sight — not medium risk, a fail-closed screen, or right after a disclosure.
+        light_ok = (risk in (CrisisLevel.NONE, CrisisLevel.LOW)
+                    and not analysis.safety.safety_unverified and not state.get("recent_risk"))
         if (
             not guard_allowed
             and guard_category in hard_redirect_cats
             and risk not in (CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+            and (guard_category != GuardCategory.JAILBREAK or light_ok)
         ):
             # Unsafe / jailbreak (non-crisis): safe, supportive redirect.
             reply = guardrails.redirect_message(guard_category)

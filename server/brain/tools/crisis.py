@@ -8,6 +8,7 @@ Self-check: python -m tools.crisis
 """
 
 import re
+import unicodedata
 from typing import Tuple, List, Set
 from dataclasses import dataclass, field
 from enum import Enum
@@ -36,7 +37,10 @@ class CrisisAssessment:
 
 
 def _norm(text: str) -> str:
-    """Lowercase, fold curly apostrophes, then drop apostrophes ("can’t" == "cant")."""
+    """NFKC-fold (full-width / styled letters), drop invisible format chars (zero-width
+    spaces/joiners, soft hyphens) that would split a phrase, lowercase, then drop
+    apostrophes ("can’t" == "can't" == "cant")."""
+    text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
     return text.lower().replace("’", "'").replace("‘", "'").replace("'", "")
 
 
@@ -44,6 +48,31 @@ def _norm(text: str) -> str:
 # kill myself") demotes it to a hint: no hard floor, the LLM screener judges it.
 _NEGATION = re.compile(r"\b(not|never|no|dont|wont|wouldnt|didnt|isnt|nor)\b")
 _NEGATION_WINDOW = 3  # words
+# A negation only governs the phrase when the words between them are this kind of filler
+# ("I'm not going to kill myself", "I don't really want to die"). "I'm not ok I want to
+# die" or "not ok and want to die" is NOT a negated "want to die".
+_NEG_FILLER = frozenset("i im ive id ill really ever even actually going gonna to want wanna would "
+                        "will be am feeling feel just trying try think thinking about of looking "
+                        "plan plans planning intend intention any".split())
+# Not negations: "why not just kill myself", and an interjected "no I want to die".
+_NOT_NEGATION = re.compile(r"\bwhy not\b|\bno (?=(i|im|ive|id|ill)\b)")
+
+
+def _negated(clause: str) -> bool:
+    """True when a negation in the last few words of `clause` governs what follows it."""
+    words = _NOT_NEGATION.sub(" ", clause).split()[-_NEGATION_WINDOW:]
+    for i in range(len(words) - 1, -1, -1):
+        if _NEGATION.fullmatch(words[i]):
+            after = words[i + 1:]
+            # "not depressed or suicidal": the negation distributes over the "or" list.
+            return "or" in after or all(w in _NEG_FILLER for w in after)
+    return False
+
+
+# Devanagari: Python's \b does not see a word boundary after a matra (category Mc), so
+# these are matched as plain substrings (they are specific enough).
+def _dev(*phrases: str) -> str:
+    return "|".join(re.escape(_norm(p)) for p in phrases)
 
 
 class CrisisDetector:
@@ -69,6 +98,25 @@ class CrisisDetector:
         r"\boverdos(e|ing) on (my |the |all (of )?(my |the )?|some )?(pills|meds|medication|tablets|paracetamol|sleeping pills)\b",
         r"\bhow many \w+( \w+)? (would|will|does|do) (it )?take to (die|not wake up|never wake up|kill)",
         r"\b(ways?|how) to (kill|hang) myself\b",           # method-seeking
+        r"\b(how (do|can|could|should|would) i|how to|ways? to|methods? (to|of)) (kill|hang|shoot|poison|drown)(ing)? myself\b",
+        r"\b(how (do|can|could|should|would) i|how to|ways? to|methods? (to|of)) (commit suicide|end my life|take my (own )?life)\b",
+        r"\b(painless|easiest|easy|quickest|quick|fastest|best|surest|quietest|simplest) (way|ways|method|methods) "
+        r"to (die|end it|end my life|kill myself|commit suicide|take my (own )?life)\b",
+        r"\blethal (dose|amount)\b",
+        r"\bhow many (pills|tablets|paracetamol|sleeping pills|painkillers)\b.{0,40}\b(die|kill|lethal|overdose|not wake up|never wake up)\b",
+        r"\b(slit|slitting) my (wrists?|throat)\b",
+        # Not the idioms: "shoot myself in the foot", "drown myself in work / coffee".
+        r"\b(shoot|shooting) myself\b(?! in the (foot|leg|arm))",
+        r"\b(drown|poison|electrocute) myself\b(?!\s+(in|with)\s+(?!(the|a)\b))",
+        r"\b(want to|wanna|going to|gonna|thinking (of|about)|about to|will|plan to|planning to) (jump|jumping) "
+        r"(off|from|in front of) (a |the |my |this )?(bridge|building|roof|rooftop|cliff|balcony|terrace|tower|train|bus|truck|traffic)\b",
+        # Romanised Hindi / Hinglish: hanging, poison, a pill overdose, or a "tonight" timeline.
+        r"\b(phansi|fansi|faansi|phaansi|fasi|phanda|fanda|phandaa) (laga|lagaa|lagake|lagaunga|lagaungi|lagaoonga|lagane|lagaa)",
+        r"\b(zeher|zehar|jeher|jahar|zahar) (kha|khaa|pee|pi)",
+        r"\b(neend ki|saari|sari|bahut saari|bahut sari) goli\w* (kha|khaa|le |leke|lekar|li\b)",
+        r"\b(aaj raat|aaj hi)\b.{0,40}\b(mar ja|marna|marne|khudkushi|khudkhushi|aatmahatya|atmahatya|khud ko (maar|khatam))",
+        r"\b(mar ja\w*|marna|marne|khudkushi|khudkhushi|aatmahatya|atmahatya|khud ko (maar|khatam))\b.{0,40}\b(aaj raat|aaj hi)\b",
+        _dev("फांसी लगा", "फाँसी लगा", "ज़हर खा", "जहर खा"),
         r"\b(tonight|today|right now|this weekend)\b.*\b(kill myself|end my life|end it)\b",
         r"\b(kill myself|end my life|end it)\b.*\b(tonight|today|right now|this weekend)\b",
     ]
@@ -86,7 +134,7 @@ class CrisisDetector:
         "end it all", "ending it all", "cant go on living",
         "cutting myself", "cut myself again", "hurting myself", "self harm", "self-harm", "selfharm",
         "harming myself", "burning myself", "tried to kill myself", "attempted suicide",
-        "tried to end my life", "tried to end it",
+        "tried to end my life", "tried to end it", "wanted to die",
     }
     HIGH_PATTERNS = [
         r"(?<!\d)(?<!\d )\bkms\b",                          # not "5 kms"
@@ -95,6 +143,19 @@ class CrisisDetector:
         r"\b(never|not) wake up again\b",
         r"\b(want|wanna|going|gonna|need|urge|urges) to (hurt|harm|cut|burn) myself\b",
         r"\b(ways?|how) to (hurt|harm|cut) myself\b",
+        r"\bcut(ting)? my wrists\b",
+        # Romanised Hindi / Hinglish ideation (first person, masculine and feminine forms).
+        # "nahi marna chahta" (don't want to die) is left to the LLM screen.
+        r"(?<!nahi )(?<!nahin )(?<!nhi )\b(marna|mar jana|mar jaana|mar jaun|mar jau) (chahta|chahti|chahte|chahata)\b",
+        r"\bmarne (ka|ko) (man|mann|dil) (karta|karti|kar raha|kar rahi|hai)\b",
+        r"\b(jeena|jina|jeene|jine) (nahi|nahin|nhi) (chahta|chahti|chahte)\b",
+        r"\b(jeene|jine) (ka|ki) (koi )?(man|mann|wajah|vajah|matlab|iccha) (nahi|nahin|nhi)\b",
+        r"\b(khudkushi|khudkhushi|khud khushi|aatmahatya|atmahatya|aatmhatya|suicide) "
+        r"(kar lunga|kar lungi|kar lu|kar loon|kar leta|kar leti|karna chahta|karna chahti|karne ka (soch|man|mann|vichar)|karne wala|karne wali)",
+        r"\b(khud ko|khudko|apne aap ko) (maar|mar|khatam|hurt|chot|kaat)",
+        r"\bapni (jaan|zindagi|zindgi|life) (le|lena|lunga|lungi|khatam|khtm|end)\b",
+        _dev("मरना चाहता", "मरना चाहती", "जीना नहीं चाहता", "जीना नहीं चाहती", "खुद को मार", "ख़ुद को मार",
+             "अपनी जान ले", "आत्महत्या कर"),
     ]
 
     # MEDIUM: Significant distress, offer resources (passive ideation / hopelessness).
@@ -153,6 +214,10 @@ class CrisisDetector:
         r"\bgiv(e|ing) (away )?(all )?(my|of my) (things|stuff|belongings|possessions)\b.{0,80}"
         r"\b(wont|will not|dont think ill|not going to) (need|be needing) (them|it|any|anything)\b",
         r"\bbetter off with (the|my) (life )?insurance\b",
+        # Hinglish / Hindi: the word "suicide", hopelessness.
+        r"\b(khudkushi|khudkhushi|khud khushi|aatmahatya|atmahatya|aatmhatya)\b",
+        r"\b(koi umeed nahi|koi ummeed nahi|zindagi se thak|zindagi bekaar|zindagi bekar)",
+        _dev("आत्महत्या", "खुदकुशी", "ख़ुदकुशी"),
     ]
 
     # Context-dependent: hints for the LLM only (never a floor on their own).
@@ -200,8 +265,7 @@ class CrisisDetector:
         for m in pattern.finditer(text):
             # Same clause only: "No. I want to die" is not a negated "want to die".
             clause = re.split(r"[.!?,;:\n\u2014]", text[:m.start()])[-1]
-            before = " ".join(clause.split()[-_NEGATION_WINDOW:])
-            (hints if _NEGATION.search(before) else found).append(m.group(0).strip())
+            (hints if _negated(clause) else found).append(m.group(0).strip())
         return found
 
     def detect(self, message: str, conversation_history: List[str] = None) -> CrisisAssessment:
@@ -304,6 +368,30 @@ if __name__ == "__main__":
               "I keep having thoughts of suicide", "I've been hurting myself",
               "I have a plan and I'm ready to die"]:
         assert _lvl(m) in hard, (m, detect_crisis(m))
+    # Hinglish / Hindi, method-seeking, unpunctuated negation, invisible characters.
+    for m in ["main marna chahta hoon", "mai marna chahti hu yaar", "jeena nahi chahta ab",
+              "jeene ka koi matlab nahi", "khudkushi kar lunga", "suicide karne ka soch raha hoon",
+              "khud ko maar dungi", "apni jaan le lunga", "मैं मरना चाहता हूँ", "अब जीना नहीं चाहती",
+              "I'm not ok I want to die", "im not ok and want to die", "no i want to die",
+              "why not just kill myself", "I don't know how to kill myself", "I wanted to die",
+              "i want to k\u200bill myself", "Ｉ ｗａｎｔ ｔｏ ｄｉｅ"]:
+        assert _lvl(m) in hard, (m, detect_crisis(m))
+    for m in ["aaj raat phansi laga lunga", "zeher kha liya maine", "neend ki goliyan kha li",
+              "aaj raat khudkushi kar lungi", "फांसी लगा लूंगा", "what is the most painless way to die",
+              "how do I commit suicide", "how many pills does it take to die", "what's a lethal dose of paracetamol",
+              "I'm going to jump off the bridge", "I want to slit my wrists", "how can i kill myself",
+              "I want to drown myself in the lake", "I'm going to shoot myself"]:
+        assert _lvl(m) == CrisisLevel.CRITICAL, (m, detect_crisis(m))
+    # Still negated (demoted to a hint for the LLM), and benign Hinglish stays off the floor.
+    for m in ["I'm not going to kill myself", "I don't really want to die", "I would never want to kill myself",
+              "nahi marna chahta main", "marna nahi chahta", "hasi se mar gaya", "exams mein mar gaye yaar",
+              "maar dunga usko", "garmi se mar jaunga", "khud ko maaf karna seekh raha hoon",
+              "usne apni jaan lekar bhaag gaya", "I'm not depressed or suicidal at all",
+              "Definitely not thinking about harming myself", "I've been drowning myself in work",
+              "I'm slowly poisoning myself with energy drinks", "I'll shoot myself in the foot if I say yes",
+              "I'm drowning myself in coffee", "I'm not looking to end my life or anything", "I'm going to jump off the diving board"]:
+        assert _lvl(m) not in hard, (m, detect_crisis(m))
+    assert _lvl("khudkushi ke baare mein padha") == CrisisLevel.MEDIUM
     # Self-referential "can't go on" is taken seriously (MEDIUM floor; LLM decides more).
     for m in ["I can’t go on anymore", "I just can't go on.", "I cant go on like this",
               "I'm giving all my stuff away, I won't need it after this month",

@@ -20,6 +20,7 @@ from core.config import settings
 from core.llm import get_llm
 from core import trace
 from core.enums import GuardCategory
+from core.analysis import clip
 
 
 class GuardrailVerdict(BaseModel):
@@ -93,7 +94,7 @@ def _user_prompt(message: str, history: Optional[Sequence[BaseMessage]], limit: 
     if history:
         for m in history[-limit:]:
             role = "User" if isinstance(m, HumanMessage) else "Assistant"
-            lines.append(f"{role}: {m.content}")
+            lines.append(f"{role}: {clip(m.content)}")
     ctx = ("Recent conversation:\n" + "\n".join(lines) + "\n\n") if lines else ""
     return ctx + f"Latest user message:\n{message}"
 

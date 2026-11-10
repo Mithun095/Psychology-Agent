@@ -233,7 +233,9 @@ async def decide(
                 )
                 for _ in range(settings.triage_samples)
             ]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
+            # Bounded like the safety screen: on a hang the floor decides (below).
+            results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True),
+                                             timeout=settings.safety_timeout_seconds)
             
             valid_decisions = [r for r in results if isinstance(r, TriageDecision)]
             if not valid_decisions:
@@ -244,7 +246,7 @@ async def decide(
                 actions = [d.action.value for d in valid_decisions]
                 trace.event("triage", f"self-consistency samples ({len(valid_decisions)}): {actions} → selected {decision.action.value}")
     except Exception as e:  # noqa: BLE001
-        print(f"⚠ triage agent error: {e}")
+        print(f"⚠ triage agent error: {e!r}")
         trace.stage("triage", "fallback", "triage agent unavailable → deterministic floor")
         return TriageDecision(action=floor, rationale="Decided by Aria's built-in safety rules (the triage agent was unavailable).", confidence=0.6)
 

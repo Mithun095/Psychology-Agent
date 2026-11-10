@@ -94,6 +94,9 @@ def _parse_json_object(text: str) -> dict:
         return {}
 
 
+_AUTH_COOLDOWN_SECONDS = 3600.0
+
+
 class GroqKeyPool:
     """Round-robin pool of Groq API keys with per-(key, model) cool-down on rate limit.
 
@@ -181,6 +184,9 @@ class LLMRouter:
                 temperature=temperature,
                 max_tokens=max_tokens,
                 reasoning_effort=reasoning_effort,
+                # Without this the SDK default (60s, x retries, x transient key retries)
+                # lets one hung call hold a turn for minutes.
+                timeout=settings.llm_request_timeout_seconds,
                 # The SDK's own retry sleeps through a 429's retry-after (20s seen on the
                 # guard model) before the pool ever sees it. With spare keys, failing over
                 # is instant; with one key there is nothing to fail over to, so let it wait.
@@ -227,6 +233,14 @@ class LLMRouter:
                 last_err = e
                 latency = (time.perf_counter() - started) * 1000
                 status = _status(e)
+                # A revoked / unauthorised key (401), or an account without access to this
+                # model (403), fails only on THAT key: park it and try the next one, instead
+                # of failing ~1/N of all calls (safety would fail closed on every one).
+                if status in (401, 403):
+                    self._pool.mark_rate_limited(api_key, _AUTH_COOLDOWN_SECONDS,
+                                                 None if status == 401 else model)
+                    trace.record_call(model, idx, latency, False, f"{status} → key parked")
+                    continue
                 # A client error (bad model id, 400, 413 too large, auth) fails the same way
                 # on every key — surface it now instead of as a misleading "rate-limited".
                 if isinstance(status, int) and 400 <= status < 500 and status != 429:
@@ -351,4 +365,27 @@ if __name__ == "__main__":
     p.mark_rate_limited("a", 60, "composer")
     assert "a" not in p.candidates("composer") and "a" in p.candidates("safety")
     assert p.stats() == {"total_keys": 2, "cooling": 1, "available": 1}
+
+    # A key that 401s is parked for every model and the call moves on to the next key.
+    import asyncio
+
+    class _Err(Exception):
+        def __init__(self, status):
+            super().__init__(f"status {status}")
+            self.status_code = status
+
+    class _Fake:
+        def __init__(self, key):
+            self.key = key
+
+        async def ainvoke(self, messages):
+            if self.key == "bad":
+                raise _Err(401)
+            return "ok"
+
+    r = LLMRouter()
+    r._pool = GroqKeyPool(["bad", "good"], 60)
+    r._groq = lambda key, *a, **k: _Fake(key)
+    assert asyncio.run(r._run("m", 0.0, 10, [])) == "ok"
+    assert r._pool.candidates("other") == ["good"]
     print("llm: all checks passed")
