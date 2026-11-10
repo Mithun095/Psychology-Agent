@@ -65,10 +65,10 @@ export default function Landing() {
             ))}
           </nav>
           <ThemeToggle />
-          <Link href="/login" className="hidden px-3 py-2 text-[15px] font-semibold text-ink hover:text-primary sm:inline-block">Sign in</Link>
+          <Link href="/login" className="whitespace-nowrap px-2 py-2 text-[15px] font-semibold text-ink hover:text-primary sm:px-3">Sign in</Link>
           <button onClick={start} disabled={busy}
             className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-pill px-4 text-[15px] font-semibold text-pill-on transition-[background-color,box-shadow] hover:bg-pill-2 hover:shadow-warm-2 disabled:opacity-60">
-            Start talking
+            <span className="sm:hidden">Start</span><span className="hidden sm:inline">Start talking</span>
           </button>
         </div>
       </header>
