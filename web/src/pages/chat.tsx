@@ -53,7 +53,8 @@ export default function ChatPage() {
 
 function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
   { ready: boolean; sessionParam?: string; onNewChat: () => void; onOpenChat: (id: string) => void }) {
-  const { user, loading, startAnonymous } = useAuth();
+  const { user, loading } = useAuth();
+  const router = useRouter();
   const [chatsOpen, setChatsOpen] = useState(false);
   // Set when continuing a past chat: its title and when it started.
   const [continuing, setContinuing] = useState<{ title: string; when: string } | null>(null);
@@ -254,7 +255,8 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
     cancelledRef.current = false;
 
     (async () => {
-      if (!user) { try { await startAnonymous('Guest'); } catch { if (!cancelled) setFatal('Could not start a private session.'); return; } }
+      // Guest access is off: chatting needs an account.
+      if (!user) { router.replace('/login?next=/chat'); return; }
       if (cancelled) return; // a newer run owns the session (StrictMode double-mount)
       // A reload mid-handoff must land back in the clinician's session, not a fresh bot one.
       let sid = '';
@@ -325,7 +327,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
 
     return () => { cancelled = true; cancelledRef.current = true; socketRef.current?.close(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, startAnonymous, sessionParam, ready]);
+  }, [loading, sessionParam, ready]);
 
   // Reopen the socket if it's dead and we have a session (used by the focus/visibility
   // heal and by send()). Browsers may drop a backgrounded socket; coming back should

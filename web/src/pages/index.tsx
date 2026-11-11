@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Brand } from '../components/Brand';
+import { ChatSimulation } from '../components/ChatSimulation';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { cx } from '../components/ui';
 import { useAuth, homeForRole } from '../lib/auth';
@@ -15,14 +16,6 @@ const CREW = [
   { name: 'Critic', tint: 'bg-tint-peach', desc: 'Re-reads the reply for safety and kindness before you see it.' },
 ];
 
-const DECIDED = [
-  { name: 'Safety', tint: 'bg-tint-peach', note: 'No risk in this message' },
-  { name: 'Signals', tint: 'bg-tint-sky', note: 'Drained, wants to vent' },
-  { name: 'Triage', tint: 'bg-tint-sage', note: 'Keep listening' },
-  { name: 'Composer', tint: 'bg-tint-ochre', note: 'Wrote a reply' },
-  { name: 'Critic', tint: 'bg-tint-peach', note: 'Approved for warmth' },
-];
-
 const LADDER = [
   { when: 'Someone first mentions dark thoughts', what: 'Aria slows down, stays with them, and shares crisis lines gently.', tone: 'bg-surface' },
   { when: 'It comes up again', what: 'Aria checks in directly and keeps a clinician informed in the background.', tone: 'bg-surface' },
@@ -33,42 +26,16 @@ const FAQ = [
   { q: 'Is Aria a therapist?', a: 'No. Aria is a first level of support for the hours between appointments: someone to talk to, who helps you notice what you need and connects you with a real clinician when it matters. It does not diagnose.' },
   { q: 'Who can see what I write?', a: 'Only you. A clinician sees your conversations or your card only if you choose to share them, and you can take that back at any time.' },
   { q: 'What happens in a crisis?', a: 'The safety check runs on every message. If you might be in danger, Aria shows crisis helplines immediately and brings in a person. In India you can call Tele-MANAS on 14416 at any hour.' },
-  { q: 'Do I need an account?', a: 'No. You can start talking as a guest. Create an account if you want Aria to remember you between visits.' },
+  { q: 'Do I need an account?', a: 'Yes, a free one. It keeps your conversations private to you, and lets Aria remember what matters to you between visits.' },
   { q: 'Can I write in Hindi or Hinglish?', a: 'Yes. Write the way you talk, and Aria replies in the same language and script.' },
 ];
 
 export default function Landing() {
-  const { user, loading, startAnonymous } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
-  // Skip while start() is navigating to /chat itself, or the two navigations race.
-  useEffect(() => { if (!loading && user && !busy) router.replace(homeForRole(user.role)); }, [loading, user, router, busy]);
-
-  // "Behind this reply" lights bead by bead, once, when it is actually seen — and never
-  // before the hero thread has finished drawing, so the two moments don't overlap.
-  const beadsRef = useRef<HTMLOListElement>(null);
-  const [lit, setLit] = useState(false);
-  useEffect(() => {
-    const el = beadsRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setLit(true); return; }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const born = performance.now();
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      timer = setTimeout(() => setLit(true), Math.max(0, 1800 - (performance.now() - born)));
-    }, { threshold: 0.6 });
-    io.observe(el);
-    return () => { io.disconnect(); clearTimeout(timer); };
-  }, []);
-
-  const start = async () => {
-    setBusy(true);
-    try { await startAnonymous('Guest'); router.push('/chat'); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Could not open a conversation. Try again in a moment.'); setBusy(false); }
-  };
+  // Already signed in: go straight home.
+  useEffect(() => { if (!loading && user) router.replace(homeForRole(user.role)); }, [loading, user, router]);
 
   const wrap = 'mx-auto w-[min(1120px,100%-32px)] sm:w-[min(1120px,100%-64px)]';
 
@@ -85,10 +52,10 @@ export default function Landing() {
           </nav>
           <ThemeToggle />
           <Link href="/login" className="whitespace-nowrap px-2 py-2 text-[15px] font-semibold text-ink hover:text-primary sm:px-3">Sign in</Link>
-          <button onClick={start} disabled={busy}
-            className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-pill px-4 text-[15px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:bg-pill-2 hover:shadow-warm-2 active:scale-[0.98] disabled:opacity-60">
-            <span className="sm:hidden">Start</span><span className="hidden sm:inline">Start talking</span>
-          </button>
+          <Link href="/register"
+            className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-pill px-4 text-[15px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:bg-pill-2 hover:shadow-warm-2 active:scale-[0.98]">
+            Get started
+          </Link>
         </div>
       </header>
 
@@ -110,58 +77,17 @@ export default function Landing() {
               works out what you need, and brings in a real person when it matters.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
-              <button onClick={start} disabled={busy}
-                className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 active:translate-y-0 active:scale-[0.98] disabled:opacity-60">
-                {busy ? 'Opening your conversation…' : 'Start talking, no sign-up'}
-              </button>
-              <Link href="/register" className="link">Create an account</Link>
+              <Link href="/register"
+                className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 active:translate-y-0 active:scale-[0.98]">
+                Create an account
+              </Link>
+              <Link href="/login" className="link">Sign in</Link>
             </div>
-            {error && <p role="alert" className="mt-4 text-[15px] font-medium text-signal">{error}</p>}
-            <p className="mt-5 text-[15px] text-muted">Free and anonymous. Not a substitute for emergency care.</p>
+            <p className="mt-5 text-[15px] text-muted">Free, private, and always on. Not a substitute for emergency care.</p>
 
             {/* A session with Aria: the reply on the left, what each agent decided on the right */}
             <div className="wash mt-[clamp(40px,5vw,64px)] rounded-hero p-[clamp(10px,4vw,52px)] text-left">
-              <div role="img" aria-label="A sample conversation. Someone says work has drained them. Aria replies warmly and asks what has weighed on them most. Beside it, the five agents show what they decided."
-                className="overflow-hidden rounded-card bg-surface shadow-warm-3">
-                <div className="flex items-center gap-3 border-b border-line px-[22px] py-4">
-                  <b className="mr-auto font-display text-[1.3rem] font-semibold tracking-[-0.01em] text-ink">Tuesday, 11:48 pm</b>
-                  <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-ok">
-                    <span className="h-2 w-2 rounded-full bg-ok" aria-hidden />Private
-                  </span>
-                </div>
-                <div className="grid min-[821px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-                  <div className="grid content-start gap-4 p-4 sm:p-6">
-                    <p className="ml-auto max-w-[80%] rounded-card rounded-br-md bg-pill px-4 py-3 text-[1.02rem] leading-[1.45] text-pill-on">
-                      Work has completely drained me this week. I can&apos;t even switch off at night.
-                    </p>
-                    <div className="max-w-[88%] rounded-card rounded-bl-md border border-line bg-surface-2 px-5 py-4">
-                      <p className="font-display text-[1.22rem] leading-[1.42] text-ink">
-                        That sounds exhausting to carry, especially when even the nights don&apos;t give you a break.
-                        What part of this week has weighed on you the most?
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 rounded-ctl border border-line-2 bg-surface py-2.5 pl-4 pr-3 text-[15px] text-muted">
-                      Share what is on your mind…
-                      <span className="rounded-ctl bg-pill px-3 py-1.5 text-[14px] font-semibold text-pill-on">Send</span>
-                    </div>
-                  </div>
-                  <div className="border-t border-line bg-surface-2 px-5 py-5 min-[821px]:border-l min-[821px]:border-t-0 sm:px-6">
-                    <h3 className="mb-3 text-[14px] font-semibold text-muted">Behind this reply</h3>
-                    <ol ref={beadsRef} className="relative">
-                      <span aria-hidden className="absolute bottom-3 left-[7px] top-3 w-[2px] rounded bg-thread/25" />
-                      <span aria-hidden className={cx('absolute bottom-3 left-[7px] top-3 w-[2px] origin-top rounded bg-thread/70 transition-transform duration-[1300ms] ease-out', lit ? 'scale-y-100' : 'scale-y-0')} />
-                      {DECIDED.map((d, i) => (
-                        <li key={d.name} className="relative flex items-center gap-3 py-2">
-                          <span aria-hidden style={{ transitionDelay: `${i * 260}ms` }}
-                            className={cx('relative h-4 w-4 flex-none rounded-full ring-2 transition-[background-color,box-shadow] duration-500', lit ? cx('ring-thread', d.tint) : 'bg-surface ring-line-2')} />
-                          <span className="w-[5.5rem] flex-none text-[15px] font-semibold text-ink">{d.name}</span>
-                          <span className="text-[14.5px] text-muted">{d.note}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                </div>
-              </div>
+              <ChatSimulation />
             </div>
           </div>
         </section>
@@ -266,10 +192,10 @@ export default function Landing() {
               <h2 className="display mx-auto max-w-[14ch] text-[clamp(2.4rem,6vw,4.6rem)] leading-[0.98]">You don&apos;t have to carry it alone.</h2>
               <p className="mx-auto mt-5 max-w-[42ch] text-[clamp(1.05rem,1.5vw,1.22rem)] leading-relaxed text-ink-2">Start with one sentence. Aria will meet you there.</p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
-                <button onClick={start} disabled={busy}
-                  className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 active:translate-y-0 active:scale-[0.98] disabled:opacity-60">
-                  Start talking, no sign-up
-                </button>
+                <Link href="/register"
+                  className="inline-flex h-12 items-center rounded-ctl bg-pill px-[22px] text-[16px] font-semibold text-pill-on transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-pill-2 hover:shadow-warm-2 active:translate-y-0 active:scale-[0.98]">
+                  Create an account
+                </Link>
                 <Link href="/login" className="link">Sign in</Link>
               </div>
             </div>
