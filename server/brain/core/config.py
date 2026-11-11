@@ -20,6 +20,7 @@ if sys.platform.startswith("win"):
         sys.stderr.reconfigure(encoding="utf-8")
 
 import os
+import re
 from typing import List, Optional
 from functools import lru_cache
 
@@ -135,14 +136,35 @@ class Settings(BaseSettings):
 
     @property
     def groq_keys(self) -> List[str]:
-        """Parsed, de-duplicated Groq keys (the list var, else the legacy single key)."""
-        raw = self.groq_api_keys or self.groq_api_key or ""
+        """All configured Groq keys, de-duplicated, in order.
+
+        Accepts any mix of: GROQ_API_KEYS (comma-separated, used on Render), the legacy
+        single GROQ_API_KEY, and numbered GROQ_API_KEY_1, GROQ_API_KEY_2, … (one per line
+        in .env, easy to read and count). Numbered keys come from the process environment
+        (Docker/hosts) and from the .env file itself (local runs).
+        """
+        raw = [self.groq_api_keys or "", self.groq_api_key or ""]
+        numbered = {}
+        sources = [dict(os.environ)]
+        try:
+            from dotenv import dotenv_values
+            if _ROOT_ENV and os.path.exists(_ROOT_ENV):
+                sources.append({k: v for k, v in dotenv_values(_ROOT_ENV).items() if v})
+        except Exception:  # noqa: BLE001 - dotenv missing/unreadable: env vars still work
+            pass
+        for src in sources:
+            for name, value in src.items():
+                m = re.fullmatch(r"GROQ_API_KEY_(\d+)", name)
+                if m and value:
+                    numbered.setdefault(int(m.group(1)), value)
+        raw += [numbered[n] for n in sorted(numbered)]
         seen, keys = set(), []
-        for k in raw.split(","):
-            k = k.strip()
-            if k and k not in seen:
-                seen.add(k)
-                keys.append(k)
+        for chunk in raw:
+            for k in chunk.split(","):
+                k = k.strip().strip("'\"")
+                if k and k not in seen:
+                    seen.add(k)
+                    keys.append(k)
         return keys
 
     class Config:

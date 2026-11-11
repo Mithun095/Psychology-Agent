@@ -764,9 +764,9 @@ async def transcribe_audio(
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio file")
 
-    # Pick Groq keys from the environment (same var the brain uses).
-    keys_raw = os.environ.get("GROQ_API_KEYS") or os.environ.get("GROQ_API_KEY") or ""
-    keys = [k.strip() for k in keys_raw.split(",") if k.strip()]
+    # Same key pool as the brain (comma list, single key, or numbered GROQ_API_KEY_N).
+    from core.config import settings as _brain_settings
+    keys = list(_brain_settings.groq_keys)
     if not keys:
         raise HTTPException(status_code=503, detail="Speech transcription is not configured (no GROQ_API_KEY)")
 
@@ -832,8 +832,9 @@ async def speak_text(
     """
     if not speak_limiter.allow(current_user["id"]):
         raise HTTPException(status_code=429, detail="Too many speech requests — try again in a moment.")
-    keys_raw = os.environ.get("GROQ_API_KEYS") or os.environ.get("GROQ_API_KEY") or ""
-    keys = [k.strip() for k in keys_raw.split(",") if k.strip()]
+    # Same key pool as the brain (comma list, single key, or numbered GROQ_API_KEY_N).
+    from core.config import settings as _brain_settings
+    keys = list(_brain_settings.groq_keys)
     if not keys:
         raise HTTPException(status_code=503, detail="Speech is not configured (no GROQ_API_KEY)")
     random.shuffle(keys)  # spread chunks of one reply across the pool
