@@ -38,6 +38,11 @@ class UserLogin(BaseModel):
     password: str = Field(..., max_length=1024)
 
 
+class ChangePassword(BaseModel):
+    current_password: str = Field(..., max_length=1024)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
 class AnonymousUserCreate(BaseModel):
     """Anonymous user creation request"""
     display_name: Optional[str] = Field(default="Anonymous", max_length=100)

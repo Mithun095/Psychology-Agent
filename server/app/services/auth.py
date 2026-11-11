@@ -11,6 +11,7 @@ from typing import Optional
 import re
 import uuid
 from fastapi import HTTPException, status
+from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
 from app.models.user import UserModel, UserRole
@@ -187,3 +188,17 @@ async def get_user_by_id(user_id: str) -> Optional[dict]:
         return None
 
 
+
+
+async def change_password(user_id: str, current_password: str, new_password: str) -> None:
+    """Change a password after checking the current one (bcrypt off the event loop)."""
+    users_collection = get_collection("users")
+    user = await users_collection.find_one({"_id": ObjectId(user_id)})
+    if not user or not await asyncio.to_thread(verify_password, current_password, user.get("hashed_password", "")):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Your current password is incorrect.")
+    if current_password == new_password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a password different from the current one.")
+    await users_collection.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"hashed_password": await asyncio.to_thread(get_password_hash, new_password),
+                  "password_changed_at": datetime.utcnow()}})

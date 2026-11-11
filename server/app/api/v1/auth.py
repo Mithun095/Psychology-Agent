@@ -11,12 +11,14 @@ from app.schemas.user import (
     UserRegister,
     UserLogin,
     AnonymousUserCreate,
+    ChangePassword,
     Token
 )
 from app.services.auth import (
     register_user,
     create_anonymous_user,
-    login_user
+    login_user,
+    change_password,
 )
 from app.utils.ratelimit import signup_limiter, login_limiter, client_ip
 from app.utils.security import issue_ws_ticket
@@ -63,8 +65,9 @@ async def create_anonymous(user_data: AnonymousUserCreate, request: Request):
     
     - **display_name**: Optional display name (defaults to "Anonymous")
     """
-    _check_signup_quota(request)
-    return await create_anonymous_user(user_data)
+    # Guest access is turned off: everyone signs up (or signs in) first.
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Guest access is turned off. Please create an account or sign in.")
 
 
 @router.post("/login", response_model=Token)
@@ -99,3 +102,9 @@ async def test_auth():
     }
 
 
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_my_password(body: ChangePassword, current_user: dict = Depends(get_current_user)):
+    """Change your password (requires the current one)."""
+    await change_password(current_user["id"], body.current_password, body.new_password)
