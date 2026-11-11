@@ -90,3 +90,10 @@ async def require_verified_professional(
     return current_user
 
 
+
+
+async def require_professional(current_user: dict = Depends(get_current_user)) -> dict:
+    """Any professional account, verified or still applying (for the application flow)."""
+    if current_user.get("role") != "professional":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Professional access required")
+    return current_user

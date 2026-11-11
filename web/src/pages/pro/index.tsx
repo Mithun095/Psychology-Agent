@@ -7,6 +7,7 @@ import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib
 import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 import { RichText } from '../../components/RichText';
 import { enablePush } from '../../lib/push';
+import { ApplicationStatus } from '../../components/ApplicationStatus';
 
 // Queue priority: graduated ideation flags (low/medium) sit below real escalations.
 const PRIO = ['low', 'medium', 'high'];
@@ -228,10 +229,7 @@ export default function ProDashboard() {
   if (!verified) {
     return (
       <Shell>
-        <div className="max-w-[56ch] py-12">
-          <h1 className="display text-[clamp(2rem,4vw,3rem)]">Your clinician account is pending</h1>
-          <p className="mt-4 text-[16px] leading-relaxed text-muted">An admin needs to verify you before you can see escalations or client data. You&apos;ll get access here as soon as that&apos;s done.</p>
-        </div>
+        <ApplicationStatus />
       </Shell>
     );
   }

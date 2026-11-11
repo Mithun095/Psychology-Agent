@@ -13,18 +13,20 @@ Admin API — bootstrap the first admin and verify professionals.
 import secrets
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import require_admin
 from app.config import settings
 from app.services.admin import (
+    reject_application,
     bootstrap_admin,
     list_professionals,
     set_professional_verified,
     system_metrics,
 )
 from app.services.skills import skill_outcome_report
+from app.services import credentials as cred_svc
 
 router = APIRouter()
 
@@ -74,6 +76,28 @@ async def get_professionals(
 async def verify_professional(user_id: str, _admin: dict = Depends(require_admin)):
     """Verify a professional account so it gains clinician access."""
     return await set_professional_verified(user_id, True)
+
+
+class RejectRequest(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=500)
+
+
+@router.post("/professionals/{user_id}/reject")
+async def reject_professional(user_id: str, body: RejectRequest, _admin: dict = Depends(require_admin)):
+    """Decline an application with a reason the applicant sees (they can re-submit)."""
+    return await reject_application(user_id, body.reason)
+
+
+@router.get("/professionals/{user_id}/credential")
+async def view_credential(user_id: str, _admin: dict = Depends(require_admin)):
+    """The applicant's certificate file, for review. Served inert: no sniffing, sandboxed."""
+    f = await cred_svc.file_for_admin(user_id)
+    return Response(content=f["data"], media_type=f["content_type"], headers={
+        "Content-Disposition": f'inline; filename="{f["filename"]}"',
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; object-src 'self'",
+        "Cache-Control": "no-store",
+    })
 
 
 @router.post("/professionals/{user_id}/unverify")

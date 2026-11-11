@@ -29,6 +29,10 @@ def _public(user: dict) -> dict:
         "is_verified": user.get("is_verified", False),
         "is_active": user.get("is_active", True),
         "created_at": user.get("created_at"),
+        "verification_status": ("approved" if user.get("is_verified") else user.get("verification_status") or "pending")
+        if user.get("role") == UserRole.PROFESSIONAL.value else None,
+        "rejection_reason": user.get("rejection_reason"),
+        "applied_at": user.get("applied_at"),
     }
 
 
@@ -76,7 +80,12 @@ async def list_professionals(verified: Optional[bool] = None) -> List[dict]:
     if verified is not None:
         query["is_verified"] = verified
     cursor = users.find(query).sort("created_at", -1)
-    return [_public(u) for u in await cursor.to_list(length=200)]
+    out = [_public(u) for u in await cursor.to_list(length=200)]
+    from app.services.credentials import meta_for
+    creds = await meta_for([u["id"] for u in out])
+    for u in out:
+        u["credential"] = creds.get(u["id"])  # what they submitted as proof (no file bytes)
+    return out
 
 
 async def system_metrics() -> dict:
@@ -133,7 +142,9 @@ async def set_professional_verified(user_id: str, verified: bool) -> dict:
     if user.get("role") != UserRole.PROFESSIONAL.value:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User is not a professional")
 
-    await users.update_one({"_id": oid}, {"$set": {"is_verified": verified}})
+    await users.update_one({"_id": oid}, {"$set": {
+        "is_verified": verified, "verification_status": "approved" if verified else "pending",
+        "rejection_reason": None, "reviewed_at": datetime.utcnow()}})
     if not verified:
         from app.services.escalation import release_professional
         from app.utils.websocket import manager
@@ -141,3 +152,24 @@ async def set_professional_verified(user_id: str, verified: bool) -> dict:
         await manager.drop_user(user_id)  # stop the live escalation feed now
     user = await users.find_one({"_id": oid})
     return _public(user)
+
+
+async def reject_application(user_id: str, reason: str) -> dict:
+    """Decline a clinician application with a reason they'll see; they may re-submit."""
+    users = get_collection("users")
+    try:
+        oid = ObjectId(user_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid user id")
+    user = await users.find_one({"_id": oid})
+    if not user or user.get("role") != UserRole.PROFESSIONAL.value:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clinician not found")
+    await users.update_one({"_id": oid}, {"$set": {
+        "is_verified": False, "verification_status": "rejected",
+        "rejection_reason": " ".join(reason.split())[:500], "reviewed_at": datetime.utcnow()}})
+    if user.get("is_verified"):  # was live: take them off the feed now
+        from app.services.escalation import release_professional
+        from app.utils.websocket import manager
+        await release_professional(user_id)
+        await manager.drop_user(user_id)
+    return _public(await users.find_one({"_id": oid}))

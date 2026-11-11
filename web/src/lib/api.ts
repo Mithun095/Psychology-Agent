@@ -509,13 +509,73 @@ export function adminDismissEscalation(id: string, reason: string): Promise<Esca
   return request(`/api/v1/admin/escalations/${id}/dismiss`, { method: 'POST', body: { reason } });
 }
 export function adminMetrics(): Promise<SystemMetrics> { return request('/api/v1/admin/metrics'); }
-export function adminListProfessionals(verified?: boolean): Promise<User[]> {
+export function adminListProfessionals(verified?: boolean): Promise<AdminPro[]> {
   const q = verified === undefined ? '' : `?verified=${verified}`;
   return request(`/api/v1/admin/professionals${q}`);
+}
+/** A professional as the admin sees it: account + application + submitted proof. */
+export interface AdminPro extends User {
+  verification_status?: 'pending' | 'approved' | 'rejected' | null;
+  rejection_reason?: string | null;
+  applied_at?: string | null;
+  credential?: CredentialMeta | null;
 }
 export function adminVerify(userId: string, verify: boolean): Promise<User> {
   return request(`/api/v1/admin/professionals/${userId}/${verify ? 'verify' : 'unverify'}`, { method: 'POST', body: {} });
 }
 export function adminBootstrap(username: string, secret: string): Promise<User> {
   return request('/api/v1/admin/bootstrap', { method: 'POST', auth: false, body: { username }, headers: { 'X-Bootstrap-Secret': secret } });
+}
+
+// ---------------------------------------------------------------- Clinician applications
+export interface CredentialMeta {
+  filename: string; content_type: string; size: number;
+  qualification: string; license_number: string; uploaded_at: string;
+}
+export interface MyApplication {
+  status: 'pending' | 'approved' | 'rejected';
+  rejection_reason?: string | null;
+  credential: CredentialMeta | null;
+}
+
+/** Raw authenticated fetch for multipart uploads and file downloads (request() is JSON-only). */
+async function rawFetch(path: string, init: RequestInit): Promise<Response> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(init.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  } catch {
+    throw new ApiError("Couldn't reach the server. Check your connection and try again.", 0);
+  }
+  if (!res.ok) {
+    let detail = '';
+    try { const j = await res.json(); detail = typeof j.detail === 'string' ? j.detail : ''; } catch { /* not JSON */ }
+    throw new ApiError(detail || (res.status === 413 ? 'That file is too large (5 MB at most).' : `Request failed (${res.status})`), res.status);
+  }
+  return res;
+}
+
+/** Submit (or replace) the certificate an admin reviews before verifying a clinician. */
+export async function uploadCredential(file: File, qualification: string, licenseNumber: string): Promise<MyApplication> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('qualification', qualification);
+  form.append('license_number', licenseNumber);
+  return (await rawFetch('/api/v1/professionals/me/credential', { method: 'POST', body: form })).json();
+}
+export function getMyApplication(): Promise<MyApplication> {
+  return request('/api/v1/professionals/me/credential');
+}
+/** Admin: the applicant's certificate as a Blob (shown in a new tab via an object URL). */
+export async function getCredentialFile(userId: string): Promise<Blob> {
+  return (await rawFetch(`/api/v1/admin/professionals/${encodeURIComponent(userId)}/credential`, { method: 'GET' })).blob();
+}
+export function rejectProfessional(userId: string, reason: string) {
+  return request(`/api/v1/admin/professionals/${encodeURIComponent(userId)}/reject`, { method: 'POST', body: { reason } });
+}
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await rawFetch('/api/v1/auth/change-password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
 }

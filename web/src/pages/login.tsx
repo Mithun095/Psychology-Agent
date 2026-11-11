@@ -7,12 +7,12 @@ import { Button, Input, Label, Banner, Spinner } from '../components/ui';
 import { useAuth, homeForRole } from '../lib/auth';
 
 export default function LoginPage() {
-  const { login, startAnonymous } = useAuth();
+  const { login } = useAuth();
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState<'' | 'login' | 'guest'>('');
+  const [busy, setBusy] = useState<'' | 'login'>('');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,12 +30,6 @@ export default function LoginPage() {
     }
   };
 
-  const guest = async () => {
-    if (busy) return;
-    setError(''); setBusy('guest');
-    try { await startAnonymous('Guest'); router.push('/chat'); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Could not start'); setBusy(''); }
-  };
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
@@ -62,13 +56,9 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="my-5 flex items-center gap-3 text-[14px] text-muted">
-              <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
-            </div>
-            <Button variant="outline" size="lg" className="w-full" onClick={guest} disabled={busy !== ''}>
-              {busy === 'guest' ? <><Spinner /><span className="sr-only">Starting a guest session</span></> : 'Continue as guest'}
-            </Button>
-            <p className="mt-3 text-center text-[14px] text-muted">No account needed. Your chat stays private.</p>
+            <p className="mt-5 rounded-ctl bg-surface-2 px-4 py-3 text-[14px] leading-relaxed text-muted">
+              In danger right now? Call <b className="text-ink">Tele-MANAS 14416</b> or <b className="text-ink">112</b> in India, or your local emergency number. You don&apos;t need an account for that.
+            </p>
           </div>
           <p className="mt-6 text-center text-[15px] text-muted">
             New here? <Link href="/register" className="link">Create an account</Link>

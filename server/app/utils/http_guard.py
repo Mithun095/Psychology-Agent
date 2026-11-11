@@ -7,6 +7,7 @@ scopes pass through untouched (uvicorn's --ws-max-size caps frames).
 
 MAX_BODY = 1024 * 1024             # JSON APIs: nothing legitimate is near 1 MB
 MAX_UPLOAD = 11 * 1024 * 1024      # /chat/transcribe: 10 MB audio + multipart overhead
+MAX_CREDENTIAL = 6 * 1024 * 1024   # /professionals/me/credential: 5 MB file + form fields
 
 _HEADERS = [
     (b"x-content-type-options", b"nosniff"),
@@ -33,7 +34,9 @@ class HttpGuard:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        limit = MAX_UPLOAD if scope["path"].endswith("/transcribe") else MAX_BODY
+        path = scope["path"]
+        limit = (MAX_UPLOAD if path.endswith("/transcribe")
+                 else MAX_CREDENTIAL if path.endswith("/me/credential") else MAX_BODY)
         declared = dict(scope["headers"]).get(b"content-length")
         if declared and declared.isdigit() and int(declared) > limit:
             return await _send_413(send)

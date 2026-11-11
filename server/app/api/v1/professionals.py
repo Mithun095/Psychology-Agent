@@ -9,12 +9,13 @@ Professional dashboard API (verified professionals only).
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import require_verified_professional
+from app.api.deps import require_professional, require_verified_professional
 from app.services import escalation as escalation_svc
 from app.services import professionals as prof_svc
+from app.services import credentials as cred_svc
 from app.services.auth import get_user_by_id
 from app.utils.security import redeem_ws_ticket
 from app.utils.websocket import manager
@@ -24,6 +25,24 @@ router = APIRouter()
 
 class ProMessageRequest(BaseModel):
     content: str = Field(..., min_length=1, max_length=5000)
+
+
+@router.post("/me/credential")
+async def upload_my_credential(
+    file: UploadFile = File(...),
+    qualification: str = Form(...),
+    license_number: str = Form(...),
+    pro: dict = Depends(require_professional),
+):
+    """Submit (or replace) the certificate an admin reviews before verifying you."""
+    data = await file.read(cred_svc.MAX_BYTES + 1)
+    return await cred_svc.save(pro["id"], file.filename or "certificate", data, qualification, license_number)
+
+
+@router.get("/me/credential")
+async def get_my_credential(pro: dict = Depends(require_professional)):
+    """Your application: what you submitted (no file) and the review status."""
+    return await cred_svc.mine(pro["id"])
 
 
 @router.get("/escalations")
