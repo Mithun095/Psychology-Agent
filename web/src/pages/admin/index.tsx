@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Shell } from '../../components/Shell';
-import { Banner, Button, Chip, Spinner, Avatar, cx } from '../../components/ui';
+import { ChangePassword } from '../../components/ChangePassword';
+import { Banner, Button, Chip, Spinner, Avatar, cx, Input } from '../../components/ui';
 import { useRequireAuth } from '../../lib/auth';
 import { LoadError } from '../../components/LoadError';
 import * as api from '../../lib/api';
@@ -23,7 +24,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
 export default function AdminDashboard() {
   const { user } = useRequireAuth(['admin']);
   const [filter, setFilter] = useState<Filter>('pending');
-  const [pros, setPros] = useState<User[]>([]);
+  const [pros, setPros] = useState<api.AdminPro[]>([]);
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -57,6 +58,8 @@ export default function AdminDashboard() {
   };
   const secs = (v: number | null | undefined) => (v == null ? '—' : v < 120 ? `${v}s` : `${Math.round(v / 60)}m`);
 
+  const [rejecting, setRejecting] = useState('');
+  const [rejectNotes, setRejectNotes] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -69,11 +72,29 @@ export default function AdminDashboard() {
 
   useEffect(() => { if (user) load(); }, [user, load]);
 
-  const setVerified = async (p: User, verify: boolean) => {
+  const setVerified = async (p: api.AdminPro, verify: boolean) => {
     if (busyId) return;
     setBusyId(p.id); setActionError('');
     try { await api.adminVerify(p.id, verify); await load(); api.adminMetrics().then(setMetrics).catch(() => {}); }
     catch (e) { setActionError(e instanceof Error ? e.message : 'Could not update verification'); }
+    finally { setBusyId(''); }
+  };
+
+  // Open the window on the click (no popup block), then point it at the file once fetched.
+  const viewCertificate = async (p: api.AdminPro) => {
+    const win = window.open('', '_blank');
+    try {
+      const url = URL.createObjectURL(await api.getCredentialFile(p.id));
+      if (win) win.location.href = url; else window.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { win?.close(); setActionError(e instanceof Error ? e.message : "Couldn't open the certificate"); }
+  };
+  const reject = async (p: api.AdminPro) => {
+    const reason = (rejectNotes[p.id] || '').trim();
+    if (reason.length < 3 || busyId) return;
+    setBusyId(p.id); setActionError('');
+    try { await api.rejectProfessional(p.id, reason); setRejecting(''); await load(); }
+    catch (e) { setActionError(e instanceof Error ? e.message : "Couldn't decline this application"); }
     finally { setBusyId(''); }
   };
 
@@ -162,27 +183,58 @@ export default function AdminDashboard() {
         <div className="rounded-card border border-line bg-surface-2 p-8 text-[15px] text-muted">No clinicians {filter !== 'all' ? filter : ''} right now.</div>
       ) : (
         <ul className="card divide-y divide-line px-4 sm:px-5">
-          {pros.map(p => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar name={p.display_name || p.username} tone="warm" />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-[15px] font-semibold text-ink">{p.display_name || p.username}</span>
-                    <Chip tone={p.is_verified ? 'ok' : 'warm'}>{p.is_verified ? 'Verified' : 'Pending review'}</Chip>
+          {pros.map(p => {
+            const c = p.credential;
+            const st = p.is_verified ? 'approved' : p.verification_status || 'pending';
+            return (
+            <li key={p.id} className="py-4">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <Avatar name={p.display_name || p.username} tone="warm" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-[15px] font-semibold text-ink">{p.display_name || p.username}</span>
+                      <Chip tone={st === 'approved' ? 'ok' : st === 'rejected' ? 'neutral' : 'warm'}>
+                        {st === 'approved' ? 'Verified' : st === 'rejected' ? 'Changes requested' : 'Pending review'}
+                      </Chip>
+                    </div>
+                    <div className="mt-0.5 break-all text-[14px] text-muted">@{p.username}{p.email ? `, ${p.email}` : ''}</div>
+                    {c ? (
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-[14px]">
+                        <dt className="text-muted">Qualification</dt><dd className="text-ink">{c.qualification}</dd>
+                        <dt className="text-muted">Registration no.</dt><dd className="text-ink">{c.license_number}</dd>
+                        <dt className="text-muted">Submitted</dt><dd className="text-ink">{new Date(c.uploaded_at.endsWith('Z') ? c.uploaded_at : c.uploaded_at + 'Z').toLocaleString()}</dd>
+                      </dl>
+                    ) : (
+                      !p.is_verified && <p className="mt-2 text-[14px] text-warm-deep">No certificate uploaded yet.</p>
+                    )}
+                    {st === 'rejected' && p.rejection_reason && <p className="mt-1.5 text-[14px] text-muted">Your note: {p.rejection_reason}</p>}
                   </div>
-                  <div className="mt-0.5 break-all text-[14px] text-muted">@{p.username}{p.email ? `, ${p.email}` : ''}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {c && <Button size="sm" variant="outline" onClick={() => viewCertificate(p)}>View certificate</Button>}
+                  {p.is_verified
+                    ? <Button size="sm" variant="outline" onClick={() => setVerified(p, false)} disabled={busyId === p.id}>{busyId === p.id ? <Spinner /> : 'Revoke'}</Button>
+                    : <>
+                        <Button size="sm" onClick={() => setVerified(p, true)} disabled={busyId === p.id}>{busyId === p.id ? <Spinner /> : 'Approve'}</Button>
+                        {st !== 'rejected' && <Button size="sm" variant="ghost" onClick={() => setRejecting(rejecting === p.id ? '' : p.id)} aria-expanded={rejecting === p.id}>Decline</Button>}
+                      </>}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {p.is_verified
-                  ? <Button size="sm" variant="outline" onClick={() => setVerified(p, false)} disabled={busyId === p.id}>{busyId === p.id ? <Spinner /> : 'Revoke'}</Button>
-                  : <Button size="sm" onClick={() => setVerified(p, true)} disabled={busyId === p.id}>{busyId === p.id ? <Spinner /> : 'Verify clinician'}</Button>}
-              </div>
+              {rejecting === p.id && (
+                <form onSubmit={e => { e.preventDefault(); reject(p); }} className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <Input aria-label={`Reason for declining ${p.username}`} value={rejectNotes[p.id] || ''} autoFocus
+                    onChange={e => setRejectNotes(n => ({ ...n, [p.id]: e.target.value }))}
+                    placeholder="What should they fix? (they'll see this)" maxLength={500} className="h-10 flex-1 py-0 text-[14px]" />
+                  <Button type="submit" size="sm" variant="outline" disabled={busyId === p.id || (rejectNotes[p.id] || '').trim().length < 3}>Decline with note</Button>
+                </form>
+              )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
+      <div className="mt-8"><ChangePassword /></div>
     </Shell>
   );
 }

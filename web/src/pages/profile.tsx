@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import { Shell } from '../components/Shell';
+import { ChangePassword } from '../components/ChangePassword';
 import { Button, Card, Chip, Banner, Spinner, Input, Label, cx } from '../components/ui';
 import { useRequireAuth } from '../lib/auth';
 import * as api from '../lib/api';
@@ -303,6 +304,8 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {!loading && profile && !user?.is_anonymous && <div className="mt-6"><ChangePassword /></div>}
 
       {!loading && profile && (
         <Card className="mt-6 bg-surface-2 p-6">
