@@ -7,7 +7,7 @@
   xticklabels={{Thin\\(2 counsellors)},{Typical\\(4 counsellors)},{Well staffed\\(8 counsellors)}}, xticklabel style={align=center},
   ylabel={Unacknowledged after 30 min (\%)}, font=\footnotesize, axis line style={ink!60}, ymajorgrids, xmajorgrids=false, major grid style={grid},
   axis x line*=bottom, axis y line*=left, tick style={ink!60}, xtick style={draw=none}, area legend, legend image post style={draw=none},
-  legend style={draw=none, font=\scriptsize, at={(0.98,0.97)}, anchor=north east}, legend cell align=left,
+  legend style={draw=none, fill=none, font=\scriptsize, at={(0.5,1.03)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=6pt}}, legend cell align=left,
   nodes near coords, point meta=explicit symbolic, nodes near coords style={font=\scriptsize, text=ink}]
 \addplot[fill=m2, draw=none] coordinates {(thin,65.7)[65.7] (typ,29.3)[29.3] (well,5.4)[5.4]};
 \addplot[fill=m1, draw=none] coordinates {(thin,6.1)[6.1] (typ,0.05)[0.05] (well,0.0)[0.0]};
