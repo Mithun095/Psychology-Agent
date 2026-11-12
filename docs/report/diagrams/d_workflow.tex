@@ -1,33 +1,46 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
 \tikzset{term/.style={rounded rectangle, draw=black!70, fill=black!5, font=\footnotesize, minimum height=0.65cm, inner xsep=8pt},
- step/.style={box=#1, text width=3.6cm}, step/.default=m1,
- dec/.style={diamond, aspect=2.4, draw=m2, fill=m2!8, font=\footnotesize, align=center, inner sep=1pt, text width=2.4cm}}
+ step/.style={box=#1, text width=4.4cm}, side/.style={box=#1, text width=3.6cm}, step/.default=m1,
+ dec/.style={diamond, aspect=3.6, draw=m2, fill=m2!8, font=\footnotesize, align=center, inner sep=1pt, text width=3.0cm}}
 \usetikzlibrary{shapes.misc}
-\begin{document}\begin{tikzpicture}[node distance=0.42cm]
+\begin{document}\begin{tikzpicture}[node distance=0.32cm]
+\coordinate (sc) at (5.5,0);
 \node[term] (s) {Member sends a message};
-\node[step, below=of s] (n) {Authenticate, save message, start memory and knowledge retrieval};
-\node[dec, below=of n] (g) {Plain greeting and recent turns clear?};
-\node[step=m3, right=1.2cm of g] (fg) {Fast composer writes one short reply};
-\node[step, below=of g] (a) {Run keyword net, safety screener, signals analyser and scope guardrail in parallel};
-\node[dec, below=of a] (im) {Imminent danger, or third ideation mention?};
-\node[step=m4, right=1.2cm of im] (esc) {Fixed crisis reply with helplines; high priority escalation and referral brief};
-\node[dec, below=of im] (id) {Suicidal ideation, first or second mention?};
-\node[step=m4, right=1.2cm of id] (eng) {Engage gently and ask about safety; low or medium priority flag};
-\node[step=m2, below=of id] (t) {Triage: safety floor, plus reasoning agent at medium risk and above};
-\node[step=m3, below=of t] (c) {Response composer writes a grounded reply};
-\node[step=m3, below=of c] (r) {Reply critic approves or revises; care wording is never dropped};
-\node[step, below=of r] (o) {Save reply and analysis; update profile card in background};
-\node[term, below=of o] (e) {Reply and agent trace shown to member};
-\draw[arr] (s)--(n); \draw[arr] (n)--(g);
+\node[step, below=of s] (n) {Check ticket, take turn lock, save message; load history, card, mention count};
+\node[dec, below=of n] (kw) {Keywords alone call for escalation?};
+\node[side=m4] (kwb) at (kw -| sc) {Raise high escalation and alert clinicians, no LLM call};
+\node[dec, below=0.6cm of kw] (g) {Plain greeting, no recent risk?};
+\node[side=m3] (fg) at (g -| sc) {Fast composer writes one short reply};
+\node[step, below=of g] (a) {Start retrieval; run keyword net, safety screener, signals analyser and scope guardrail in parallel};
+\node[dec, below=of a] (im) {Imminent danger, 2nd mention or angry rebuff?};
+\node[side=m4] (esc) at (im -| sc) {Fixed crisis reply: a counsellor is joining, helplines; high priority escalation};
+\node[dec, below=of im] (id) {First ideation mention in 7 days?};
+\node[side=m1] (eng) at (id -| sc) {Set engage stage: composer asks gently about safety; low priority flag};
+\node[step=m2, below=0.6cm of id] (t) {Triage: safety floor, plus reasoning agent at medium risk and above};
+\node[dec, below=of t] (b) {Benign, screened, light turn?};
+\node[side=m3] (fb) at (b -| sc) {Fast composer streams the reply; critic skipped};
+\node[step=m3, below=of b] (c) {Composer writes a grounded reply with memory and care notes; low risk drafts stream};
+\node[step=m3, below=of c] (r) {Reply critic approves or revises; missing care lines added};
+\node[step, below=of r] (o) {Re-check takeover, save reply, raise flag or escalation (alert once); card, summary, title in background};
+\node[term, below=of o] (e) {Final reply and agent trace replace any draft};
+\draw[arr] (s)--(n); \draw[arr] (n)--(kw);
+\draw[arr] (kw)--node[lbl,above]{yes}(kwb);
+\draw[arr] (kw)--node[lbl,right,pos=0.3]{no}(g);
+\draw[arr] (kwb.south) |- ($(kw.south)!0.72!(g.north)$);
 \draw[arr] (g)--node[lbl,above]{yes}(fg);
-\draw[arr] (g)--node[lbl,right]{no}(a);
+\draw[arr] (g)--node[lbl,right,pos=0.3]{no}(a);
 \draw[arr] (a)--(im);
 \draw[arr] (im)--node[lbl,above]{yes}(esc);
-\draw[arr] (im)--node[lbl,right]{no}(id);
+\draw[arr] (im)--node[lbl,right,pos=0.3]{no}(id);
 \draw[arr] (id)--node[lbl,above]{yes}(eng);
-\draw[arr] (id)--node[lbl,right]{no}(t);
-\draw[arr] (t)--(c); \draw[arr] (c)--(r); \draw[arr] (r)--(o); \draw[arr] (o)--(e);
-\draw[arr] (eng.south) |- (c.east);
-\draw[arr] (fg.east) -- ++(0.9,0) |- ([yshift=4pt]o.east);
-\draw[arr] (esc.east) -- ++(0.45,0) |- ([yshift=-4pt]o.east);
+\draw[arr] (id)--node[lbl,right,pos=0.3]{no}(t);
+\draw[arr] (t)--(b);
+\draw[arr] (b)--node[lbl,above]{yes}(fb);
+\draw[arr] (b)--node[lbl,right,pos=0.3]{no}(c);
+\draw[arr] (c)--(r); \draw[arr] (r)--(o); \draw[arr] (o)--(e);
+\draw[arr] (eng.south) |- ($(id.south)!0.72!(t.north)$);
+\coordinate (bus) at ([xshift=0.45cm]fg.east);
+\draw[arr] (fg.east) -- (bus) |- (o.east);
+\draw[line width=0.65pt, draw=black!70] (esc.east) -- (esc.east -| bus);
+\draw[line width=0.65pt, draw=black!70] (fb.east) -- (fb.east -| bus);
 \end{tikzpicture}\end{document}

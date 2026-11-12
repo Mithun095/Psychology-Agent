@@ -1,0 +1,34 @@
+\documentclass[tikz,border=4pt]{standalone}\input{style}
+\tikzset{ev/.style={box=#1, text width=2.45cm, anchor=south, inner sep=2pt}, ev/.default=m1,
+ tk/.style={draw=black!70, line width=0.65pt}, lane/.style={font=\footnotesize\bfseries, anchor=west}}
+\begin{document}\begin{tikzpicture}
+% time positions (schematic, not to scale)
+\def\ta{0}\def\tb{2.8}\def\tc{5.6}\def\td{7.7}\def\te{9.5}\def\tf{11.85}
+\node[lane] at (-1.35,3.05) {High priority ladder (server sweeper, checks every 5 s)};
+% axis with a break before 1800 s
+\draw[tk] (-0.4,0) -- (10.55,0);
+\draw[tk] (10.85,0) -- (13.5,0);
+\draw[tk] (10.45,-0.15) -- (10.65,0.15) (10.75,-0.15) -- (10.95,0.15);
+\draw[arr] (13.5,0) -- (13.9,0);
+\node[font=\scriptsize, anchor=north west, align=left] at (12.5,-0.08) {seconds\\(not to scale)};
+\foreach \x/\t in {\ta/0, \tb/60, \tc/180, \td/300, \te/420, \tf/1800} {
+  \draw[tk] (\x,-0.1) -- (\x,0.1); \node[font=\scriptsize, below] at (\x,-0.1) {\t};}
+% ladder steps
+\node[ev] (s0) at (\ta,0.75) {Alert on-call clinicians: dashboard, web push, email};
+\node[ev] (s1) at (\tb,0.75) {Add busy clinicians and admins};
+\node[ev=m2] (s2) at (\tc,0.75) {Helpline fallback shown to the member; SLA breached};
+\node[ev] (s3) at ($(\td,0.75)!0.5!(\te,0.75)$) {Re-alert everyone every 120 s};
+\node[ev=inf] (s4) at (\tf,0.75) {Still unclaimed: expired, counted as missed};
+\foreach \n/\x in {s0/\ta, s1/\tb, s2/\tc, s4/\tf} \draw[dsh, -] (\x,0.1) -- (\n.south -| \x,0);
+\draw[dsh, -] (\td,0.1) -- (s3.south -| \td,0); \draw[dsh, -] (\te,0.1) -- (s3.south -| \te,0);
+% clinician response lane
+\node[lane] at (-1.35,-1.05) {Clinician response, at any step};
+\node[box=m4, text width=2.6cm] (ack) at (0.35,-2.0) {Presses ``I'm on it'' (acknowledge)};
+\node[box=m4, text width=3.3cm] (win) at (4.55,-2.0) {Member sees the counsellor's name; 180 s to claim};
+\node[box=m3, text width=3.6cm] (clm) at (9.45,-2.0) {Claim = take over (also counts as acknowledge): member sees counsellor joined; ladder stops};
+\node[box=inf, text width=3.3cm] (res) at (4.55,-3.75) {Ladder resumes: everyone alerted again, then every 120 s};
+\draw[arr] (ack) -- (win);
+\draw[arr] (win) -- node[lbl, above]{claim} (clm);
+\draw[arr] (win) -- node[lbl, right]{no claim within 180 s} (res);
+\node[font=\scriptsize, text=black!65, anchor=west, align=left] at (7.3,-3.75) {Nobody on call at 0 s: busy\\clinicians, admins and the\\fallback are reached at once.};
+\end{tikzpicture}\end{document}

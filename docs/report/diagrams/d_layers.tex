@@ -1,30 +1,35 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
 \begin{document}\begin{tikzpicture}
-\def\w{3.3cm}
+\def\w{3.0cm}\def\W{4.0cm}
+% four-column x: 0, 3.4, 6.8, 10.2; three-column x: 0.5, 5.1, 9.7
 % Presentation layer
-\node[box=m1, text width=\w] (web) at (0,0) {Member web app\\chat, profile, check-in, safety plan, skills};
-\node[box=m1, text width=\w] (voice) at (4,0) {Voice interface\\speech to text, expressive speech};
-\node[box=m1, text width=\w] (dash) at (8,0) {Clinician dashboard\\priority queue, briefs, takeover};
-\node[lt=m1, above=3pt] (tP) at (voice.north) {Presentation layer};
-\node[layer=m1, fit=(tP)(web)(dash)] (P) {};
+\node[box=m1, text width=\w, minimum height=1.3cm] (web) at (0,0) {Member web app\\chat, past chats, card, check-ins, safety plan, skills};
+\node[box=m1, text width=\w, minimum height=1.3cm] (voice) at (3.4,0) {Voice interface\\speech to text, expressive speech};
+\node[box=m1, text width=\w, minimum height=1.3cm] (dash) at (6.8,0) {Clinician Queue and History\\takeover, voice and video calls, care notes};
+\node[box=m1, text width=\w, minimum height=1.3cm] (adm) at (10.2,0) {Admin console\\applications, handoff metrics, unclaimed items};
+\node[lt=m1, above=3pt] (tP) at ($(voice.north)!0.5!(dash.north)$) {Presentation layer};
+\node[layer=m1, fit=(tP)(web)(adm)] (P) {};
 % Application layer
-\node[box=m2, text width=\w] (auth) at (0,-2.2) {Authentication and roles\\member, clinician, admin};
-\node[box=m2, text width=\w] (api) at (4,-2.2) {REST and WebSocket API\\rate limits, live progress};
-\node[box=m2, text width=\w] (cons) at (8,-2.2) {Consent and audit\\share codes, access log};
+\node[box=m2, text width=\W, minimum height=1.12cm] (auth) at (0.5,-2.85) {Authentication and roles\\member, clinician, admin; one-use WebSocket tickets};
+\node[box=m2, text width=\W, minimum height=1.12cm] (api) at (5.1,-2.85) {REST and WebSocket API\\rate limits, live progress, reply streaming};
+\node[box=m2, text width=\W, minimum height=1.12cm] (cons) at (9.7,-2.85) {Consent and audit\\share codes, access log};
+\node[box=m2, text width=\W, minimum height=1.12cm] (call) at (0.5,-4.27) {Call signalling\\relayed over each side's WebSocket};
+\node[box=m2, text width=\W, minimum height=1.12cm] (lad) at (5.1,-4.27) {Handoff ladder sweeper\\every 5 s, re-alerts, helpline fallback};
+\node[box=m2, text width=\W, minimum height=1.12cm] (alr) at (9.7,-4.27) {Alerts\\dashboard, web push, email};
 \node[lt=m2, above=3pt] (tA) at (api.north) {Application layer};
-\node[layer=m2, fit=(tA)(auth)(cons)] (A) {};
+\node[layer=m2, fit=(tA)(auth)(alr)] (A) {};
 % Intelligence layer
-\node[box=m3, text width=2.25cm] (i1) at (-0.55,-4.5) {Module 1\\Parallel Analysis};
-\node[box=m3, text width=2.25cm] (i2) at (2.35,-4.5) {Module 2\\Triage Engine};
-\node[box=m3, text width=2.25cm] (i3) at (5.25,-4.5) {Module 3\\Composition and Review};
-\node[box=m3, text width=2.25cm] (i4) at (8.15,-4.5) {Module 4\\Clinician Handoff};
+\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i1) at (0,-7.05) {Module 1\\Parallel Analysis};
+\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i2) at (3.4,-7.05) {Module 2\\Triage Engine};
+\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i3) at (6.8,-7.05) {Module 3\\Composition and Review};
+\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i4) at (10.2,-7.05) {Module 4\\Clinician Handoff};
 \draw[arr] (i1)--(i2); \draw[arr] (i2)--(i3); \draw[arr] (i3)--(i4);
 \node[lt=m3, above=3pt] (tI) at ($(i2.north)!0.5!(i3.north)$) {Intelligence layer: multi-agent orchestration graph};
 \node[layer=m3, fit=(tI)(i1)(i4)] (I) {};
 % Data layer
-\node[box=inf, text width=\w] (pool) at (0,-6.8) {1. Multi-key inference pool\\round robin, cool-down};
-\node[box=inf, text width=\w] (db) at (4,-6.8) {2. Database\\sessions, messages, profiles};
-\node[box=inf, text width=\w] (vec) at (8,-6.8) {3. Vector store\\counselling corpus, 384 d};
+\node[box=inf, text width=\W, minimum height=1.12cm] (pool) at (0.5,-9.65) {1. Multi-key inference pool\\Groq keys, round robin, cool-down};
+\node[box=inf, text width=\W, minimum height=1.12cm] (db) at (5.1,-9.65) {2. Database (MongoDB)\\users, chats, escalations, care notes};
+\node[box=inf, text width=\W, minimum height=1.12cm] (vec) at (9.7,-9.65) {3. Vector store\\counselling corpus, member memory};
 \node[lt=inf, above=3pt] (tD) at (db.north) {Data and infrastructure layer};
 \node[layer=inf, fit=(tD)(pool)(vec)] (D) {};
 \draw[arr] (P.south) -- (A.north); \draw[arr] (A.south) -- (I.north); \draw[arr] (I.south) -- (D.north);
