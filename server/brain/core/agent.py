@@ -225,9 +225,11 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
             GuardCategory.HARM_TO_OTHERS,
         )
 
-        # The jailbreak reply is light ("stay in my lane 🙂"): only for a turn with no
-        # risk in sight — not medium risk, a fail-closed screen, or right after a disclosure.
+        # The jailbreak reply is a playful quip ("nice try, buddy 😄"): only for a turn with no
+        # risk or low mood in sight — not medium risk, a fail-closed screen, a sad/anxious
+        # message, or right after a disclosure. Those go to the composer, which declines gently.
         light_ok = (risk in (CrisisLevel.NONE, CrisisLevel.LOW)
+                    and analysis.signals.mood not in NEGATIVE_MOODS
                     and not analysis.safety.safety_unverified and not state.get("recent_risk"))
         if (
             not guard_allowed
