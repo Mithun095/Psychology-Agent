@@ -35,7 +35,8 @@ async def delete_user_data(user_id: str) -> dict:
     counts["profiles"] = (await get_collection("profiles").delete_many({"user_id": user_id})).deleted_count
     counts["mood_logs"] = (await get_collection("mood_logs").delete_many({"user_id": user_id})).deleted_count
     for name in ("escalations", "screener_results", "safety_plans", "skill_practices",
-                 "safety_violations", "ctrs_scores", "push_subscriptions", "card_pending", "credentials"):
+                 "safety_violations", "ctrs_scores", "push_subscriptions", "card_pending", "credentials",
+                 "care_notes"):
         counts[name] = (await get_collection(name).delete_many({"user_id": user_id})).deleted_count
     counts["share_tokens"] = (await get_collection("share_tokens").delete_many({"owner_user_id": user_id})).deleted_count
     counts["access_logs"] = (await get_collection("access_logs").delete_many({"owner_user_id": user_id})).deleted_count

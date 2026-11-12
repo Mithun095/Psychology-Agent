@@ -82,6 +82,7 @@ async def test_account_deletion_cuts_live_sockets_and_push_subs(db):
     from app.services.account import delete_user_data
     uid = str((await db["users"].insert_one({"username": f"u{ObjectId()}"})).inserted_id)
     await db["push_subscriptions"].insert_one({"user_id": uid, "endpoint": "https://push.example/x"})
+    await db["care_notes"].insert_one({"user_id": uid, "session_id": "s1", "text": "counsellor note"})
     ws = _FakeWS()
     manager.active_connections[uid] = [ws]
     manager.register_professional(uid)
@@ -91,6 +92,7 @@ async def test_account_deletion_cuts_live_sockets_and_push_subs(db):
     assert ws.closed == 1008
     assert uid not in manager.active_connections and uid not in manager.professional_ids
     assert await db["push_subscriptions"].count_documents({"user_id": uid}) == 0
+    assert await db["care_notes"].count_documents({"user_id": uid}) == 0  # clinical notes go too
 
 
 async def test_unverify_drops_professional_feed(db):
