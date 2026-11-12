@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banner, Button } from './ui';
+import { Banner, Button, cx } from './ui';
 import { CallSignal, CallSignalKind, saveCareNote, sendCallSignal, transcribeAudio } from '../lib/api';
 
 /*
- * Browser-to-browser voice call between a member and the counsellor holding their chat.
- * Signals go through POST /api/v1/calls/{session}/signal and come back on each side's
+ * Browser-to-browser voice / video call between a member and the counsellor holding their
+ * chat. Signals go through POST /api/v1/calls/{session}/signal and come back on each side's
  * existing WebSocket as `call_signal`; pages hand those to `onSignal`.
  */
 
 export type CallState = 'idle' | 'calling' | 'ringing' | 'connecting' | 'live' | 'ended';
+/** Your camera in a video call: none = audio-only (no camera, blocked, or answered audio-only). */
+export type CamState = 'on' | 'off' | 'none';
 
 // ponytail: STUN only. Two strict NATs / corporate networks can fail to connect (we say so
 // on screen); add a TURN server (e.g. coturn) here when that shows up in practice.
 const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 const RING_TIMEOUT_MS = 45_000;
+const MIC_BLOCKED = 'Calls need your microphone. Allow it in the browser (and use https or localhost).';
 // Plain boolean on purpose: an inferred type guard would wrongly narrow stateRef.current across awaits.
 const active = (s: CallState): boolean => s !== 'idle' && s !== 'ended';
 
@@ -27,9 +30,11 @@ function tone(freq = 520) {
 
 export interface Call {
   state: CallState; error: string; seconds: number; muted: boolean; peerName: string; sessionId: string | null;
-  start: (sessionId: string) => void; accept: () => void; decline: () => void; hangup: () => void;
-  toggleMute: () => void; drop: (why: string) => void; onSignal: (s: CallSignal) => void;
-  audioRef: React.RefObject<HTMLAudioElement>;
+  video: boolean; cam: CamState;
+  start: (sessionId: string, video?: boolean) => void; accept: (withVideo?: boolean) => void;
+  decline: () => void; hangup: () => void; toggleMute: () => void; toggleCamera: () => void;
+  drop: (why: string) => void; onSignal: (s: CallSignal) => void;
+  remoteRef: React.RefObject<HTMLVideoElement>; localRef: React.RefObject<HTMLVideoElement>;
 }
 
 /** `polite`: when both sides press Call at once, the polite side answers instead (the member). */
@@ -40,18 +45,23 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
   const [muted, setMuted] = useState(false);
   const [peerName, setPeerName] = useState('');
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [video, setVideoRaw] = useState(false);
+  const [cam, setCam] = useState<CamState>('none');
   const stateRef = useRef<CallState>('idle');
+  const videoRef = useRef(false);
   const sid = useRef<string | null>(null);
   const pc = useRef<RTCPeerConnection | null>(null);
   const local = useRef<MediaStream | null>(null);
   const pendingIce = useRef<RTCIceCandidateInit[]>([]);
   const startedAt = useRef(0);
   const ringTimer = useRef<ReturnType<typeof setTimeout>>();
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const remoteRef = useRef<HTMLVideoElement>(null);
+  const localRef = useRef<HTMLVideoElement>(null);
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
 
   const setState = (s: CallState) => { stateRef.current = s; setStateRaw(s); };
+  const setVideo = (v: boolean) => { videoRef.current = v; setVideoRaw(v); };
   const signal = (kind: CallSignalKind, data?: unknown) =>
     sid.current ? sendCallSignal(sid.current, kind, data).catch(() => null) : Promise.resolve(null);
 
@@ -60,18 +70,28 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
     clearTimeout(ringTimer.current);
     pc.current?.close(); pc.current = null;
     local.current?.getTracks().forEach(t => t.stop()); local.current = null;
+    for (const el of [remoteRef.current, localRef.current]) if (el) el.srcObject = null;
     pendingIce.current = [];
     const secs = startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0;
     startedAt.current = 0;
-    setMuted(false); setError(why); setState('ended');
+    setMuted(false); setCam('none'); setError(why); setState('ended');
     if (sid.current) onEndedRef.current?.(secs, sid.current);
     setTimeout(() => { if (stateRef.current === 'ended') setState('idle'); }, 6000);
   }, []);
 
-  const getMic = async () => {
+  const getMedia = async (wantVideo: boolean) => {
     if (local.current) return true;
-    try { local.current = await navigator.mediaDevices.getUserMedia({ audio: true }); return true; }
-    catch { setError('Calls need your microphone. Allow it in the browser (and use https or localhost).'); return false; }
+    try {
+      local.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: wantVideo });
+    } catch {
+      if (!wantVideo) { setError(MIC_BLOCKED); return false; }
+      // No camera, or it's blocked: join with audio only (you still see them).
+      try { local.current = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch { setError(MIC_BLOCKED); return false; }
+    }
+    setCam(local.current.getVideoTracks().length ? 'on' : 'none');
+    if (localRef.current) localRef.current.srcObject = local.current;
+    return true;
   };
 
   const newPeer = () => {
@@ -79,8 +99,8 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
     local.current?.getTracks().forEach(t => p.addTrack(t, local.current as MediaStream));
     p.onicecandidate = e => { if (e.candidate) signal('ice', e.candidate.toJSON()); };
     p.ontrack = e => {
-      const a = audioRef.current;
-      if (a) { a.srcObject = e.streams[0]; a.play().catch(() => {}); }
+      const el = remoteRef.current;  // one element carries their voice and, in a video call, their camera
+      if (el && el.srcObject !== e.streams[0]) { el.srcObject = e.streams[0]; el.play().catch(() => {}); }
     };
     p.onconnectionstatechange = () => {
       if (p !== pc.current) return;
@@ -100,12 +120,12 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
     for (const c of pendingIce.current.splice(0)) await p.addIceCandidate(c).catch(() => {});
   };
 
-  const start = async (sessionIdArg: string) => {
+  const start = async (sessionIdArg: string, wantVideo = false) => {
     if (active(stateRef.current)) return;
-    sid.current = sessionIdArg; setSessionId(sessionIdArg); setError(''); setPeerName('');
-    if (!await getMic()) return;
+    sid.current = sessionIdArg; setSessionId(sessionIdArg); setError(''); setPeerName(''); setVideo(wantVideo);
+    if (!await getMedia(wantVideo)) return;
     setState('calling');
-    const r = await signal('ring');
+    const r = await signal('ring', { video: wantVideo });
     if (stateRef.current !== 'calling') return;
     if (!r) { end('Could not start the call.'); return; }
     if (!r.delivered) { end("They aren't connected right now. You can keep chatting here."); return; }
@@ -114,10 +134,11 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
     }, RING_TIMEOUT_MS);
   };
 
-  const accept = async () => {
+  /** `withVideo=false` answers a video call audio-only: you still see them, they don't see you. */
+  const accept = async (withVideo = true) => {
     if (stateRef.current !== 'ringing') return;
     clearTimeout(ringTimer.current);
-    if (!await getMic()) { signal('decline'); end('Calls need your microphone.'); return; }
+    if (!await getMedia(videoRef.current && withVideo)) { signal('decline'); end(MIC_BLOCKED); return; }
     setState('connecting');
     newPeer();
     await signal('accept');
@@ -132,6 +153,7 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
       }
       if (active(st)) return;  // busy (or our own ring echoed on another tab)
       sid.current = s.session_id; setSessionId(s.session_id); setPeerName(s.from_name || ''); setError('');
+      setVideo(Boolean((s.data as { video?: boolean } | null)?.video));
       setState('ringing');
       ringTimer.current = setTimeout(() => end('Missed call.'), RING_TIMEOUT_MS);
       return;
@@ -179,7 +201,7 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
     []);
 
   return {
-    state, error, seconds, muted, peerName, sessionId, audioRef, onSignal, start, accept,
+    state, error, seconds, muted, peerName, sessionId, video, cam, remoteRef, localRef, onSignal, start, accept,
     decline: () => { if (active(stateRef.current)) { signal('decline'); end(''); } },
     hangup: () => { if (active(stateRef.current)) { signal('hangup'); end(''); } },
     drop: (why: string) => end(why),
@@ -188,24 +210,31 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
       local.current?.getAudioTracks().forEach(t => { t.enabled = !on; });
       setMuted(on);
     },
+    toggleCamera: () => {
+      if (cam === 'none') return;
+      const on = cam === 'off';
+      local.current?.getVideoTracks().forEach(t => { t.enabled = on; });
+      setCam(on ? 'on' : 'off');
+    },
   };
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-/** Ringing / calling / live call strip. Renders nothing when idle. */
+/** Ringing / calling / live call strip, plus the video panel in a video call. */
 export function CallBar({ call, peer, className }: { call: Call; peer: string; className?: string }) {
   const name = call.peerName || peer;
-  const { state } = call;
+  const { state, video } = call;
+  const showVideo = video && (state === 'connecting' || state === 'live');
   return (
-    <div data-call-state={state} className={className}>
-      <audio ref={call.audioRef} autoPlay data-call-audio />
+    <div data-call-state={state} data-call-video={video ? 'yes' : 'no'} className={className}>
       {state === 'ringing' && (
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span><b>{name}</b> is calling you</span>
-            <span className="flex gap-2">
-              <Button size="sm" onClick={call.accept}>Accept</Button>
+            <span><b>{name}</b> is {video ? 'video calling' : 'calling'} you</span>
+            <span className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => call.accept(true)}>{video ? 'Accept with video' : 'Accept'}</Button>
+              {video && <Button size="sm" variant="outline" onClick={() => call.accept(false)}>Audio only</Button>}
               <Button size="sm" variant="outline" onClick={call.decline}>Decline</Button>
             </span>
           </div>
@@ -215,17 +244,31 @@ export function CallBar({ call, peer, className }: { call: Call; peer: string; c
         <Banner tone="info" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span aria-live="polite">
-              {state === 'calling' && <>Calling {name}…</>}
+              {state === 'calling' && <>{video ? 'Video calling' : 'Calling'} {name}…</>}
               {state === 'connecting' && <>Connecting…</>}
-              {state === 'live' && <>On call with <b>{name}</b> · <span className="tabular-nums">{mmss(call.seconds)}</span>{call.muted && ' · muted'}</>}
+              {state === 'live' && <>On {video ? 'video ' : ''}call with <b>{name}</b> · <span className="tabular-nums">{mmss(call.seconds)}</span>{call.muted && ' · muted'}</>}
             </span>
-            <span className="flex gap-2">
+            <span className="flex flex-wrap gap-2">
               {state === 'live' && <Button size="sm" variant="outline" onClick={call.toggleMute}>{call.muted ? 'Unmute' : 'Mute'}</Button>}
+              {state === 'live' && video && call.cam !== 'none' && (
+                <Button size="sm" variant="outline" onClick={call.toggleCamera}>{call.cam === 'on' ? 'Camera off' : 'Camera on'}</Button>
+              )}
               <Button size="sm" variant="danger" onClick={call.hangup}>{state === 'calling' ? 'Cancel' : 'Hang up'}</Button>
             </span>
           </div>
         </Banner>
       )}
+      {/* Always mounted: the remote element also carries the audio of a voice call (hidden then). */}
+      <div className={cx('relative mb-3 overflow-hidden rounded-card bg-[#111]', !showVideo && 'hidden')}>
+        <video ref={call.remoteRef} autoPlay playsInline data-call-audio aria-label={`${name}'s camera`}
+          className="block aspect-video max-h-[55vh] w-full object-contain" />
+        <video ref={call.localRef} autoPlay playsInline muted aria-label="Your camera" data-call-local
+          className={cx('absolute bottom-3 right-3 w-[28%] max-w-[180px] rounded-ctl border border-white/40 object-cover shadow-lg [transform:scaleX(-1)]',
+            call.cam !== 'on' && 'hidden')} />
+        {showVideo && call.cam === 'none' && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-[13px] text-white">You&apos;re on audio only</span>
+        )}
+      </div>
       {state === 'ended' && call.error && <Banner tone="info" className="mb-3">{call.error}</Banner>}
     </div>
   );

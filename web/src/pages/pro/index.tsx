@@ -407,7 +407,10 @@ export default function ProDashboard() {
                 <div className="flex flex-wrap gap-2">
                   {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)} disabled={!!acting}>I&apos;m on it</Button>}
                   {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)} disabled={!!acting}>Take over</Button>}
-                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (call.state === 'idle' || call.state === 'ended') && <Button size="sm" variant="soft" onClick={() => call.start(sel.esc.session_id)}>Call member</Button>}
+                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (call.state === 'idle' || call.state === 'ended') && <>
+                    <Button size="sm" variant="soft" onClick={() => call.start(sel.esc.session_id)}>Voice call</Button>
+                    <Button size="sm" variant="soft" onClick={() => call.start(sel.esc.session_id, true)}>Video call</Button>
+                  </>}
                   {sel.esc.claimed_by === user.id && notesFor !== sel.esc.session_id && <Button size="sm" variant="ghost" onClick={() => setNotesFor(sel.esc.session_id)}>Note for Aria</Button>}
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)} disabled={!!acting}>Hand back to Aria</Button>}
                 </div>

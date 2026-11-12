@@ -550,7 +550,10 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>A clinician has joined this conversation and is responding personally.</span>
             {(call.state === 'idle' || call.state === 'ended') && (
-              <Button size="sm" variant="warm" onClick={() => sessionRef.current && call.start(sessionRef.current)}>Call them</Button>
+              <span className="flex gap-2">
+                <Button size="sm" variant="warm" onClick={() => sessionRef.current && call.start(sessionRef.current)}>Voice call</Button>
+                <Button size="sm" variant="warm" onClick={() => sessionRef.current && call.start(sessionRef.current, true)}>Video call</Button>
+              </span>
             )}
           </div>
         </Banner>
