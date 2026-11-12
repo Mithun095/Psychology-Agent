@@ -191,6 +191,7 @@ async def compose(
     profile_context: str = "",
     session_summary: str = "",
     on_delta=None,
+    care_notes: str = "",
     region: str = "india",
     supervisor_feedback: str = "",
     model: Optional[str] = None,
@@ -305,6 +306,16 @@ async def compose(
             f"{session_summary.strip()}\n"
             "The recent messages follow word for word. Use this to stay consistent with what "
             "they told you earlier (names, situations, what helped); don't recite it back."
+        )
+
+    if care_notes.strip():
+        context_blocks.append(
+            "## Care team notes (private)\nA counsellor from the care team has spoken with this "
+            "person (a call or chat) and left these notes for you:\n"
+            f"{care_notes.strip()}\n"
+            "Use them as background so you stay consistent with what was discussed and agreed. "
+            "Don't quote or recite them. If they bring up the call, you can say the counsellor "
+            "shared a short note so you can keep supporting them."
         )
 
     if guard_category == GuardCategory.JAILBREAK:

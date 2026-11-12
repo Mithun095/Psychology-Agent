@@ -40,6 +40,7 @@ from app.services.chat import (
     delete_session,
 )
 from app.services.auth import get_user_by_id
+from app.services.calls import care_notes_context
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
 from core.background import spawn  # brain/ is on sys.path via app.services.brain
 from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention, flush_card
@@ -449,7 +450,8 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
     await _keyword_escalation(session_id, current_user["id"], payload.content, prior_mentions)
     result = await process_message(payload.content, history, profile, session_id=session_id,
                                    prior_risk_mentions=prior_mentions,
-                                   session_summary=(live_session or {}).get("context_summary", ""))
+                                   session_summary=(live_session or {}).get("context_summary", ""),
+                                   care_notes=await care_notes_context(current_user["id"]))
     metadata = to_metadata(result)
 
     # A professional may have claimed the session while the brain was composing —
@@ -576,7 +578,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
                                    session_id=session_id, on_progress=_progress,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
-                                   on_delta=_delta)
+                                   on_delta=_delta, care_notes=await care_notes_context(user_id))
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
 

@@ -80,6 +80,8 @@ class AgentState(TypedDict):
     profile_context: str
     # Long chats: summary of this chat's messages older than the verbatim window.
     session_summary: str
+    # Counsellor notes after a call / takeover (app.services.calls); composer only.
+    care_notes: str
     # Optional async callback(text) to stream the composer's draft (benign turns only).
     on_delta: Optional[Any]
     # Region for crisis-resource routing (hotline numbers). Resolved from the user's
@@ -304,6 +306,7 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 triage_action=action, guard_category=guard_category,
                 profile_context=state.get("profile_context", ""),
                 session_summary=state.get("session_summary", ""),
+                care_notes=state.get("care_notes", ""),
                 region=state.get("region") or settings.default_region,
                 supervisor_feedback=state.get("supervisor_feedback", ""),
                 model=compose_model,
