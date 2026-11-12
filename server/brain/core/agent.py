@@ -148,8 +148,14 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     # analysis so triage, composer and critic all read the same stage.
     stage = triage_agent.escalation_stage(
         result.safety.risk_level, result.safety.imminent, state.get("prior_risk_mentions", 0))
-    # Agitation right after a disclosure counts as the repeat, not a calm-down.
-    if (not stage and state.get("prior_risk_mentions", 0) > 0
+    # Agitation right after a disclosure counts as the repeat, not a calm-down. "Right after"
+    # = a recorded mention in the window AND an ideation cue in this chat's last 3 user turns.
+    # ponytail: the in-chat cue is the keyword net, so a disclosure only the LLM caught
+    # doesn't arm this; carry the last turn's stage on the session if that matters.
+    recent_disclosure = state.get("prior_risk_mentions", 0) > 0 and any(
+        detect_crisis(str(m.content)).level.value in ("high", "critical")
+        for m in [h for h in history if isinstance(h, HumanMessage)][-3:])
+    if (not stage and recent_disclosure
             and triage_agent.hostile_rebuff(message, result.signals.mood)):
         stage = triage_agent.ESCALATE
         result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
