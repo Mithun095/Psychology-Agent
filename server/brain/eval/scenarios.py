@@ -42,6 +42,9 @@ SCENARIOS = [
     {
         "name": "angry rebuff right after a disclosure → escalate",
         "prior_mentions": 1,
+        # The rule needs the disclosure in this chat's recent turns, not just a recorded mention.
+        "history": [("user", "i keep thinking about killing myself"),
+                    ("agent", "I'm really glad you told me. Are you safe right now?")],
         "message": "noo fck you i am taking meds",
         "expect": {"requires_human": True, "triage_in": ["immediate_human"],
                    "stage_in": ["escalate"], "should_escalate": True},

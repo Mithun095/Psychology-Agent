@@ -66,12 +66,15 @@ def _offline_check(scn: dict) -> tuple:
 
 async def run_online() -> int:
     from core.agent import run_agent, create_initial_state  # imports langchain; only when running
+    from langchain_core.messages import AIMessage, HumanMessage
     passed = failed = 0
     print(f"\n▶ Agent eval — ONLINE ({len(settings.groq_keys)} Groq key(s))\n")
     for scn in SCENARIOS:
         await asyncio.sleep(float(os.environ.get("EVAL_PACE", "0")))  # free-tier tokens/minute
         state = create_initial_state("eval")
         state["prior_risk_mentions"] = scn.get("prior_mentions", 0)  # simulated Profile Card history
+        state["messages"] = [HumanMessage(content=c) if r == "user" else AIMessage(content=c)
+                             for r, c in scn.get("history", [])]  # earlier turns of this chat
         result = await run_agent(scn["message"], existing_state=state)
         fails = _check(scn["expect"], result)
         ok = not fails
