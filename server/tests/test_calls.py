@@ -99,6 +99,33 @@ async def test_care_note_saved_and_read_back_for_aria(db, sent):
     assert await calls.care_notes_context("someone-else") == ""
 
 
+async def test_care_notes_listed_for_the_counsellor_who_took_the_chat(db, sent):
+    sid, item = await _claimed_session()
+    await calls.save_care_note(PRO, sid, "Safe tonight.")
+    await esc_svc.close_escalation(item["id"], PRO["id"])
+    await calls.save_care_note(PRO, sid, "Follow-up Friday.")
+    notes = await calls.list_care_notes(PRO, sid)
+    assert [n["text"] for n in notes] == ["Follow-up Friday.", "Safe tonight."] and "_id" not in notes[0]
+    with pytest.raises(HTTPException) as e:
+        await calls.list_care_notes(OTHER_PRO, sid)
+    assert e.value.status_code == 403
+
+
+async def test_closed_history_is_only_my_hand_backs_latest_first(db, sent):
+    sid1, first = await _claimed_session()
+    sid2, second = await _claimed_session()
+    theirs = (await chat_svc.create_session("m2")).session_id
+    other, _ = await esc_svc.create_escalation(theirs, "m2", priority="high")
+    await esc_svc.claim_escalation(other["id"], OTHER_PRO["id"])
+    for esc_id, pro in ((first["id"], PRO), (second["id"], PRO), (other["id"], OTHER_PRO)):
+        await esc_svc.close_escalation(esc_id, pro["id"])
+    mine = await esc_svc.list_escalations("closed", PRO["id"])
+    assert [e["session_id"] for e in mine] == [sid2, sid1]
+    assert all(e["status"] == "closed" for e in mine)
+    # The live queue no longer carries them.
+    assert await esc_svc.list_escalations() == []
+
+
 def test_composer_gets_care_notes_as_their_own_block(monkeypatch):
     from core import responder
     from core.analysis import Analysis, SafetyAssessment, MessageSignals

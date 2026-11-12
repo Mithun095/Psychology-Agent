@@ -48,10 +48,10 @@ async def get_my_credential(pro: dict = Depends(require_professional)):
 @router.get("/escalations")
 async def get_escalations(
     status_filter: Optional[str] = None,
-    _pro: dict = Depends(require_verified_professional),
+    pro: dict = Depends(require_verified_professional),
 ):
-    """The escalation queue (open + claimed by default)."""
-    return await escalation_svc.list_escalations(status_filter)
+    """The escalation queue (open + claimed by default); `closed` = the sessions you handed back."""
+    return await escalation_svc.list_escalations(status_filter, pro["id"])
 
 
 @router.post("/escalations/{escalation_id}/claim")
