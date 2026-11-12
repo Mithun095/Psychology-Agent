@@ -1,15 +1,13 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
-\tikzset{st/.style={rounded corners=8pt, draw=#1, fill=#1!8, font=\footnotesize, align=center, text width=3.1cm, minimum height=1.25cm}}
-\begin{document}\begin{tikzpicture}[node distance=1.6cm]
-\node[st=m3] (n) {Ordinary support\\no ideation};
-\node[st=m1, right=of n] (e1) {Engage, stage 1\\ask about safety, no helplines\\low priority flag};
-\node[st=m2, right=of e1] (e2) {Engage, stage 2\\gentle mention of one support\\medium priority};
-\node[st=m4, below=1.6cm of e1, text width=4.2cm] (es) {Escalate\\fixed crisis reply, helplines, banner\\high priority, referral brief};
+\tikzset{st/.style={rounded corners=8pt, draw=#1, fill=#1!8, font=\footnotesize, align=center, text width=3.4cm, minimum height=1.25cm}}
+\begin{document}\begin{tikzpicture}[node distance=2.4cm]
+\node[st=m3] (n) {Ordinary support\\no mention in 7 days};
+\node[st=m1, right=of n] (e1) {Engage, stage 1\\ask about safety, name a\\person who can help,\\no hotline numbers yet\\low priority flag};
+\node[st=m4, below=2.1cm of e1, text width=5.4cm] (es) {Escalate\\fixed crisis reply: a counsellor is joining,\\helplines; high priority, referral brief,\\acknowledgement ladder};
 \draw[arr] (n) -- node[lbl, above, align=center]{ideation\\mention 1} (e1);
-\draw[arr] (e1) -- node[lbl, above, align=center]{mention 2\\within 7 days} (e2);
-\draw[arr] (e2) |- node[lbl, pos=0.3, right]{mention 3} (es.east);
+\draw[arr] ([xshift=-0.9cm]e1.south) -- node[lbl, align=center]{imminent\\danger} ([xshift=-0.9cm]es.north |- es.north);
+\draw[arr] ([xshift=0.9cm]e1.south) -- node[lbl, align=center]{mention 2\\within 7 days} ([xshift=0.9cm]es.north |- es.north);
+\draw[arr] (e1.east) -- ++(1.1,0) |- node[lbl, pos=0.25, right, align=left]{angry rebuff\\right after\\a disclosure} (es.east);
 \draw[arr] (n) |- node[lbl, pos=0.3, left, align=center]{imminent danger:\\plan, means,\\timeline, method} (es.west);
-\draw[arr] (e1) -- node[lbl, right]{imminent danger} (es);
-\draw[dsh] (e1.north) to[out=110, in=70] node[lbl, above]{no ideation this turn} (n.north);
-\draw[dsh] (e2.north) to[out=110, in=60] (n.north east);
+\draw[dsh] (e1.north) to[out=120, in=60] node[lbl, above]{7 days pass without a mention (window expires)} (n.north);
 \end{tikzpicture}\end{document}

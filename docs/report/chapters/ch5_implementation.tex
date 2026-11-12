@@ -1,26 +1,28 @@
 \chapter{System Implementation}
 
 \section{System Implementation Details}
-The implementation transformed the design into a working application deployed as three containers: the server with the in-process agent graph, the web interface and the database. This section describes each part.
+The implementation transformed the design into a working application that runs as three containers: the server with the in-process agent graph and the handoff service, the web interface and the database. This section describes each part.
 
 \subsection{Technology Stack and Agent Models}
 The server is written in Python with FastAPI and exposes REST endpoints and a WebSocket for chat. The agent graph is built with LangGraph, and every model call goes through a router that rotates across a pool of Groq API keys. Each agent uses the model best suited to its role, as listed in Table~\ref{tab:models}.
 \begin{table}[H]
 \centering
 \caption{Agents and the models they use}\label{tab:models}
-\begin{tabular}{@{}L{3.9cm}L{4.5cm}L{5.6cm}@{}}
+\begin{tabular}{@{}L{3.9cm}L{4.6cm}L{5.5cm}@{}}
 \toprule
 Agent & Model & Purpose \\
 \midrule
 Safety screener & openai/gpt-oss-20b & Rates suicide and self-harm risk in context \\
 Signals analyser & openai/gpt-oss-20b (low effort) & Mood, sarcasm, themes, intent and summary \\
-Scope guardrail & openai/gpt-oss-safeguard-20b & Jailbreaks, method seeking, harm to others \\
+Scope guardrail & openai/gpt-oss-safeguard-20b & Jailbreaks, method seeking, harm to others, off-topic tasks \\
 Triage reasoning agent & openai/gpt-oss-20b (low effort) & Level of care at medium risk and above \\
 Response composer & openai/gpt-oss-120b & Grounded, empathetic replies \\
-Greeting composer & openai/gpt-oss-20b (low effort) & One call replies to plain greetings \\
-Reply critic & qwen/qwen3.8-27b & Reviews and revises every composed reply \\
-Referral brief & openai/gpt-oss-120b & Clinician facing summary at handoff \\
-Speech to text & whisper-large-v3-turbo & Voice input \\
+Fast composer & openai/gpt-oss-20b (low effort) & Streamed replies to greetings and light, benign turns \\
+Reply critic & qwen/qwen3.8-27b & Reviews and revises composed replies \\
+Referral brief & openai/gpt-oss-120b (low effort) & Clinician facing summary at handoff \\
+Profile, summary and title agents & openai/gpt-oss-20b (low effort) & Profile card, running chat summary and chat titles in the background \\
+Speech to text & whisper-large-v3-turbo & Voice input and dictated care notes \\
+Text to speech & canopylabs/orpheus-v1-english & Expressive spoken replies \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -30,7 +32,7 @@ Each message is normalised and matched against compiled phrase and pattern sets 
 \begin{equation}
 S_{risk} = \mathrm{Match}(m_{text}, \mathcal{P})
 \end{equation}
-Phrases indicating a plan, a timeline, a means or a request for a method map to critical, while suicidal ideation without these maps to high. The safety screener, the signals analyser and the scope guardrail then run concurrently, so the module costs the time of the slowest agent rather than the sum. The more severe of the keyword and screener levels is kept, and a deterministic rule marks the message as imminent whenever plan or means cues appear with any risk of medium or above. If the screener fails, the system fails closed to at least medium risk. Plain greetings whose recent turns are free of any crisis keyword skip the three agents entirely.
+Requests for a method, overdose and lethal dose phrases, and a timeline together with an intent to die map to critical, and the patterns also cover Hinglish and Devanagari phrasings. A plan or a means mentioned on its own is passed to the screener as a hint rather than a verdict, and a negation just before a phrase demotes it to a hint, which avoids alarming members who say, for example, that they would never hurt themselves. The safety screener and the signals analyser then run concurrently, and the scope guardrail, which starts with a deterministic prompt injection check, is given one more second after them, so the module costs about the time of the slowest analyser. The more severe of the keyword and screener levels is kept, a plan or means cue with any risk of medium or above marks the message as imminent, and if the screener fails the system fails closed to at least medium risk. Plain greetings from members with no recent risk skip the analysis agents entirely.
 
 \subsection{Module 2: Triage Engine}
 The final care action is the more severe of the deterministic floor and the reasoning agent's proposal:
@@ -42,11 +44,11 @@ so the agent can raise care but never lower it. For suicidal ideation, the stage
 Stage =
 \begin{cases}
 escalate, & imminent \lor S_{risk} = critical\\
-engage_1, & S_{risk} = high \land n = 0\\
-engage_2, & S_{risk} = high \land n = 1\\
-escalate, & S_{risk} = high \land n \geq 2
+engage, & S_{risk} = high \land n = 0\\
+escalate, & S_{risk} = high \land n \geq 1
 \end{cases}
 \end{equation}
+A further rule escalates when a member who disclosed ideation in one of the last three messages of the conversation responds with anger or hostility, since a rebuff right after a disclosure is a warning sign rather than a change of topic. Each member's turns run one at a time, so two messages sent in quick succession are counted as a first and a second mention.
 
 \subsection{Module 3: Composition and Review}
 Memory and knowledge retrieval start as soon as the message arrives, overlapping Module 1. The query is embedded into a 384 dimensional vector and the three most similar passages with cosine similarity of at least 0.3 are retrieved:
@@ -57,33 +59,53 @@ When the vector index returns nothing, a local hybrid index fuses dense and BM25
 \begin{equation}
 RRF(d) = \frac{1}{k + r_{dense}(d)} + \frac{1}{k + r_{sparse}(d)}, \quad k = 60
 \end{equation}
-The composer writes the reply with guidance for the conversation phase, the member's mood and the care stage. The reply critic then reviews it for safety, empathy, scope, clinical appropriateness, naturalness and proportionality; one revision is allowed within four seconds, and a deterministic check rejects any revision that drops professional support or helpline wording, except at the first engagement stage.
+The composer sees the last 14 messages verbatim and a running summary of everything older, which a background agent extends eight messages at a time, so conversations of any length keep their context. It also receives the clinician's latest care notes as private background. Light, benign turns are answered by a fast composer whose text is streamed to the member word by word and then replaced by the final reply. Other replies are reviewed by the reply critic for safety, empathy, scope, clinical appropriateness, naturalness and proportionality, with each review bounded at four seconds and at most one revision. A deterministic check rejects any revision that drops professional support, or helpline wording outside the first engagement, and adds any required care line that is still missing, such as a check-in after a recent crisis.
 
 \subsection{Module 4: Clinician Handoff}
-Flags and escalations enter a queue with one open item per conversation, whose priority rises from low to medium to high but never falls, notifying clinicians live on each rise. A referral brief agent writes a factual four part summary (background, this conversation, why a consultation, risk and safety) from the profile card and the member's own conversation, following rules that forbid diagnoses, upgraded urgency and invented facts. The same brief is attached to consultations that members book. Clinicians can take over a conversation, and the agents step back until control is returned.
+Flags and escalations enter a queue with one open item per conversation, whose priority can rise but never fall. For a high priority item the acknowledgement ladder of Fig.~\ref{fig:ladder} starts at once; its state lives on the escalation itself and a sweeper advances it every five seconds with an atomic update, so a restart neither loses nor repeats an alert. Clinicians mark themselves available, busy or away, and on-call clinicians are alerted first. A referral brief agent writes a factual four part summary (background, this conversation, why a consultation, risk and safety) from the profile card and the member's own conversation, following rules that forbid diagnoses, upgraded urgency and invented facts. Clinicians can take over a conversation, after which the agents step back; they can then reply in person, start a voice or video call over WebRTC, leave care notes, and hand the conversation back. Handed back conversations, with their timings, brief and notes, remain in the clinician's history.
 
 \subsection{Inference Pool and Resilience}
-Model calls rotate across $M$ keys, $K_{idx} = i \bmod M$. A key that is rate limited is cooled down for that model only and the request moves to the next key at once. The guardrail and the critic are bounded by timeouts of two and four seconds so that a slow call can never hold a reply, and every stage records how it resolved (ran, skipped, timed out or fell back) in a per-turn trace.
+Model calls rotate across $M$ keys, $K_{idx} = i \bmod M$, over one shared pool of keep-alive connections that is warmed when the server starts. A key that is rate limited is cooled down for that model only and the request moves to the next key at once, and a revoked key is set aside. Every model call is bounded: the scope guardrail by its grace period, each critic review by four seconds and the safety screener and triage agent by fifteen, so that a slow call can never hold a reply, and every stage records how it resolved (ran, skipped, timed out or fell back) in a per-turn trace.
+
+\subsection{Security and Privacy}
+WebSocket connections are opened with a single use ticket that expires in 60 seconds, so the login token never appears in a URL. Every page is limited to its role: members see the self-help app, clinicians only their queue and history, and administrators only their console. Clinicians are verified by an administrator after uploading a certificate, whose file type is checked from its content. The API caps request sizes, sets strict security headers, applies sliding window rate limits to chat, sign-up, login and voice, and the web interface enforces a content security policy. Clinicians read a member's profile or conversations only under consent or during an active takeover, and each access, including each call, is written to an audit log that the member can see.
 
 \subsection{Interface, Live Progress and Voice}
-The web interface is a Next.js application with a light and a dark theme whose colours meet accessibility contrast guidelines. While a turn runs, the server streams each agent's progress over the WebSocket, and an agent panel shows how every stage resolved. Voice input is transcribed by a speech model, and replies can be read aloud with an expressive voice whose delivery follows the member's mood, falling back to the browser's own voice.
+The web interface is a Next.js application built on a calm design system with a light theme by default and an optional dark theme, both meeting accessibility contrast guidelines. While a turn runs, the server streams each agent's progress over the WebSocket, and an agent panel shows how every stage resolved. Members can continue any past conversation, each of which receives an automatic title that they can rename. Voice input is transcribed by a speech model, and replies can be read aloud with an expressive voice whose delivery follows the member's mood, with the first words spoken while the rest is still being prepared.
+
+\subsection{Deployment}
+For development and evaluation the system runs under Docker Compose as three containers that restart automatically. A hosted version places the API on Render, the web interface on Vercel and the database on MongoDB Atlas, and a Hugging Face Space offers a public demonstration of the conversational agents alone.
 
 \section{User Interface}
-Figures~\ref{fig:ss-chat} to \ref{fig:ss-clin} show the main screens of the running application.
+Figures~\ref{fig:ss-landing} to \ref{fig:ss-admin} show the main screens of the running application.
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_landing.png}
+\caption{Landing page with a simulated conversation}\label{fig:ss-landing}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_chat.png}
 \caption{Chat screen with the agent panel showing each agent's outcome}\label{fig:ss-chat}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_chats.png}
+\caption{Past conversations with automatic titles}\label{fig:ss-chats}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_crisis.png}
-\caption{Crisis escalation with helpline banner and fixed crisis reply}\label{fig:ss-crisis}\end{figure}
+\caption{Crisis escalation: fixed crisis reply, helpline banner and handoff status}\label{fig:ss-crisis}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_fallback.png}
+\caption{Helpline fallback shown to the member when no clinician has acknowledged within three minutes}\label{fig:ss-fallback}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_clinician.png}
+\caption{Clinician queue with referral brief, live takeover and call controls}\label{fig:ss-clin}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_call_member.png}
+\caption{Video call with the clinician, as seen by the member}\label{fig:ss-call}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_care_note.png}
+\caption{Care note for the companion after a call}\label{fig:ss-note}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_history.png}
+\caption{Clinician history of handed back conversations}\label{fig:ss-history}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_profile.png}
 \caption{Profile card with rolling summary and consent based sharing}\label{fig:ss-profile}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_skills.png}
+\caption{Guided coping skills}\label{fig:ss-skills}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_screeners.png}
 \caption{Validated screener check-ins}\label{fig:ss-screen}\end{figure}
 \begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_safety-plan.png}
 \caption{Safety plan builder}\label{fig:ss-plan}\end{figure}
-\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_skills.png}
-\caption{Guided coping skills library}\label{fig:ss-skills}\end{figure}
-\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_clinician.png}
-\caption{Clinician dashboard with priority queue and referral brief}\label{fig:ss-clin}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{assets/ss_admin.png}
+\caption{Administrator console with clinician applications and handoff metrics}\label{fig:ss-admin}\end{figure}
 
 \section{Summary}
-The implementation delivers a complete, containerised mental wellness companion. Four modules of specialised agents run in a single orchestration graph behind an authenticated API, deterministic rules guard every safety decision, replies are grounded and reviewed, and clinicians receive prioritised, summarised handoffs. The interface makes the work of the agents visible in real time and supports text, voice, self-help tools and clinician collaboration.
+The implementation delivers a complete, containerised mental wellness companion. Four modules of specialised agents run in a single orchestration graph behind an authenticated API, deterministic rules guard every safety decision, replies are grounded and reviewed, and an acknowledgement ladder makes sure every crisis reaches a human. Clinicians receive prioritised, summarised handoffs, talk to members directly by call, and pass the outcome back to the companion through care notes. The interface makes the work of the agents visible in real time and supports text, voice, self-help tools and clinician collaboration.

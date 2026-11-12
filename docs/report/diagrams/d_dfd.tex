@@ -1,31 +1,42 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
 \tikzset{proc/.style={circle, draw=m1, fill=m1!8, align=center, font=\footnotesize, minimum size=2.1cm, inner sep=1pt},
- ent/.style={draw=black!70, fill=black!4, align=center, font=\footnotesize, minimum height=0.8cm, minimum width=2.3cm},
- store/.style={draw=inf, align=center, font=\footnotesize, minimum height=0.6cm, minimum width=2.8cm, append after command={
+ ent/.style={draw=black!70, fill=black!4, align=center, font=\footnotesize, minimum height=0.8cm, minimum width=2.0cm},
+ store/.style={draw=inf, align=center, font=\footnotesize, minimum height=0.6cm, minimum width=2.2cm, append after command={
    [draw=inf] (\tikzlastnode.north west) -- (\tikzlastnode.north east) (\tikzlastnode.south west) -- (\tikzlastnode.south east)}}}
 \begin{document}\begin{tikzpicture}
 \node[ent] (mem) at (0,0) {Member};
-\node[proc] (p1) at (3.6,0) {1.0\\Analyse\\message};
-\node[proc] (p2) at (7.4,0) {2.0\\Decide level\\of care};
-\node[proc] (p3) at (7.4,-3.6) {3.0\\Compose and\\review reply};
-\node[proc] (p4) at (11.2,0) {4.0\\Hand off to\\clinician};
-\node[ent] (cli) at (11.2,-3.6) {Clinician};
-\node[ent] (llm) at (3.6,3.0) {Inference service};
-\node[store] (d1) at (3.6,-3.6) {D1 Messages and sessions};
-\node[store] (d2) at (0,-5.4) {D2 Profile cards};
-\node[store] (d3) at (7.4,-6.6) {D3 Vector store};
-\node[store] (d4) at (11.2,-6.0) {D4 Escalations and consent};
+\node[proc] (p1) at (3.0,0) {1.0\\Analyse\\message};
+\node[proc] (p2) at (6.4,0) {2.0\\Decide level\\of care};
+\node[proc] (p3) at (6.4,-3.6) {3.0\\Compose and\\review reply};
+\node[proc] (p4) at (9.8,0) {4.0\\Hand off to\\clinician};
+\node[ent] (cli) at (13.4,0) {Clinician};
+\node[ent] (llm) at (4.7,2.35) {Inference service};
+\node[store] (d1) at (2.4,-3.6) {D1 Sessions\\and messages};
+\node[store] (d2) at (3.9,-1.85) {D2 Profile cards};
+\node[store] (d3) at (6.4,-6.1) {D3 Vector store};
+\node[store] (d4) at (9.8,-3.6) {D4 Escalations,\\ladder, alerts, consent};
+\node[store] (d5) at (8.2,-1.9) {D5 Care notes};
+% main flow
 \draw[arr] (mem) -- node[lbl, above]{message} (p1);
 \draw[arr] (p1) -- node[lbl, above]{risk, signals} (p2);
-\draw[arr] (p2) -- node[lbl, right]{care action} (p3);
+\draw[arr] (p2) -- node[lbl, left]{care action} (p3);
 \draw[arr] (p2) -- node[lbl, above]{escalation} (p4);
-\draw[arr] (p3) -- node[lbl, above]{reply} (d1);
+\draw[arr] (p1.60) -- node[lbl, left]{prompts} (llm.200);
+\draw[arr] (llm.340) -- node[lbl, right]{judgements} (p2.120);
+% keyword fast path, before any model call
+\draw[arr, draw=m4, line width=0.9pt] (p1.north) -- (p1.north |- 0,3.65) -| node[lbl, pos=0.25, above, text=m4]{keyword fast path: high escalation before any model call} ([xshift=-2pt]p4.north);
+% stores read and written by the composer
+\draw[arr] ([yshift=4pt]p3.west) -- node[lbl, above]{reply} ([yshift=4pt]d1.east);
+\draw[arr] ([yshift=-4pt]d1.east) -- node[lbl, below, align=center]{history,\\summary} ([yshift=-4pt]p3.west);
 \draw[arr] (d1.west) -| node[lbl, pos=0.75, left]{reply} (mem.south);
-\draw[arr] (p4) -- node[lbl, right]{alert and brief} (cli);
-\draw[arr] (p1) -- node[lbl, right]{prompts} (llm);
-\draw[arr] (llm) -| node[lbl, pos=0.2, above]{judgements} (p2);
+\draw[arr, {Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}] (d2.east) -- node[lbl, above, sloped, pos=0.4]{mentions} (p2.south west);
+\draw[arr] (d2.south east) -- node[lbl, below, sloped]{profile} (p3.north west);
 \draw[arr] (d3) -- node[lbl, right]{passages} (p3);
-\draw[arr] (d2.east) -| node[lbl, pos=0.3, below]{history, mention count} (p3.south west);
-\draw[arr] (p4.east) -- ++(1.1,0) |- node[lbl, pos=0.25, right]{record} (d4.east);
-\draw[arr] (cli.south) -- node[lbl, right]{consent checked} (d4.north);
+\draw[arr] ([xshift=-10pt]d5.south) -- node[lbl, right, pos=0.55]{care notes} (p3.32);
+% handoff
+\draw[arr] (p4.230) -- node[lbl, left, pos=0.45]{notes} ([xshift=6pt]d5.north);
+\draw[arr, {Stealth[length=4.5pt]}-{Stealth[length=4.5pt]}] (p4.south) -- node[lbl, right, align=left]{record, ladder\\state, consent\\check} (d4.north);
+\draw[arr] ([yshift=4pt]p4.east) -- node[lbl, above]{alerts, brief} ([yshift=4pt]cli.west);
+\draw[arr] ([yshift=-4pt]cli.west) -- node[lbl, below, align=center]{ack, claim,\\care notes} ([yshift=-4pt]p4.east);
+\draw[arr] (p4.north east) -- (p4.north east |- 0,4.35) -| node[lbl, pos=0.25, above]{handoff status, helpline fallback} (mem.north);
 \end{tikzpicture}\end{document}

@@ -11,12 +11,13 @@ Category & Requirements \\
 Programming languages & Python 3.11 (server and agents), TypeScript (web interface) \\
 Server framework & FastAPI with Uvicorn, Pydantic for validation, Motor (asynchronous MongoDB driver) \\
 Agent orchestration & LangGraph for the multi-agent graph, LangChain Groq client for model calls \\
-Language models & Groq hosted models: openai/gpt-oss-20b, openai/gpt-oss-120b, openai/gpt-oss-safeguard-20b, qwen/qwen3.8-27b; whisper-large-v3-turbo for speech to text; Orpheus for expressive speech \\
+Language models & Groq hosted models: openai/gpt-oss-20b, openai/gpt-oss-120b, openai/gpt-oss-safeguard-20b, qwen/qwen3.8-27b; whisper-large-v3-turbo for speech to text; canopylabs/orpheus-v1-english for expressive speech \\
 Retrieval & sentence-transformers (all-MiniLM-L6-v2), Pinecone vector index, ChromaDB, BM25, ms-marco-MiniLM-L-6-v2 cross encoder \\
-Web interface & Next.js 14, React 18, Tailwind CSS 3, WebSocket client, Web Speech and MediaRecorder APIs \\
+Web interface & Next.js 14, React 18, Tailwind CSS 3, WebSocket client, Web Speech and MediaRecorder APIs, WebRTC for voice and video calls, Web Push with a service worker \\
+Notifications & pywebpush (VAPID) for device alerts, SMTP e-mail \\
 Database & MongoDB 7 \\
-Deployment & Docker and Docker Compose \\
-Tools & Visual Studio Code, Git, Playwright for interface testing, LaTeX for documentation \\
+Deployment & Docker and Docker Compose; Render (API), Vercel (web) and MongoDB Atlas for the hosted version; a Hugging Face Space demonstration \\
+Tools & Visual Studio Code, Git, pytest, Playwright for interface testing, LaTeX for documentation \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -34,26 +35,27 @@ GPU & Not required; all language models are served by a hosted inference platfor
 RAM & 8 GB minimum, 16 GB recommended for running all containers together \\
 Storage & 10 GB of free SSD space for container images, the local index and the database \\
 Network & Stable broadband connection for the inference platform and the vector index \\
-Client device & Any modern browser on a laptop or phone; a microphone for voice interaction \\
+Client device & Any modern browser on a laptop or phone; a microphone for voice, and a camera for video calls \\
 OS & Linux (Ubuntu preferred), Windows or macOS with Docker \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Functional and Non-functional Requirements}
-\textbf{Functional requirements.} The system shall (1) let members chat by text or voice, anonymously or with an account; (2) screen every message for risk, mood, intent and scope; (3) escalate imminent danger to a human immediately and apply graduated care to suicidal ideation; (4) ground replies in counselling material and review each reply before sending; (5) let clinicians see a priority queue with referral briefs, take over conversations and confirm appointments; (6) let members manage a profile card, screeners, a safety plan and coping skills; and (7) share data with a clinician only under consent, logging every access.
+\textbf{Functional requirements.} The system shall (1) let registered members chat by text or voice and continue, rename or delete past conversations; (2) screen every message for risk, mood, intent, scope and prompt injection; (3) apply graduated care to suicidal ideation and escalate imminent danger or a repeated mention to a human; (4) keep alerting clinicians until one acknowledges an escalation, and show the member helplines if nobody responds in time; (5) ground replies in counselling material and review each reply before sending; (6) let verified clinicians see a priority queue with referral briefs, take over conversations, call the member by voice or video, leave care notes for the companion, review the conversations they handled and confirm appointments; (7) let clinicians apply with a certificate that an administrator reviews; (8) let members manage a profile card, screeners, a safety plan and coping skills; and (9) share data with a clinician only under consent, logging every access.
 
-\textbf{Non-functional requirements.} Replies to greetings should arrive in about one second and ordinary replies within a few seconds; crisis escalation must never depend on a model being available; the service must tolerate per-key rate limits; personal data must be private by default; and the interface must be accessible, calm and usable at night, with a dark theme.
+\textbf{Non-functional requirements.} A crisis alert must reach clinicians without waiting for any language model; greetings should be answered in about one second and ordinary replies within a few seconds, with text streamed as it is written; an escalation should be acknowledged within one minute, with helplines offered to the member after three; the service must tolerate per-key rate limits; personal data must be private by default and every page must be limited to the role it serves; the API must be rate limited and hardened against common web attacks; and the interface must be accessible and calm, with a light theme by default and an optional dark theme for use at night.
 
 \section{Problem Statement}
-People in emotional distress often cannot reach professional help when they need it, and existing chatbots either respond with rigid scripts or rely on a single language model that may miss risk, escalate abruptly or give ungrounded advice. This project develops a multi-agent mental wellness companion that offers safe, grounded and empathetic first level support, guarantees escalation of imminent risk through deterministic rules, graduates its response to suicidal ideation, and hands people to clinicians with the context they need.
+People in emotional distress often cannot reach professional help when they need it, and existing chatbots either respond with rigid scripts or rely on a single language model that may miss risk, escalate abruptly or give ungrounded advice. Even when a chatbot does escalate, nothing guarantees that a human actually responds. This project develops a multi-agent mental wellness companion that offers safe, grounded and empathetic first level support, graduates its response to suicidal ideation, guarantees escalation of imminent risk through deterministic rules, and keeps the member supported until a clinician responds, giving that clinician the context and the means to talk with the member directly.
 
 \section{Objectives}
 \begin{enumerate}[label=\arabic*.]
 \item \textbf{To design a safe multi-agent triage pipeline:} analyse every message in parallel and decide the level of care through a deterministic safety floor and a reasoning agent that can only raise care.
 \item \textbf{To produce grounded and reviewed replies:} ground each reply in retrieved counselling material and have a second agent review it for safety, empathy and scope.
-\item \textbf{To implement graduated escalation and clinician handoff:} engage members who mention suicidal thoughts, escalate on repeated or imminent risk, and pass clinicians a referral brief under consent.
-\item \textbf{To evaluate the deployed system:} measure safety, latency, throughput, therapeutic quality and retrieval quality on the running application.
+\item \textbf{To guarantee a human response to crisis:} raise alerts without depending on any model, escalate through an acknowledgement ladder, and fall back to helplines when no clinician responds.
+\item \textbf{To support the clinician after handoff:} provide a referral brief under consent, live takeover, voice and video calls, care notes that the companion uses afterwards and a history of handled conversations.
+\item \textbf{To evaluate the deployed system:} measure crisis alert latency, handoff reliability, responsiveness and correctness on the running application.
 \end{enumerate}
 
 \section{Methodology}
@@ -61,8 +63,8 @@ People in emotional distress often cannot reach professional help when they need
 \item \textbf{Requirement analysis and literature review:} study clinical evidence, language model techniques and safety research to define the design principles.
 \item \textbf{Knowledge base preparation:} collect counselling question and answer material and reference texts, split them into passages, embed them into 384 dimensional vectors and index them.
 \item \textbf{Multi-agent design:} define four modules (parallel analysis, triage engine, composition and review, clinician handoff) and assign a suitable model to each agent.
-\item \textbf{Safety design:} build the keyword safety net, the plan and means rule, the deterministic triage floor and the graduated escalation policy, with fail-closed behaviour when a model is unavailable.
-\item \textbf{Implementation:} develop the server, the agent graph, the web interface, the clinician dashboard and the consent framework, deployed as containers.
-\item \textbf{Testing and evaluation:} run module self-checks, a scripted safety suite, the VERA-MH crisis benchmark, Cognitive Therapy Rating Scale scoring, retrieval quality evaluation and latency benchmarks on the deployed system.
+\item \textbf{Safety design:} build the keyword safety net, the plan and means rule, the deterministic triage floor, the graduated escalation policy and the acknowledgement ladder, with fail-closed behaviour when a model is unavailable.
+\item \textbf{Implementation:} develop the server, the agent graph, the web interface, the clinician and administrator dashboards, browser calls and the consent framework, deployed as containers.
+\item \textbf{Testing and evaluation:} run module self-checks, an automated backend test suite, two-browser call tests, a crisis alert latency benchmark, a simulation of the handoff ladder and performance benchmarks on the deployed system.
 \item \textbf{Documentation:} record the design, results and limitations in this report and a research paper.
 \end{enumerate}

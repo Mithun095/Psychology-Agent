@@ -1,0 +1,15 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\definecolor{m1}{HTML}{2A78D6}\definecolor{m2}{HTML}{EB6834}\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[ybar, bar width=16pt, width=10.5cm, height=6cm, ymin=0, ymax=75, enlarge x limits=0.22,
+  symbolic x coords={thin,typ,well}, xtick=data,
+  xticklabels={{Thin\\(2 counsellors)},{Typical\\(4 counsellors)},{Well staffed\\(8 counsellors)}}, xticklabel style={align=center},
+  ylabel={Unacknowledged after 30 min (\%)}, font=\footnotesize, axis line style={ink!60}, ymajorgrids, xmajorgrids=false, major grid style={grid},
+  axis x line*=bottom, axis y line*=left, tick style={ink!60}, xtick style={draw=none}, area legend, legend image post style={draw=none},
+  legend style={draw=none, font=\scriptsize, at={(0.98,0.97)}, anchor=north east}, legend cell align=left,
+  nodes near coords, point meta=explicit symbolic, nodes near coords style={font=\scriptsize, text=ink}]
+\addplot[fill=m2, draw=none] coordinates {(thin,65.7)[65.7] (typ,29.3)[29.3] (well,5.4)[5.4]};
+\addplot[fill=m1, draw=none] coordinates {(thin,6.1)[6.1] (typ,0.05)[0.05] (well,0.0)[0.0]};
+\legend{Broadcast-only dashboard (simulated), Acknowledgement ladder}
+\end{axis}\end{tikzpicture}\end{document}

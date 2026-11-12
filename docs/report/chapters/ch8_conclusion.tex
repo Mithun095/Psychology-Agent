@@ -1,20 +1,20 @@
 \chapter{Conclusion and Next Work}
 
 \section{Conclusion}
-This project developed Psychology Agent, a multi-agent mental wellness companion that offers a safe first level of support before a human clinician. Instead of trusting one large language model with every decision, the system divides the work among specialised agents: parallel analysis of risk, mood and scope, a triage engine that combines a deterministic safety floor with a reasoning agent that may only raise care, grounded composition of replies, and a second agent that reviews every reply before it is sent. Suicidal ideation is met with graduated care that engages the member first and escalates on repeated or imminent risk, and every handoff gives the clinician a concise referral brief shared under the member's consent.
+This project developed Psychology Agent, a multi-agent mental wellness companion that offers a safe first level of support before a human clinician. Instead of trusting one large language model with every decision, the system divides the work among specialised agents: parallel analysis of risk, mood and scope, a triage engine that combines a deterministic safety floor with a reasoning agent that may only raise care, grounded composition of replies, and a second agent that reviews replies before they are sent. Suicidal ideation is met with graduated care that engages the member on a first mention and escalates on a second mention or on any sign of imminent danger.
 
-Measured on the deployed system, the keyword safety net responds in microseconds, greetings are answered in under a second, imminent risk is escalated in under a second, and ordinary replies arrive in a few seconds. All scripted safety scenarios pass, the external crisis benchmark more than tripled its pass rate once a deterministic plan and means rule was added, and conversations reach a competent level of therapeutic quality. The project demonstrates that specialised agents, deterministic safety rules and human oversight together make a companion that is responsive, transparent and safe enough to serve as the step before professional care, while clearly showing where crisis handling must still improve.
+The central contribution is a guaranteed path to a human. A deterministic keyword path raises the alert before any model is called, and an acknowledgement ladder keeps alerting clinicians, widening the circle over time and showing the member helplines if nobody responds within three minutes. Once a clinician joins, they receive a referral brief under the member's consent, can take over the conversation, talk with the member by voice or video call and leave care notes that the companion uses afterwards. Measured on the deployed system, crisis alerts reached the on-call clinician in all 200 trials with a median of 20 ms, and in simulation the ladder reduced unacknowledged escalations from 29.3 percent to 0.05 percent for a typical team. The project demonstrates that specialised agents, deterministic safety rules and human oversight together make a companion that is responsive, transparent and safe enough to serve as the step before professional care.
 
 \section{Next Work}
 \begin{itemize}
-\item \textbf{Clinical validation with members and clinicians}\\
-The evaluation used scripted scenarios and model based judges. A supervised study with real members and clinicians over several months is needed to confirm therapeutic benefit and the appropriateness of the graduated escalation policy.
-\item \textbf{Stronger crisis handling}\\
-The crisis reply should adapt to the member's region and situation, including emergency numbers and specialised lines, and the system should recognise indirect warning signs and encourage reporting of abuse more reliably.
+\item \textbf{Clinical and expert evaluation}\\
+Conversation quality and crisis handling have so far been checked with scripted scenarios and model based judges. Rating by qualified clinicians on frozen, held-out scenario sets, followed by a supervised study with real members and clinicians, is needed to confirm therapeutic benefit and the appropriateness of the graduated policy.
+\item \textbf{Reliable calls on every network}\\
+Calls currently connect through public STUN servers only. Adding a TURN relay would let calls succeed behind strict firewalls, and a microphone picker and a mid-call switch from voice to video would make them easier to use.
 \item \textbf{Local analysis models}\\
 Daily token limits of the hosted inference service constrained evaluation and sustained use. Running smaller analysis models locally would remove this dependency, reduce cost and keep sensitive text on the server.
 \item \textbf{Richer voice and language support}\\
-Expressive speech can be extended with emotion aware delivery for every reply, and support for Indian languages would make the companion accessible to many more people.
+Expressive speech can be extended to more voices, and support for Indian languages beyond the current Hinglish safety patterns would make the companion accessible to many more people.
 \item \textbf{Integration with health records}\\
 Connecting the consent based handoff to electronic health records would let clinicians continue care seamlessly when a member moves from the companion to professional treatment.
 \end{itemize}

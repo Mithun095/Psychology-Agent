@@ -1,22 +1,35 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
-\tikzset{ent/.style={rectangle split, rectangle split parts=2, draw=#1, font=\scriptsize, align=left, text width=3.3cm,
-  rectangle split part fill={#1!18, white}, inner sep=3pt, rounded corners=1pt}}
+\tikzset{ent/.style={rectangle split, rectangle split parts=2, draw=#1, font=\scriptsize, align=left, text width=3.0cm,
+  rectangle split part fill={#1!18, white}, inner sep=3pt, rounded corners=1pt, anchor=north}}
 \newcommand{\E}[5]{\node[ent=#4] (#5) at #2 {\textbf{\footnotesize #1}\nodepart{two}#3};}
 \begin{document}\begin{tikzpicture}
-\E{users}{(0,0)}{\_id (PK)\\ username, display\_name\\ role: member, clinician, admin\\ is\_anonymous, is\_verified\\ hashed\_password}{m1}{users}
-\E{sessions}{(4.6,0)}{session\_id (PK)\\ user\_id (FK users)\\ crisis\_detected, escalated\\ human\_controlled, taken\_over\_by\\ message\_count}{m1}{sessions}
-\E{messages}{(9.2,0)}{\_id (PK)\\ session\_id (FK sessions)\\ sender\_type, content\\ metadata: mood, risk level,\\ risk stage, triage action, skill}{m1}{messages}
-\E{profiles}{(0,-3.6)}{user\_id (PK, FK users)\\ rolling\_summary, key facts\\ current\_risk, mood\_trend\\ risk\_mentions (timestamps)\\ region}{m3}{profiles}
-\E{escalations}{(4.6,-3.6)}{\_id (PK)\\ session\_id, user\_id (FK)\\ priority: low, medium, high\\ status: open, claimed, closed\\ reason, brief, claimed\_by}{m4}{escalations}
-\E{appointments}{(9.2,-3.6)}{\_id (PK)\\ user\_id, professional\_id (FK)\\ preferred\_date, status\\ session\_id, note\\ brief}{m4}{appointments}
-\E{consents}{(0,-7.1)}{\_id (PK)\\ owner\_user\_id (FK users)\\ professional\_id (FK users)\\ scope, source, revoked\\ expires\_at}{m2}{consents}
-\E{access\_logs}{(4.6,-7.1)}{\_id (PK)\\ actor (FK users)\\ owner (FK users)\\ resource, action\\ created\_at}{m2}{access}
-\E{wellbeing}{(9.2,-7.1)}{safety\_plans, screener\_results,\\ skill\_practices, mood\_logs:\\ user\_id (FK users) with\\ steps, scores, severity,\\ ratings}{m3}{wellbeing}
-\draw[arr] (sessions.west) -- node[lbl, above]{1 : n} (users.east);
-\draw[arr] (messages.west) -- node[lbl, above]{1 : n} (sessions.east);
-\draw[arr] (profiles.north) -- node[lbl, right]{1 : 1} (users.south);
-\draw[arr] (escalations.north) -- node[lbl, right]{n : 1} (sessions.south);
-\draw[arr] (consents.north) -- node[lbl, right]{n : 1 owner} (profiles.south);
-\draw[arr] (access.west) -- node[lbl, above]{audits} (consents.east);
-\draw[arr] (appointments.north west) -- node[lbl, above, sloped]{n : 1} (sessions.south east);
+\def\a{0}\def\b{3.8}\def\c{7.6}\def\d{11.65}
+% row 1
+\E{credentials}{(\a,0)}{user\_id (FK users, clinician)\\ qualification\\ license\_number\\ filename, content\_type\\ data (certificate file)}{m1}{cred}
+\E{users}{(\b,0)}{\_id (PK)\\ username (unique), email\\ hashed\_password\\ role: user, professional,\\ \ admin\\ verification\_status\\ availability\\ is\_verified, is\_active}{m1}{users}
+\E{consents}{(\c,0)}{\_id (PK)\\ owner\_user\_id (FK users)\\ professional\_id (FK users)\\ scope: profile, transcript\\ source, revoked, expires\_at}{m2}{cons}
+\E{access\_logs}{(\d,0)}{\_id (PK)\\ accessor\_id (FK users)\\ owner\_user\_id (FK users)\\ resource: profile,\\ \ transcript, voice\_call\\ session\_id, at}{m2}{acc}
+% row 2
+\E{profiles}{(\a,-3.9)}{user\_id (PK, FK users)\\ rolling\_summary, facts\\ current\_risk, mood\_trend\\ risk\_mentions (timestamps)\\ region}{m3}{prof}
+\E{sessions}{(\b,-3.9)}{session\_id (PK)\\ user\_id (FK users)\\ title, context\_summary\\ crisis\_detected, escalated\\ human\_controlled\\ taken\_over\_by}{m1}{sess}
+\E{messages}{(\c,-3.9)}{\_id (PK)\\ session\_id (FK sessions)\\ sender\_type: user, agent\\ content\\ metadata: mood, risk,\\ \ stage, triage action, skill}{m1}{msg}
+% row 3
+\E{appointments}{(\a,-7.6)}{\_id (PK)\\ user\_id, professional\_id\\ session\_id (FK), brief\\ preferred\_date\\ status: requested, confirmed,\\ \ declined, cancelled}{m4}{appt}
+\E{escalations}{(\b,-7.6)}{\_id (PK)\\ session\_id, user\_id (FK)\\ priority: low, medium, high\\ status: open, claimed, closed,\\ \ expired, dismissed\\ brief, claimed\_by, acked\_by\\ ladder\_step, next\_alert\_at\\ alerts [ ]}{m4}{esc}
+\E{care\_notes}{(\c,-7.6)}{\_id (PK)\\ session\_id (FK sessions)\\ by (FK users, clinician)\\ text, at}{m4}{note}
+% per-member wellbeing records
+\E{safety\_plans}{(\d,-3.9)}{user\_id (FK users)\\ steps 1 to 6: title, items\\ is\_active, version}{m3}{sp}
+\E{screener\_results}{(\d,-5.95)}{user\_id (FK users)\\ screener: phq9, gad7, cssrs\\ score, severity, flagged}{m3}{scr}
+\E{skill\_practices}{(\d,-8.0)}{user\_id (FK users)\\ module\_id, skill\_id\\ rating 1 to 5, completed\_at}{m3}{sk}
+\node[draw=m3, dashed, rounded corners=3pt, fit=(sp)(sk), inner sep=4pt, label={[font=\scriptsize, text=m3]below:per member, each n : 1 users}] {};
+% relations: child to parent
+\draw[arr] (cred.east |- users.text) -- node[lbl, above]{1 : 1} (users.west |- users.text);
+\draw[arr] (cons.west |- users.text) -- node[lbl, above, align=center]{n : 1} (users.east |- users.text);
+\draw[arr] (acc.west |- users.text) -- node[lbl, above]{audits} (cons.east |- users.text);
+\draw[arr] (sess.north) -- node[lbl, right]{n : 1} (users.south);
+\draw[arr] (prof.north east) -- node[lbl, sloped, above]{1 : 1} (users.south west);
+\draw[arr] (msg.west |- sess.text) -- node[lbl, above]{n : 1} (sess.east |- sess.text);
+\draw[arr] (esc.north) -- node[lbl, right]{n : 1 (one active)} (sess.south);
+\draw[arr] (appt.north east) -- node[lbl, sloped, above]{n : 1} (sess.south west);
+\draw[arr] (note.north west) -- node[lbl, sloped, above]{n : 1} (sess.south east);
 \end{tikzpicture}\end{document}
