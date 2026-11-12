@@ -274,7 +274,7 @@ async def delete_session(session_id: str, user_id: str) -> dict:
     if session.get("human_controlled") or live:
         raise PermissionError("A counsellor is still involved in this chat, so it can't be deleted yet.")
     counts = {}
-    for name in ("messages", "audit_logs", "production_traces", "ctrs_scores", "safety_violations"):
+    for name in ("messages", "audit_logs", "production_traces", "ctrs_scores", "safety_violations", "care_notes"):
         counts[name] = (await get_collection(name).delete_many({"session_id": session_id})).deleted_count
     counts["escalations"] = (await get_collection("escalations").delete_many(
         {"session_id": session_id, "user_id": user_id})).deleted_count

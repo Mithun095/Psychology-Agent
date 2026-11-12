@@ -276,7 +276,7 @@ export default function ProfilePage() {
                 {logs.length === 0 && <li className={quiet}>No one yet.</li>}
                 {logs.slice(0, 8).map((l, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-3 text-[14px]">
-                    <span className="min-w-0 text-ink">{l.accessor_name ? <b className="font-semibold">{l.accessor_name}</b> : <span className="capitalize">{l.accessor_role}</span>} viewed your {l.resource}</span>
+                    <span className="min-w-0 text-ink">{l.accessor_name ? <b className="font-semibold">{l.accessor_name}</b> : <span className="capitalize">{l.accessor_role}</span>} {l.resource === 'voice_call' ? 'had a call with you' : `viewed your ${l.resource}`}</span>
                     <span className="shrink-0 text-[13px] text-muted">{new Date(l.at.endsWith('Z') ? l.at : l.at + 'Z').toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                   </li>
                 ))}
