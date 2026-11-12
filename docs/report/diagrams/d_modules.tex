@@ -57,5 +57,5 @@
 \coordinate (mid) at ($(client.east)!0.5!(api.west)$); \coordinate (fp) at (mid |- bend);
 \draw[arr, draw=m4, line width=0.9pt, preaction={draw=white, line width=3pt}] (fp) -- (fp |- queue.west) -- (queue.west);
 \fill[m4] (fp) circle (1.6pt);
-\node[lbl, text=m4, rotate=90, anchor=south] at ($(fp)!0.32!(fp |- queue.west)$) {keyword fast path, no LLM};
+\node[lbl, text=m4, anchor=north west, font=\footnotesize] at ($(fp)+(0.12,-0.14)$) {keyword fast path, no LLM};
 \end{tikzpicture}\end{document}

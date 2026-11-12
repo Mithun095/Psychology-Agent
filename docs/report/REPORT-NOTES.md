@@ -16,11 +16,19 @@ cover yet, and what still needs improving in the project itself.
 | Month | November 2026 | The Google Doc said October 2026. Set it to the submission month. |
 | Test machine OS | "Ubuntu 26.04 LTS" (ch7 intro) | Carried over from the October draft. Confirm it. |
 | Simulation sources | ch7 says response times are "modelled on published clinician outreach times (a mean of about 11 minutes)" | The parameters come from Glasner et al., *JMIR Formative Research* 2026; e106118 (clinician outreach 11.2 ± 13.2 min) and the SAMHSA 988 Lifeline performance metrics (2024, about 32-40 s to answer). Neither is in `docs/paper/references.bib` yet. Add verified entries, then cite them in ch7. |
-| Admin screenshot | `ss_admin.png` shows aggregate counts (686 escalations, 282 fallbacks) | These are inflated by test runs and the handoff simulation. They are not real usage, so don't quote them. The real clinician list was cropped out because it shows real usernames and e-mails. |
+| Admin screenshot | **Left out.** The captured console showed counts inflated by test runs (686 escalations, 282 fallbacks, 280 missed), which would contradict the simulation results, and its clinician list shows real usernames and e-mails | Recapture on a clean database (only demo accounts) if you want the admin console in the report. |
 | Landing screenshot | `ss_landing.png` | The demo chat card at the bottom is empty, because its animation only starts on scroll. Retake it scrolled down if that matters. |
 | Research paper | `docs/paper/fill.json` | Still has the old numbers ("VERA-MH 10/20" and so on). It is a separate document and was not updated here. |
 
 ---
+
+### Claims deliberately softened after review
+A fresh-eyes review checked the draft against the code, and these claims were corrected:
+- **Escalation is not "guaranteed" for every message.** Only **explicit** statements of risk take the model-free keyword path. Veiled phrasings still depend on the LLM screener, and if the screener is down they fail closed to medium only, which does not escalate.
+- **The referral brief is not consent-gated.** Every verified clinician sees it in the queue. Only the full profile card and the transcripts need consent or an active takeover.
+- **Not every message is analysed by every agent, nor every reply reviewed.** Plain greetings skip the analysers. Fast-composer replies and the fixed crisis reply skip the critic.
+- **Measured locally.** The measurements were taken on a local Docker Compose stack on one laptop, not on the hosted Render/Vercel deployment.
+- **Simulation assumptions.** Staffing levels, availability and a 50% dashboard-open rate are assumptions, and only the probability of noticing an alert was swept. The "0% missed" with the helpline fallback is 0 by construction.
 
 ## 2. Results left out of the report, and why
 

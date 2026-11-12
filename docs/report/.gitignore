@@ -11,3 +11,5 @@ diagrams/pv_*.png
 diagrams/*.aux
 diagrams/*.log
 report.pdf
+*.fls
+*.fdb_latexmk

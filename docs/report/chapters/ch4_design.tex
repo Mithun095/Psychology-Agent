@@ -20,7 +20,7 @@ The system follows a four layer architecture, shown in Fig.~\ref{fig:layers}.
 \item \textbf{Authentication and roles:} registered members, verified clinicians and administrators, each limited to their own pages, with single use tickets for WebSocket connections.
 \item \textbf{REST and WebSocket API:} carries chat turns, streams live agent progress and reply text, relays call signals and applies rate limits.
 \item \textbf{Handoff service:} a sweeper advances the acknowledgement ladder every five seconds and sends dashboard, device push and e-mail alerts.
-\item \textbf{Consent and audit:} clinicians see a member's data only with consent, a time limited share code or an active takeover, and every access is logged.
+\item \textbf{Consent and audit:} clinicians see a member's profile card or conversations only with consent, a time limited share code or an active takeover, and every access is logged; the referral brief in the queue is visible to all verified clinicians.
 \end{itemize}
 \noindent\textbf{3. Intelligence Layer}
 \begin{itemize}
@@ -41,7 +41,7 @@ The system follows a four layer architecture, shown in Fig.~\ref{fig:layers}.
 \end{figure}
 Fig.~\ref{fig:modules} shows the four modules of the intelligence layer.
 \begin{itemize}
-\item \textbf{Module 1, Parallel Analysis:} a keyword safety net, a safety screener, a signals analyser (mood, sarcasm, themes, intent) and a scope guardrail with a deterministic prompt injection floor run concurrently on each message.
+\item \textbf{Module 1, Parallel Analysis:} a keyword safety net, a safety screener, a signals analyser (mood, sarcasm, themes, intent) and a scope guardrail with a deterministic prompt injection floor run concurrently on each message other than a plain greeting.
 \item \textbf{Module 2, Triage Engine:} a deterministic safety floor, the graduated escalation policy and a triage reasoning agent decide one of four care actions: continue, offer resources, suggest a professional or immediate human handoff.
 \item \textbf{Module 3, Composition and Review:} hybrid retrieval, long-term memory and the clinician's care notes inform the response composer, a reply critic approves or revises the reply, and deterministic checks add any care line that is missing.
 \item \textbf{Module 4, Clinician Handoff:} the consent gate, the priority queue, the referral brief and the acknowledgement ladder connect the member to a clinician, who can then take over, call the member and leave care notes.
@@ -59,7 +59,7 @@ The data flow diagram in Fig.~\ref{fig:dfd} shows how a message becomes a reply 
 \item \textbf{Analyse message (1.0):} the keyword safety net and the analysis agents screen the member's message and produce risk and signal estimates.
 \item \textbf{Decide level of care (2.0):} the triage process combines these estimates with the member's recent ideation mentions into a care action, or raises an escalation.
 \item \textbf{Compose and review reply (3.0):} the composer reads the conversation and its running summary (D1), the profile card (D2), counselling passages (D3) and the clinician's care notes (D5), and the reviewed reply is stored and returned to the member.
-\item \textbf{Hand off to clinician (4.0):} escalations and their alerts are recorded (D4), clinicians are alerted through the ladder with a referral brief, and any access to member data is checked against consent.
+\item \textbf{Hand off to clinician (4.0):} escalations and their alerts are recorded (D4), clinicians are alerted through the ladder with a referral brief, and access to the member's full card or conversations is checked against consent.
 \end{enumerate}
 
 \section{Workflow of a Conversation Turn}
@@ -84,7 +84,7 @@ Fig.~\ref{fig:usecase} shows the three actors. Members chat and manage past conv
 \includegraphics[width=\textwidth]{diagrams/d_sequence.pdf}
 \caption{Sequence diagram of a conversation turn}\label{fig:sequence}
 \end{figure}
-Fig.~\ref{fig:sequence} shows the interaction between components during one turn. The socket is opened with a single use ticket and each member runs one turn at a time, so that two quick messages are counted in order. The server saves the message, runs the keyword check, then the agent graph, which streams live progress and, on benign turns, the reply text. Before saving the reply the server checks that no clinician has taken over in the meantime. When the turn is flagged, the server creates or raises a queue item, starts the alert ladder and attaches the referral brief. The profile card, the running summary and the chat title are updated in the background after the reply has been sent.
+Fig.~\ref{fig:sequence} shows the interaction between components during one turn. The socket is opened with a single use ticket and each member runs one turn at a time, so that two quick messages are counted in order. The server saves the message, runs the keyword check, then the agent graph, which streams live progress and, on benign turns, the reply text. Before saving the reply the server checks that no clinician has taken over in the meantime. When the turn is flagged, the server creates or raises a queue item, starts the alert ladder for a high priority item and attaches the referral brief. The profile card, the running summary and the chat title are updated in the background after the reply has been sent.
 
 \section{Graduated Escalation State Diagram}
 \begin{figure}[H]
@@ -92,9 +92,9 @@ Fig.~\ref{fig:sequence} shows the interaction between components during one turn
 \includegraphics[width=0.8\textwidth]{diagrams/d_states.pdf}
 \caption{Graduated escalation of suicidal ideation}\label{fig:states}
 \end{figure}
-Fig.~\ref{fig:states} shows how the response to suicidal ideation is graduated. Mentions are counted per member over a rolling window of seven days. The first mention leads to gentle engagement that asks about safety and names someone who can help, together with a low priority flag for clinicians. A second mention escalates fully: the member receives the crisis reply, which says that a counsellor has been asked to join, and the conversation enters the queue at high priority. Imminent danger, meaning a plan, a means, a timeline or a request for a method, escalates immediately from any state, and so does an angry rebuff that follows a recent disclosure.
+Fig.~\ref{fig:states} shows how the response to suicidal ideation is graduated. Mentions are counted per member over a rolling window of seven days. The first mention leads to gentle engagement that asks about safety and names someone who can help, together with a low priority flag for clinicians. A second mention escalates fully: the member receives the crisis reply, which says that a counsellor has been asked to join, and the conversation enters the queue at high priority. Imminent danger, meaning a plan, a means, a timeline or a request for a method, escalates immediately from any state. An angry rebuff right after a disclosure in the same conversation also escalates.
 
-\section{Guaranteed Human Handoff}
+\section{Acknowledgement Ladder and Helpline Fallback}
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{diagrams/d_ladder.pdf}
@@ -121,10 +121,10 @@ The document database, shown in Fig.~\ref{fig:db}, stores users with their role 
 \section{Summary}
 The design separates presentation, application, intelligence and data concerns into clear layers, and divides the intelligence layer into four modules with distinct responsibilities. Key design decisions include:
 \begin{itemize}
-\item Deterministic safety rules that models can strengthen but never weaken, and an alert path that needs no model at all.
+\item Deterministic safety rules that models can strengthen but never weaken, and an alert path for explicit statements of risk that needs no model at all.
 \item Parallel analysis, a greeting fast path and streamed replies to keep the companion responsive.
-\item Grounded composition with a second agent review of every reply that is not a simple, benign one.
-\item Graduated escalation with an acknowledgement ladder and a helpline fallback, so that a crisis always reaches a human.
+\item Grounded composition with a second agent review of composed replies; fixed crisis replies and simple, benign replies skip the review.
+\item Graduated escalation with an acknowledgement ladder and a helpline fallback, so that alerts keep going out for up to 30 minutes and the member is offered helplines after three.
 \item Direct contact between clinician and member through calls, with care notes that carry the outcome back to the companion.
 \item Consent based data sharing with a complete audit trail, and role-specific access throughout.
 \end{itemize}

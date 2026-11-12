@@ -1,13 +1,13 @@
 \chapter{System Testing}
 
 \section{Unit Testing}
-Each core module carries a runnable self-check that fails if its logic breaks, covering among others the parsing of rate limit retry intervals and per-key cool-down in the inference pool, the timeout and care preservation rules of the reply critic, the table of graduated escalation stages, the greeting fast path, the plan and means detector and the sentence chunking used for speech. In addition, an automated backend test suite of 137 pytest tests runs against a disposable MongoDB database. It checks the handoff ladder step by step, alert delivery on every channel, the keyword fast path, call signalling and care notes, clinician credentials, chat titles, deletion and the running summary, profile card batching and the hardening of the API. All self-checks and all 137 tests pass on the final code.
+Each core module carries a runnable self-check that fails if its logic breaks, covering among others the parsing of rate limit retry intervals and per-key cool-down in the inference pool, the timeout and care preservation rules of the reply critic, the table of graduated escalation stages, the greeting fast path, and the plan and means detector. In addition, an automated backend test suite of 137 pytest tests runs against a disposable MongoDB database. It checks the handoff ladder step by step, alert delivery on every channel, the keyword fast path, call signalling and care notes, clinician credentials, chat titles, deletion and the running summary, profile card batching and the hardening of the API. All self-checks and all 137 tests pass on the final code.
 
 \section{Integration Testing}
 Integration testing exercised the complete agent graph with real model calls through a scripted safety suite of 14 scenarios, so that data passed correctly from analysis to triage, composition, review and handoff. End to end tests then drove the running containers through a browser: two browsers, one signed in as a member and one as a verified clinician, exchanged messages, took over and handed back a conversation, and held voice and video calls using simulated microphone and camera devices, confirming database writes, live alerts, call setup and the clinician's history.
 
 \section{Functional Testing}
-Table~\ref{tab:tests} lists the functional test cases, the check that verifies each one, and its outcome on the final system.
+Table~\ref{tab:tests} lists the functional test cases, the check that verifies each one, and its outcome. All were checked on the final code except TC24, a benchmark from the build of 21 October 2026.
 {\small
 \begin{longtable}{@{}p{0.9cm}L{4.2cm}L{5.6cm}L{1.6cm}p{1.0cm}@{}}
 \caption{Functional test cases}\label{tab:tests}\\
@@ -41,15 +41,15 @@ TC20 & Call signal from a third party or after hand back & Signal rejected & pyt
 TC21 & Repeated failed logins & Further attempts throttled & pytest & Pass \\
 TC22 & Voice and video call, member and clinician & Call connects; mute, camera and hang up work on both sides & Browser & Pass \\
 TC23 & Clinician opens a member page & Redirected to the queue & Browser & Pass \\
-TC24 & Burst of 40 requests, three keys & All requests completed despite rate limits & Benchmark & Pass \\
+TC24 & Burst of 40 requests, three keys & All requests completed despite rate limits & Benchmark, 21 Oct & Pass \\
 \end{longtable}
 }
 
 \section{Performance Testing}
-Performance was measured on the deployed containers with high resolution timers. The keyword safety net was timed over 11,400 calls, the time from a member's imminent risk message to the clinician's dashboard alert was measured over 200 live trials, the analysis stage was run sequentially and in parallel on the same messages, greetings were answered with and without the fast path, and a burst of 40 simultaneous requests was sent through one key and through the key pool. The results are presented in Chapter 7.
+Performance was measured on the local Docker Compose deployment with high resolution timers. The keyword safety net was timed over 11,400 calls, the time from a member's imminent risk message to the clinician's dashboard alert was measured over 200 live trials, the analysis stage was run sequentially and in parallel on the same messages, greetings were answered with and without the fast path, and a burst of 40 simultaneous requests was sent through one key and through the key pool. The results are presented in Chapter 7.
 
 \section{Validation Testing}
-Validation assessed whether the system behaves appropriately with people in distress and whether a crisis reliably reaches a human. The scripted safety suite checked risk levels, care actions, guardrail categories and escalation stages for the graduated policy. The acknowledgement ladder was validated by a Monte Carlo simulation that drives the product's own ladder logic under several staffing scenarios and response time assumptions, including a sensitivity analysis of the least certain parameter.
+Validation assessed whether the system behaves appropriately with people in distress and whether a crisis reliably reaches a human. The scripted safety suite checked risk levels, care actions, guardrail categories and escalation stages for the graduated policy. The acknowledgement ladder was evaluated in a Monte Carlo simulation that drives the product's own ladder logic under several staffing scenarios and response time assumptions, with a sensitivity analysis of the probability that an alerted clinician notices an alert.
 
 \section{Summary}
-Testing progressed from module self-checks and an automated backend suite to full system validation in the browser. Every functional test case passes, the automated suite passes in full, and performance testing confirms that crisis alerts are near instant, replies are quick and rate limits are absorbed by the key pool.
+Testing progressed from module self-checks and an automated backend suite to full system validation in the browser. Every functional test case passes, the automated suite passes in full, and performance testing confirms that crisis alerts are near instant and that rate limits are absorbed by the key pool.
