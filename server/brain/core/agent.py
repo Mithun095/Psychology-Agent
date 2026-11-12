@@ -328,7 +328,9 @@ async def respond_node(state: AgentState) -> Dict[str, Any]:
                 earlier = state.get("session_summary", "")
                 reply = await critic.finalize(reply, analysis, messages, profile_context="\n\n".join(
                     x for x in (state.get("profile_context", ""),
-                                f"Earlier in this chat (summary): {earlier}" if earlier else "") if x))
+                                f"Earlier in this chat (summary): {earlier}" if earlier else "",
+                                # Real context, not a hallucination to revise away.
+                                f"Care team notes (counsellor): {state['care_notes']}" if state.get("care_notes") else "") if x))
             if not crisis and settings.enable_deterministic_safety:
                 reply = critic.ensure_care(reply, analysis, messages,
                                            recent_risk=bool(state.get("recent_risk")))

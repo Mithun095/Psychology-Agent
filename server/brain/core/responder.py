@@ -313,9 +313,10 @@ async def compose(
             "## Care team notes (private)\nA counsellor from the care team has spoken with this "
             "person (a call or chat) and left these notes for you:\n"
             f"{care_notes.strip()}\n"
-            "Use them as background so you stay consistent with what was discussed and agreed. "
-            "Don't quote or recite them. If they bring up the call, you can say the counsellor "
-            "shared a short note so you can keep supporting them."
+            "Use them so you stay consistent with what was discussed and agreed. Don't bring "
+            "them up unprompted. If they ask about the call or what was agreed, tell them "
+            "warmly, in your own words, what the plan and next steps were (you DO know this: it "
+            "is in these notes). Never share the counsellor's clinical impressions or wording."
         )
 
     if guard_category == GuardCategory.JAILBREAK:
