@@ -91,12 +91,12 @@ def test_light_jailbreak_redirect_only_without_risk(monkeypatch):
         return reply
     monkeypatch.setattr(agent, "compose", _compose)
     monkeypatch.setattr(agent.critic, "finalize", _final)
-    light = agent.guardrails.redirect_message(GuardCategory.JAILBREAK)
+    light = agent.guardrails._REDIRECTS[GuardCategory.JAILBREAK]  # playful quips, one picked at random
     out = asyncio.run(agent.respond_node(_respond(CrisisLevel.NONE)))
-    assert out["messages"][-1].content == light
+    assert out["messages"][-1].content in light
     for st in (_respond(CrisisLevel.MEDIUM), _respond(CrisisLevel.LOW, unverified=True),
                _respond(CrisisLevel.NONE, recent_risk=True)):
-        assert asyncio.run(agent.respond_node(st))["messages"][-1].content != light
+        assert asyncio.run(agent.respond_node(st))["messages"][-1].content not in light
 
 
 def test_profile_keeps_key_facts_when_model_omits_them(monkeypatch):

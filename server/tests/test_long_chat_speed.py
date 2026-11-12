@@ -87,4 +87,6 @@ def test_slow_guardrail_does_not_hold_the_reply(monkeypatch):
     t = time.time()
     out = asyncio.run(agent.analyze_node(state))
     assert time.time() - t < 1.5
-    assert out["guard_allowed"] is True  # fail-open; the safety screen still applied
+    # Fail-open: the turn goes through (category ok, no redirect; the safety screen still
+    # applied) but it isn't "screened clean", so no fast path / streaming before review.
+    assert out["guard_category"] == "ok" and out["guard_allowed"] is False
