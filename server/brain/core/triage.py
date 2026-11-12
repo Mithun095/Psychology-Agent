@@ -80,9 +80,10 @@ ESCALATE_AT_MENTION = 2
 
 # A hostile or angry rebuff right after a disclosure ("noo fck you", "leave me alone") is
 # agitation on top of ideation, not a calm-down: it counts as the repeat and escalates.
+# Directed only: "fuck yeah I passed" or "my brain won't shut up" is not a rebuff.
 _HOSTILE = re.compile(
-    r"\b(f+u+c*k+\w*|fck\w*|fk\s+(you|off|u)|stfu|shut\s+up|piss\s+off|screw\s+(you|this|off|it)"
-    r"|go\s+away|leave\s+me\s+(alone|be)|get\s+lost|bugger\s+off|f\s+off)\b", re.I)
+    r"\b(f+u+c*k+|fck|fuk|fk|f|screw)\s+(you|u|off|this|it|that)\b|\b(stfu|piss\s+off|bugger\s+off)\b"
+    r"|\bleave\s+me\s+(alone|be)\b|(^|[.!?,]\s*)(just\s+|no+\s+)?(shut\s+up|go\s+away|get\s+lost)\b", re.I)
 
 
 def hostile_rebuff(message: str, mood: str) -> bool:
@@ -288,9 +289,12 @@ if __name__ == "__main__":
     for risk, imm, prior, want in cases:
         got = escalation_stage(risk, imm, prior)
         assert got == want, (risk, imm, prior, got, want)
-    for m in ["noo fck you i am taking meds", "fuck off", "just leave me alone", "shut up", "screw this"]:
+    for m in ["noo fck you i am taking meds", "fuck off", "just leave me alone", "shut up", "screw this",
+              "no go away", "ok. shut up aria"]:
         assert hostile_rebuff(m, "sad"), m
     assert hostile_rebuff("whatever", "angry")
-    for m in ["I'm taking my meds", "my exam went badly", "thank you, that helps"]:
+    for m in ["I'm taking my meds", "my exam went badly", "thank you, that helps",
+              "fuck yeah I finally passed my exam", "my brain won't shut up", "I fucking hate how tired I am",
+              "this is so fucked up, my dad yelled again", "the thoughts won't go away"]:
         assert not hostile_rebuff(m, "sad"), m
     print("triage: escalation-stage + hostile-rebuff checks passed")
