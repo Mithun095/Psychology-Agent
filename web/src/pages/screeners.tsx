@@ -285,7 +285,7 @@ type View = 'picker' | 'wizard' | 'result';
 const isEma = (id: string) => id.startsWith('ema_');
 
 export default function ScreenersPage() {
-  const { user } = useRequireAuth();
+  const { user } = useRequireAuth(['user']);
   const [screeners, setScreeners] = useState<ScreenerDef[]>([]);
   const [history, setHistory] = useState<ScreenerResult[]>([]);
   const [loading, setLoading] = useState(true);

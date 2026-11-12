@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banner, Button, cx } from './ui';
+import { Banner, Button, Icon, IconName, cx } from './ui';
 import { CallSignal, CallSignalKind, saveCareNote, sendCallSignal, transcribeAudio } from '../lib/api';
 
 /*
@@ -16,6 +16,24 @@ export type CamState = 'on' | 'off' | 'none';
 // on screen); add a TURN server (e.g. coturn) here when that shows up in practice.
 const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 const RING_TIMEOUT_MS = 45_000;
+// Voice-tuned capture. Chrome turns the first three on for `audio: true`, Firefox/Safari don't
+// all; mono 48 kHz is what Opus sends anyway.
+export const MIC: MediaTrackConstraints = {
+  echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000,
+};
+// 720p: the default (640x480) is soft and 4:3, which letterboxes in the 16:9 stage.
+const CAM: MediaTrackConstraints = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+// Opus fmtp params are receive preferences: we ask the other side for ~64 kb/s mono with in-band
+// FEC, clearer than the ~32 kb/s default and fewer dropouts on a lossy link. No DTX (it clips soft speech).
+const OPUS: Record<string, string> = { maxaveragebitrate: '64000', useinbandfec: '1', stereo: '0' };
+export function tuneOpus(sdp = ''): string {
+  const pt = sdp.match(/a=rtpmap:(\d+) opus\/48000/i)?.[1];
+  if (!pt) return sdp;
+  return sdp.replace(new RegExp(`(a=fmtp:${pt} )(.*)`), (_m, head: string, params: string) => {
+    const kept = params.split(';').filter(kv => kv.trim() && !(kv.split('=')[0].trim() in OPUS));
+    return head + [...kept, ...Object.entries(OPUS).map(([k, v]) => `${k}=${v}`)].join(';');
+  });
+}
 const MIC_BLOCKED = 'Calls need your microphone. Allow it in the browser (and use https or localhost).';
 // Plain boolean on purpose: an inferred type guard would wrongly narrow stateRef.current across awaits.
 const active = (s: CallState): boolean => s !== 'idle' && s !== 'ended';
@@ -30,7 +48,7 @@ function tone(freq = 520) {
 
 export interface Call {
   state: CallState; error: string; seconds: number; muted: boolean; peerName: string; sessionId: string | null;
-  video: boolean; cam: CamState;
+  video: boolean; cam: CamState; mic: string;
   start: (sessionId: string, video?: boolean) => void; accept: (withVideo?: boolean) => void;
   decline: () => void; hangup: () => void; toggleMute: () => void; toggleCamera: () => void;
   drop: (why: string) => void; onSignal: (s: CallSignal) => void;
@@ -47,6 +65,7 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [video, setVideoRaw] = useState(false);
   const [cam, setCam] = useState<CamState>('none');
+  const [mic, setMic] = useState('');  // the input device in use, shown so a wrong default is easy to spot
   const stateRef = useRef<CallState>('idle');
   const videoRef = useRef(false);
   const sid = useRef<string | null>(null);
@@ -82,13 +101,15 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
   const getMedia = async (wantVideo: boolean) => {
     if (local.current) return true;
     try {
-      local.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: wantVideo });
+      local.current = await navigator.mediaDevices.getUserMedia({ audio: MIC, video: wantVideo && CAM });
     } catch {
       if (!wantVideo) { setError(MIC_BLOCKED); return false; }
       // No camera, or it's blocked: join with audio only (you still see them).
-      try { local.current = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      try { local.current = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
       catch { setError(MIC_BLOCKED); return false; }
     }
+    const track = local.current.getAudioTracks()[0];
+    if (track) { track.contentHint = 'speech'; setMic(track.label); }
     setCam(local.current.getVideoTracks().length ? 'on' : 'none');
     if (localRef.current) localRef.current.srcObject = local.current;
     return true;
@@ -166,13 +187,13 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
         const peer = newPeer();
         const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
-        await signal('offer', { type: offer.type, sdp: offer.sdp });
+        await signal('offer', { type: offer.type, sdp: tuneOpus(offer.sdp) });
       } else if (s.kind === 'offer' && p) {
         await p.setRemoteDescription(s.data as RTCSessionDescriptionInit);
         await flushIce();
         const answer = await p.createAnswer();
         await p.setLocalDescription(answer);
-        await signal('answer', { type: answer.type, sdp: answer.sdp });
+        await signal('answer', { type: answer.type, sdp: tuneOpus(answer.sdp) });
       } else if (s.kind === 'answer' && p) {
         await p.setRemoteDescription(s.data as RTCSessionDescriptionInit);
         await flushIce();
@@ -201,7 +222,7 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
     []);
 
   return {
-    state, error, seconds, muted, peerName, sessionId, video, cam, remoteRef, localRef, onSignal, start, accept,
+    state, error, seconds, muted, peerName, sessionId, video, cam, mic, remoteRef, localRef, onSignal, start, accept,
     decline: () => { if (active(stateRef.current)) { signal('decline'); end(''); } },
     hangup: () => { if (active(stateRef.current)) { signal('hangup'); end(''); } },
     drop: (why: string) => end(why),
@@ -221,61 +242,111 @@ export function useCall(polite: boolean, onEnded?: (seconds: number, sessionId: 
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-/** Ringing / calling / live call strip, plus the video panel in a video call. */
+/** Round icon-only call control; `label` is its accessible name and tooltip. */
+function Ctl({ label, icon, onClick, tone = 'plain', on, hangup }:
+  { label: string; icon: IconName; onClick: () => void; tone?: 'plain' | 'glass'; on?: boolean; hangup?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label}
+      className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full transition-[background-color,opacity,transform] duration-150 active:scale-95',
+        hangup ? 'bg-signal text-surface hover:opacity-90'
+          : tone === 'glass' ? (on ? 'bg-white text-[#111]' : 'bg-white/15 text-white backdrop-blur-sm hover:bg-white/25')
+            : (on ? 'bg-signal-soft text-signal' : 'border border-line-2 bg-surface text-ink hover:bg-surface-2'))}>
+      <Icon name={icon} className={cx('h-5 w-5', hangup && 'rotate-[135deg]')} />
+    </button>
+  );
+}
+
+function controls(call: Call, tone: 'plain' | 'glass') {
+  const live = call.state === 'live';
+  return <>
+    {live && <Ctl tone={tone} label={call.muted ? 'Unmute' : 'Mute'} icon={call.muted ? 'mic-off' : 'mic'} on={call.muted} onClick={call.toggleMute} />}
+    {live && call.video && call.cam !== 'none' && (
+      <Ctl tone={tone} label={call.cam === 'on' ? 'Camera off' : 'Camera on'} icon={call.cam === 'on' ? 'video' : 'video-off'} on={call.cam === 'off'} onClick={call.toggleCamera} />
+    )}
+    <Ctl tone={tone} hangup label={call.state === 'calling' ? 'Cancel call' : 'Hang up'} icon="phone" onClick={call.hangup} />
+  </>;
+}
+
+/** Incoming-call banner, the compact call strip (voice calls, and video calls until they connect),
+ * and the "call ended" note. The video itself is `CallVideo`, which must also be on the page. */
 export function CallBar({ call, peer, className }: { call: Call; peer: string; className?: string }) {
   const name = call.peerName || peer;
   const { state, video } = call;
-  const showVideo = video && (state === 'connecting' || state === 'live');
+  const strip = state === 'calling' || (!video && (state === 'connecting' || state === 'live'));
+  const status = state === 'calling' ? (video ? 'Video calling…' : 'Calling…')
+    : state === 'connecting' ? 'Connecting…' : 'On call';
   return (
     <div data-call-state={state} data-call-video={video ? 'yes' : 'no'} className={className}>
       {state === 'ringing' && (
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span><b>{name}</b> is {video ? 'video calling' : 'calling'} you</span>
+            <span className="flex items-center gap-2.5">
+              <Icon name={video ? 'video' : 'phone'} className="h-5 w-5 animate-pulse motion-reduce:animate-none" />
+              <span><b>{name}</b> is {video ? 'video calling' : 'calling'} you</span>
+            </span>
             <span className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => call.accept(true)}>{video ? 'Accept with video' : 'Accept'}</Button>
-              {video && <Button size="sm" variant="outline" onClick={() => call.accept(false)}>Audio only</Button>}
-              <Button size="sm" variant="outline" onClick={call.decline}>Decline</Button>
+              <Button size="sm" variant="ok" onClick={() => call.accept(true)}><Icon name={video ? 'video' : 'phone'} />{video ? 'Accept with video' : 'Accept'}</Button>
+              {video && <Button size="sm" variant="outline" onClick={() => call.accept(false)}><Icon name="phone" />Audio only</Button>}
+              <Button size="sm" variant="danger" onClick={call.decline}><Icon name="phone" className="rotate-[135deg]" />Decline</Button>
             </span>
           </div>
         </Banner>
       )}
-      {(state === 'calling' || state === 'connecting' || state === 'live') && (
-        <Banner tone="info" className="mb-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span aria-live="polite">
-              {state === 'calling' && <>{video ? 'Video calling' : 'Calling'} {name}…</>}
-              {state === 'connecting' && <>Connecting…</>}
-              {state === 'live' && <>On {video ? 'video ' : ''}call with <b>{name}</b> · <span className="tabular-nums">{mmss(call.seconds)}</span>{call.muted && ' · muted'}</>}
-            </span>
-            <span className="flex flex-wrap gap-2">
-              {state === 'live' && <Button size="sm" variant="outline" onClick={call.toggleMute}>{call.muted ? 'Unmute' : 'Mute'}</Button>}
-              {state === 'live' && video && call.cam !== 'none' && (
-                <Button size="sm" variant="outline" onClick={call.toggleCamera}>{call.cam === 'on' ? 'Camera off' : 'Camera on'}</Button>
-              )}
-              <Button size="sm" variant="danger" onClick={call.hangup}>{state === 'calling' ? 'Cancel' : 'Hang up'}</Button>
-            </span>
+      {strip && (
+        <div className="mb-3 flex items-center gap-3 rounded-card border border-line bg-surface py-2.5 pl-3 pr-2.5 shadow-warm-1">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ok-soft text-ok">
+            <Icon name={video ? 'video' : 'phone'} className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[15px] font-semibold text-ink">{name}</div>
+            <div className="flex items-center gap-1.5 truncate text-[13px] text-muted">
+              {state === 'live' && <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-ok motion-reduce:animate-none" />}
+              <span className="sr-only" aria-live="polite">{status}</span>
+              <span aria-hidden>{status}</span>
+              {state === 'live' && <span className="tabular-nums">· {mmss(call.seconds)}</span>}
+              {call.muted && <span className="font-semibold text-signal">· muted</span>}
+              {state === 'live' && call.mic && <span className="hidden truncate sm:inline" title="Your microphone (change the default input in your browser or system settings)">· Mic: {call.mic}</span>}
+            </div>
           </div>
-        </Banner>
+          <div className="flex gap-2">{controls(call, 'plain')}</div>
+        </div>
       )}
-      {/* Always mounted: the remote element also carries the audio of a voice call (hidden then). */}
-      <div className={cx('relative mb-3 overflow-hidden rounded-card bg-[#111]', !showVideo && 'hidden')}>
-        <video ref={call.remoteRef} autoPlay playsInline data-call-audio aria-label={`${name}'s camera`}
-          className="block aspect-video max-h-[55vh] w-full object-contain" />
-        <video ref={call.localRef} autoPlay playsInline muted aria-label="Your camera" data-call-local
-          className={cx('absolute bottom-3 right-3 w-[28%] max-w-[180px] rounded-ctl border border-white/40 object-cover shadow-lg [transform:scaleX(-1)]',
-            call.cam !== 'on' && 'hidden')} />
-        {showVideo && call.cam === 'none' && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-[13px] text-white">You&apos;re on audio only</span>
-        )}
-      </div>
       {state === 'ended' && call.error && <Banner tone="info" className="mb-3">{call.error}</Banner>}
     </div>
   );
 }
 
+/** The video stage: their camera, your preview, controls on top. Always mounted (and hidden
+ * outside a video call): its element also plays the other side's voice in a voice call. */
+export function CallVideo({ call, peer, className }: { call: Call; peer: string; className?: string }) {
+  const name = call.peerName || peer;
+  const { state, cam, muted } = call;
+  const live = state === 'live';
+  const show = call.video && (state === 'connecting' || live);
+  return (
+    <div data-call-stage className={cx('relative mx-auto mb-3 aspect-video w-full max-w-[calc(36vh*16/9)] overflow-hidden rounded-card bg-[#141312] shadow-warm-2',
+      !show && 'hidden', className)}>
+      <video ref={call.remoteRef} autoPlay playsInline data-call-audio aria-label={`${name}'s camera`} className="h-full w-full object-contain" />
+      {!live && <div className="absolute inset-0 grid place-items-center text-[15px] text-white/80">Connecting…</div>}
+      <div className="absolute left-3 top-3 flex max-w-[58%] items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[13px] text-white backdrop-blur-sm">
+        <span className="truncate font-semibold">{name}</span>
+        {live && <span className="shrink-0 tabular-nums opacity-85">· {mmss(call.seconds)}</span>}
+      </div>
+      <div className="absolute right-3 top-3 w-[26%] min-w-[96px] max-w-[200px] overflow-hidden rounded-ctl border border-white/25 bg-[#2a2826] shadow-lg">
+        <video ref={call.localRef} autoPlay playsInline muted aria-label="Your camera" data-call-local
+          className={cx('block aspect-video w-full object-cover [transform:scaleX(-1)]', cam !== 'on' && 'invisible')} />
+        {cam !== 'on' && <span className="absolute inset-0 grid place-items-center pb-4 text-white/70"><Icon name="video-off" className="h-5 w-5" /></span>}
+        <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
+          You{cam === 'none' ? ' · audio only' : ''}{muted ? ' · muted' : ''}
+        </span>
+      </div>
+      {live && <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2.5">{controls(call, 'glass')}</div>}
+    </div>
+  );
+}
+
 /** Counsellor's note for Aria: typed, or a voice note transcribed to text (audio isn't kept). */
-export function CareNotePanel({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
+export function CareNotePanel({ sessionId, onClose, onSaved }: { sessionId: string; onClose: () => void; onSaved?: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<'' | 'rec' | 'transcribing' | 'saving'>('');
   const [msg, setMsg] = useState('');
@@ -285,7 +356,7 @@ export function CareNotePanel({ sessionId, onClose }: { sessionId: string; onClo
     if (busy === 'rec') { rec.current?.stop(); return; }
     setMsg('');
     let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: MIC }); }
     catch { setMsg('Microphone is blocked. You can type the note instead.'); return; }
     const chunks: Blob[] = [];
     const r = new MediaRecorder(stream);
@@ -305,7 +376,7 @@ export function CareNotePanel({ sessionId, onClose }: { sessionId: string; onClo
 
   const save = async () => {
     setBusy('saving'); setMsg('');
-    try { await saveCareNote(sessionId, text.trim()); setText(''); setMsg('Saved. Aria will use it as background from the next message on.'); }
+    try { await saveCareNote(sessionId, text.trim()); setText(''); setMsg('Saved. Aria will use it as background from the next message on.'); onSaved?.(); }
     catch (e) { setMsg(e instanceof Error ? e.message : 'Could not save the note.'); }
     setBusy('');
   };

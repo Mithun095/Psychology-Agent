@@ -39,3 +39,8 @@ async def signal(session_id: str, body: SignalRequest, user: dict = Depends(get_
 @router.post("/{session_id}/notes")
 async def care_note(session_id: str, body: CareNoteRequest, pro: dict = Depends(require_verified_professional)):
     return await calls_svc.save_care_note(pro, session_id, body.text)
+
+
+@router.get("/{session_id}/notes")
+async def care_notes(session_id: str, pro: dict = Depends(require_verified_professional)):
+    return await calls_svc.list_care_notes(pro, session_id)

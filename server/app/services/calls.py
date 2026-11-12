@@ -50,16 +50,29 @@ async def relay_signal(user: dict, session_id: str, kind: str, data: Optional[di
     return {"delivered": to in manager.active_connections}
 
 
-async def save_care_note(pro: dict, session_id: str, text: str) -> dict:
-    """A note for Aria from the counsellor who took this chat (also after hand-back)."""
+async def _taken_by(pro: dict, session_id: str) -> dict:
+    """The escalation through which this counsellor took the chat (also after hand-back)."""
     esc = await get_collection("escalations").find_one({"session_id": session_id, "claimed_by": pro["id"]})
     if not esc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Only the counsellor who took this chat can leave a note")
+                            detail="Only the counsellor who took this chat can see or leave notes")
+    return esc
+
+
+async def save_care_note(pro: dict, session_id: str, text: str) -> dict:
+    """A note for Aria from the counsellor who took this chat (also after hand-back)."""
+    esc = await _taken_by(pro, session_id)
     doc = {"user_id": esc["user_id"], "session_id": session_id, "by": pro["id"], "by_name": _name(pro),
            "text": text.strip(), "at": datetime.utcnow()}
     await get_collection("care_notes").insert_one(doc)
     return {"saved": True, "at": doc["at"]}
+
+
+async def list_care_notes(pro: dict, session_id: str) -> list:
+    """The notes left on this chat, newest first, for the counsellor who took it."""
+    await _taken_by(pro, session_id)
+    return await get_collection("care_notes").find(
+        {"session_id": session_id}, {"_id": 0, "text": 1, "at": 1, "by_name": 1}).sort("at", -1).to_list(50)
 
 
 async def care_notes_context(user_id: str) -> str:

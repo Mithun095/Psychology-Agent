@@ -8,15 +8,17 @@ import { useAuth, homeForRole } from '../lib/auth';
 import type { Role } from '../lib/api';
 
 interface NavItem { href: string; label: string; roles: Role[] }
-// Admins get ONLY the Admin dashboard — no chat / card / sessions.
+// Each role sees only its own pages: members the self-help app, clinicians their queue and
+// history, admins the Admin dashboard.
 const NAV: NavItem[] = [
-  { href: '/chat', label: 'Talk', roles: ['user', 'professional'] },
-  { href: '/profile', label: 'My card', roles: ['user', 'professional'] },
-  { href: '/screeners', label: 'Check-in', roles: ['user', 'professional'] },
-  { href: '/safety-plan', label: 'Safety Plan', roles: ['user', 'professional'] },
-  { href: '/skills', label: 'Skills', roles: ['user', 'professional'] },
+  { href: '/chat', label: 'Talk', roles: ['user'] },
+  { href: '/profile', label: 'My card', roles: ['user'] },
+  { href: '/screeners', label: 'Check-in', roles: ['user'] },
+  { href: '/safety-plan', label: 'Safety Plan', roles: ['user'] },
+  { href: '/skills', label: 'Skills', roles: ['user'] },
   { href: '/appointments', label: 'Appointments', roles: ['user'] },
-  { href: '/pro', label: 'Dashboard', roles: ['professional'] },
+  { href: '/pro', label: 'Queue', roles: ['professional'] },
+  { href: '/pro/history', label: 'History', roles: ['professional'] },
   { href: '/admin', label: 'Admin', roles: ['admin'] },
 ];
 
@@ -32,7 +34,7 @@ export function Shell({ children, mainClassName, fullHeight }: { children: React
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const items = NAV.filter(n => user && n.roles.includes(user.role));
-  const isActive = (href: string) => router.pathname === href || router.pathname.startsWith(href + '/');
+  const isActive = (href: string) => router.pathname === href;  // exact: /pro must not light up on /pro/history
 
   useEffect(() => {
     if (!menu) return;

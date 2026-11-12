@@ -27,7 +27,7 @@ function riskTone(level?: string): 'neutral' | 'primary' | 'warm' | 'signal' {
 // Deleted inline components since they are now in Trends.tsx
 
 export default function ProfilePage() {
-  const { user, logout } = useRequireAuth();
+  const { user, logout } = useRequireAuth(['user']);
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [consents, setConsents] = useState<Consent[]>([]);

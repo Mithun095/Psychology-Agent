@@ -100,8 +100,14 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
     return _clean(await escalations.find_one({"_id": res.inserted_id})), True
 
 
-async def list_escalations(status_filter: Optional[str] = None) -> List[dict]:
-    """List queue items (default: open + claimed, newest first)."""
+async def list_escalations(status_filter: Optional[str] = None, professional_id: Optional[str] = None) -> List[dict]:
+    """List queue items (default: open + claimed, newest first).
+
+    `closed` is history, not queue: only the hand-backs of `professional_id`, latest first."""
+    if status_filter == STATUS_CLOSED:
+        cursor = get_collection("escalations").find(
+            {"status": STATUS_CLOSED, "claimed_by": professional_id}).sort("closed_at", -1)
+        return [_clean(x) for x in await cursor.to_list(length=200)]
     query = {"status": status_filter} if status_filter else {"status": {"$in": [STATUS_OPEN, STATUS_CLAIMED]}}
     cursor = get_collection("escalations").find(query).sort("created_at", -1)
     items = [_clean(x) for x in await cursor.to_list(length=200)]

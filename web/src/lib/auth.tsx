@@ -86,7 +86,7 @@ export function useRequireAuth(allowed?: Role[]) {
   useEffect(() => {
     if (auth.loading) return;
     if (!auth.user) { if (!signingOut) router.replace(`/login?next=${encodeURIComponent(router.asPath)}`); return; }
-    if (!permitted) { router.replace('/chat'); }
+    if (!permitted) { router.replace(homeForRole(auth.user.role)); }
   }, [auth.loading, auth.user, permitted, router]);
   // Pages gate on `user`, so a wrong-role user never renders the page or fires its API calls.
   // Also wait for the token check: a cached user with an expired token must not render the

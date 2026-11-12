@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, KeyboardEvent, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import { Shell } from '../components/Shell';
-import { Banner, Button, Chip, TypingThread, cx } from '../components/ui';
+import { Banner, Button, Chip, Icon, TypingThread, cx } from '../components/ui';
 import { AgentOrchestra, liveLabel } from '../components/AgentOrchestra';
 import { ConsultModal } from '../components/ConsultModal';
 import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
-import { CallBar, useCall } from '../components/Call';
+import { CallBar, CallVideo, useCall } from '../components/Call';
 import { ChatsDrawer, chatWhen } from '../components/ChatsDrawer';
-import { useAuth } from '../lib/auth';
+import { useAuth, homeForRole } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
 import type { CallSignal, DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
 
@@ -265,6 +265,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
     (async () => {
       // Guest access is off: chatting needs an account.
       if (!user) { router.replace('/login?next=/chat'); return; }
+      if (user.role !== 'user') { router.replace(homeForRole(user.role)); return; }  // clinicians / admins have their own pages
       if (cancelled) return; // a newer run owns the session (StrictMode double-mount)
       // A reload mid-handoff must land back in the clinician's session, not a fresh bot one.
       let sid = '';
@@ -545,20 +546,20 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
           </div>
         </Banner>
       )}
-      {humanControlled && (
+      {/* During a call the call strip / video says who you're with: skip this to keep the chat in view. */}
+      {humanControlled && (call.state === 'idle' || call.state === 'ended') && (
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>A clinician has joined this conversation and is responding personally.</span>
-            {(call.state === 'idle' || call.state === 'ended') && (
-              <span className="flex gap-2">
-                <Button size="sm" variant="warm" onClick={() => sessionRef.current && call.start(sessionRef.current)}>Voice call</Button>
-                <Button size="sm" variant="warm" onClick={() => sessionRef.current && call.start(sessionRef.current, true)}>Video call</Button>
-              </span>
-            )}
+            <span className="flex gap-2">
+              <Button size="sm" variant="ok" onClick={() => sessionRef.current && call.start(sessionRef.current)}><Icon name="phone" />Voice call</Button>
+              <Button size="sm" variant="mind" onClick={() => sessionRef.current && call.start(sessionRef.current, true)}><Icon name="video" />Video call</Button>
+            </span>
           </div>
         </Banner>
       )}
       <CallBar call={call} peer="Your counsellor" />
+      <CallVideo call={call} peer="Your counsellor" className="shrink-0" />
       {handoff && !humanControlled && handoff.state !== 'joined' && (
         handoff.state === 'fallback' ? (
           <Banner tone="signal" className="mb-3">
