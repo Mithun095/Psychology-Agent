@@ -8,10 +8,11 @@ import { RichText } from '../components/RichText';
 import { ReadAloud } from '../components/ReadAloud';
 import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
+import { CallBar, useCall } from '../components/Call';
 import { ChatsDrawer, chatWhen } from '../components/ChatsDrawer';
 import { useAuth } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
-import type { DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
+import type { CallSignal, DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 // serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
@@ -95,6 +96,10 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
+  // Voice call with the counsellor holding this chat (the member is the "polite" side).
+  const call = useCall(true);
+  const callRef = useRef(call);
+  callRef.current = call;
   const reconnectAttempts = useRef(0);
   const cancelledRef = useRef(false);
   const MAX_RECONNECT = 6;
@@ -223,6 +228,8 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
         setAriaReply({ text: proContent, id: proId });
       } else if (type === 'handoff_status') {
         refreshHandoff();
+      } else if (type === 'call_signal') {
+        callRef.current.onSignal(data as unknown as CallSignal);
       } else if (type === 'control') {
         // A clinician claimed (or released) the session — flip the banner and
         // stop the bot-typing indicator immediately.
@@ -232,6 +239,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
           content: "Your clinician has handed the conversation back to me. I'm still here with you, and you can keep talking whenever you're ready." }]);
         setHumanControlled(hc);
         if (hc) { setThinking(false); setMessages(dropDraft); }
+        else callRef.current.drop('The call ended because your counsellor handed the chat back to Aria.');
       } else if (type === 'error') {
         // Server-side notice (e.g. rate limit): clear the spinner so the UI
         // doesn't hang, and surface the message as a system line.
@@ -538,8 +546,16 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
         </Banner>
       )}
       {humanControlled && (
-        <Banner tone="warm" className="mb-3">A clinician has joined this conversation and is responding personally.</Banner>
+        <Banner tone="warm" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>A clinician has joined this conversation and is responding personally.</span>
+            {(call.state === 'idle' || call.state === 'ended') && (
+              <Button size="sm" variant="warm" onClick={() => sessionRef.current && call.start(sessionRef.current)}>Call them</Button>
+            )}
+          </div>
+        </Banner>
       )}
+      <CallBar call={call} peer="Your counsellor" />
       {handoff && !humanControlled && handoff.state !== 'joined' && (
         handoff.state === 'fallback' ? (
           <Banner tone="signal" className="mb-3">

@@ -8,6 +8,7 @@ import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 import { RichText } from '../../components/RichText';
 import { enablePush } from '../../lib/push';
 import { ApplicationStatus } from '../../components/ApplicationStatus';
+import { CallBar, CareNotePanel, useCall } from '../../components/Call';
 
 // Queue priority: graduated ideation flags (low/medium) sit below real escalations.
 const PRIO = ['low', 'medium', 'high'];
@@ -101,6 +102,13 @@ export default function ProDashboard() {
   });
   const wsRef = useRef<WebSocket | null>(null);
   const selRef = useRef<Selection>(null);
+  // Voice call with a member whose chat you hold; after a call, the note-for-Aria panel opens.
+  const [notesFor, setNotesFor] = useState('');
+  const call = useCall(false, (secs, sid) => { if (secs > 0) setNotesFor(sid); });
+  const callRef = useRef(call);
+  callRef.current = call;
+  const escRef = useRef<Escalation[]>([]);
+  escRef.current = escalations;
   selRef.current = sel;
   const threadRef = useRef<HTMLDivElement>(null);
 
@@ -161,11 +169,23 @@ export default function ProDashboard() {
         const gone = ['closed', 'expired', 'dismissed'].includes(item.status);
         if (gone || item.acked_at || item.status !== 'open') setAlerts(a => { const n = { ...a }; delete n[item.id]; return n; });
         setEscalations(p => gone ? p.filter(e => e.id !== item.id) : [item, ...p.filter(e => e.id !== item.id)]);
+        // The claim is gone (handed back, released, revoked): so is the call.
+        if (item.session_id === callRef.current.sessionId && item.status !== 'claimed') callRef.current.drop('The chat was released, so the call ended.');
         // The brief arrives a moment after the alert: refresh the open detail panel too.
         setSel(cur => (cur?.kind === 'escalation' && cur.esc.id === item.id ? { kind: 'escalation', esc: item } : cur));
       }
       else if (d.type === 'appointments_changed') {
         api.incomingAppointments().then(setAppts).catch(() => {}); // a member booked or cancelled
+      }
+      else if (d.type === 'call_signal') {
+        const s = d as unknown as api.CallSignal;
+        // A member calling: bring their chat up wherever you are in the dashboard.
+        if (s.kind === 'ring') {
+          const esc = escRef.current.find(e => e.session_id === s.session_id && e.status === 'claimed');
+          const cur = selRef.current;
+          if (esc && !(cur?.kind === 'escalation' && cur.esc.session_id === s.session_id)) openEscalation(esc);
+        }
+        callRef.current.onSignal(s);
       }
       else if (d.type === 'user_message') {
         const cur = selRef.current;
@@ -194,6 +214,7 @@ export default function ProDashboard() {
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not claim'); }
   });
   const close = (esc: Escalation) => act(`close:${esc.id}`, async () => {
+    if (call.sessionId === esc.session_id) call.hangup();
     try { const updated = await api.closeEscalation(esc.id); setEscalations(p => p.map(e => e.id === esc.id ? updated : e)); setSel({ kind: 'escalation', esc: updated }); }
     catch (e) { setNote(e instanceof Error ? e.message : 'Could not close'); }
   });
@@ -240,6 +261,8 @@ export default function ProDashboard() {
   return (
     <Shell mainClassName="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
       {feedDown && <Banner tone="warm" className="mb-4">Live feed disconnected, reconnecting. New escalations may be delayed.</Banner>}
+      {/* Outside the session panel so the call keeps playing while you browse the queue. */}
+      <CallBar call={call} peer="The member" />
       <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
           <span className="eyebrow">Clinician dashboard</span>
@@ -384,6 +407,8 @@ export default function ProDashboard() {
                 <div className="flex flex-wrap gap-2">
                   {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)} disabled={!!acting}>I&apos;m on it</Button>}
                   {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)} disabled={!!acting}>Take over</Button>}
+                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (call.state === 'idle' || call.state === 'ended') && <Button size="sm" variant="soft" onClick={() => call.start(sel.esc.session_id)}>Call member</Button>}
+                  {sel.esc.claimed_by === user.id && notesFor !== sel.esc.session_id && <Button size="sm" variant="ghost" onClick={() => setNotesFor(sel.esc.session_id)}>Note for Aria</Button>}
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)} disabled={!!acting}>Hand back to Aria</Button>}
                 </div>
               </div>
@@ -407,6 +432,7 @@ export default function ProDashboard() {
                       </div>
                     ))}
                   </div>
+                  {notesFor === sel.esc.session_id && <CareNotePanel sessionId={sel.esc.session_id} onClose={() => setNotesFor('')} />}
                   {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (
                     <div className="border-t border-line p-3">
                       <div className="flex items-end gap-2">
