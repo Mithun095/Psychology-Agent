@@ -383,6 +383,28 @@ export async function proWsUrl(): Promise<string> {
   return `${WS_BASE}/api/v1/professionals/ws?ticket=${encodeURIComponent(await wsTicket())}`;
 }
 
+// ---------------------------------------------------------------- voice calls
+export type CallSignalKind = 'ring' | 'accept' | 'decline' | 'offer' | 'answer' | 'ice' | 'hangup';
+/** Arrives on the member chat socket / the professional feed as {type: 'call_signal', ...}. */
+export interface CallSignal { session_id: string; kind: CallSignalKind; data: unknown; from: 'member' | 'counsellor'; from_name?: string }
+export function sendCallSignal(sessionId: string, kind: CallSignalKind, data?: unknown): Promise<{ delivered: boolean }> {
+  return request(`/api/v1/calls/${sessionId}/signal`, { method: 'POST', body: { kind, data: data ?? null } });
+}
+/** A private note for Aria from the counsellor who took this chat. */
+export function saveCareNote(sessionId: string, text: string): Promise<{ saved: boolean }> {
+  return request(`/api/v1/calls/${sessionId}/notes`, { method: 'POST', body: { text } });
+}
+/** Speech to text (Groq Whisper) for a recorded clip. */
+export async function transcribeAudio(blob: Blob): Promise<string> {
+  const fd = new FormData();
+  fd.append('file', blob, blob.type.includes('ogg') ? 'audio.ogg' : 'audio.webm');
+  const res = await fetch(`${API_BASE}/api/v1/chat/transcribe`, {
+    method: 'POST', headers: { Authorization: `Bearer ${getToken() || ''}` }, body: fd,
+  });
+  if (!res.ok) throw new ApiError(res.status === 429 ? 'Too many recordings — try again in a moment.' : 'Could not transcribe that note.', res.status);
+  return ((await res.json()) as { text?: string }).text?.trim() || '';
+}
+
 // ---------------------------------------------------------------- appointments
 export interface Clinician { id: string; display_name: string; username: string }
 export interface Appointment {
