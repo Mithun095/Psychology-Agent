@@ -173,7 +173,9 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         "requires_human": result.safety.requires_human,
         "intent": result.signals.intent,
         "analysis": result.model_dump(),
-        "guard_allowed": guard.allowed,
+        # A fail-open verdict (~5% of live turns) still lets the turn through, but it is not
+        # "screened clean": keep it off the fast path (which skips the critic) and streaming.
+        "guard_allowed": guard.allowed and guard.screened,
         "guard_category": guard.category.value,
     }
 
