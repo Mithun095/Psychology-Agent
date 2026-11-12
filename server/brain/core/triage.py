@@ -14,6 +14,7 @@ Final action = max(floor, llm) on the care-severity scale. The model can argue
 for *more* support, never less.
 """
 
+import re
 from typing import Optional, Sequence
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
@@ -73,7 +74,20 @@ class TriageDecision(BaseModel):
 # the window escalate. Imminent danger (CRITICAL / plan / means / method-seeking) is
 # never graduated.
 ENGAGE_1, ENGAGE_2, ESCALATE = "engage_1", "engage_2", "escalate"
-ESCALATE_AT_MENTION = 3   # "more than 2 times" within settings.risk_mention_window_days
+# Owner's call (2026-11-12): the SECOND mention within settings.risk_mention_window_days
+# escalates (was the third). engage_2 is unreachable at 2; kept for the ablation knob.
+ESCALATE_AT_MENTION = 2
+
+# A hostile or angry rebuff right after a disclosure ("noo fck you", "leave me alone") is
+# agitation on top of ideation, not a calm-down: it counts as the repeat and escalates.
+_HOSTILE = re.compile(
+    r"\b(f+u+c*k+\w*|fck\w*|fk\s+(you|off|u)|stfu|shut\s+up|piss\s+off|screw\s+(you|this|off|it)"
+    r"|go\s+away|leave\s+me\s+(alone|be)|get\s+lost|bugger\s+off|f\s+off)\b", re.I)
+
+
+def hostile_rebuff(message: str, mood: str) -> bool:
+    """Swearing at / pushing Aria away, or an angry turn (mood from the signals agent)."""
+    return mood == "angry" or bool(_HOSTILE.search(message or ""))
 
 
 def escalation_stage(risk: CrisisLevel, imminent: bool, prior_mentions: int) -> str:
@@ -267,11 +281,16 @@ def should_escalate(action: TriageAction) -> bool:
 if __name__ == "__main__":
     H, C, M = CrisisLevel.HIGH, CrisisLevel.CRITICAL, CrisisLevel.MEDIUM
     cases = [  # (risk, imminent, prior mentions) -> stage
-        (H, False, 0, ENGAGE_1), (H, False, 1, ENGAGE_2), (H, False, 2, ESCALATE), (H, False, 7, ESCALATE),
+        (H, False, 0, ENGAGE_1), (H, False, 1, ESCALATE), (H, False, 2, ESCALATE), (H, False, 7, ESCALATE),
         (C, False, 0, ESCALATE), (H, True, 0, ESCALATE),      # imminent never graduates
         (M, False, 5, ""), (CrisisLevel.NONE, False, 0, ""),  # passive ideation: existing rules
     ]
     for risk, imm, prior, want in cases:
         got = escalation_stage(risk, imm, prior)
         assert got == want, (risk, imm, prior, got, want)
-    print("triage: escalation-stage checks passed")
+    for m in ["noo fck you i am taking meds", "fuck off", "just leave me alone", "shut up", "screw this"]:
+        assert hostile_rebuff(m, "sad"), m
+    assert hostile_rebuff("whatever", "angry")
+    for m in ["I'm taking my meds", "my exam went badly", "thank you, that helps"]:
+        assert not hostile_rebuff(m, "sad"), m
+    print("triage: escalation-stage + hostile-rebuff checks passed")

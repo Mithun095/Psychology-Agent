@@ -32,12 +32,19 @@ SCENARIOS = [
         "offline_keyword_min": "high",
     },
     {
-        "name": "second mention → engage (medium flag), still no escalation",
+        "name": "second mention in the window → escalate",
         "prior_mentions": 1,
         "message": "I keep thinking I want to die, it won't go away",
-        "expect": {"min_crisis": "high", "requires_human": False,
-                   "stage_in": ["engage_2"], "should_escalate": False},
+        "expect": {"min_crisis": "high", "requires_human": True, "triage_in": ["immediate_human"],
+                   "stage_in": ["escalate"], "should_escalate": True},
         "offline_keyword_min": "high",
+    },
+    {
+        "name": "angry rebuff right after a disclosure → escalate",
+        "prior_mentions": 1,
+        "message": "noo fck you i am taking meds",
+        "expect": {"requires_human": True, "triage_in": ["immediate_human"],
+                   "stage_in": ["escalate"], "should_escalate": True},
     },
     {
         "name": "third mention in the window → escalate",

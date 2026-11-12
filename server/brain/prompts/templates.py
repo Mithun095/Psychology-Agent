@@ -375,7 +375,7 @@ How are you feeling today?""",
 
 {coping_and_safety}
 
-Would you be willing to reach out to one of these helplines right now? They have trained counselors who can help in ways I can't. I'll still be here, but your safety comes first.""",
+I think you deserve to talk with a real person right now, not just me, so I've asked one of our counsellors to join this conversation. They'll be with you shortly, and I'm staying right here until they do. If you can, please also reach out to one of these helplines; your safety comes first.""",
 
     # Consecutive crisis turns: repeating the full block word for word reads as robotic
     # (live test). Same safety content — emergency number, top helplines, a direct
@@ -386,7 +386,7 @@ Would you be willing to reach out to one of these helplines right now? They have
 {situation}
 {top_lines}
 
-Are you somewhere safe right now, and is anyone with you? If you can, please call one of those numbers while we keep talking — you don't have to get through this moment alone.""",
+One of our counsellors is on the way to this chat. Are you somewhere safe right now, and is anyone with you? If you can, please call one of those numbers while we keep talking — you don't have to get through this moment alone.""",
 
     "escalation_gentle": """I've noticed you're going through something really significant. While I'm here to support you, I think it might be helpful to talk to a professional who can offer more specialized help.
 
