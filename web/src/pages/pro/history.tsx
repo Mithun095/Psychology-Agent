@@ -93,7 +93,7 @@ export default function ProHistory() {
                     </div>
                   ))}
                 </dl>
-                <Brief text={sel.brief} />
+                <Brief text={sel.brief} pending={false} />
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-display text-[1.2rem] font-medium tracking-[-0.015em]">Notes for Aria</h3>
