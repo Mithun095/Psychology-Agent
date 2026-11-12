@@ -148,6 +148,12 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     # analysis so triage, composer and critic all read the same stage.
     stage = triage_agent.escalation_stage(
         result.safety.risk_level, result.safety.imminent, state.get("prior_risk_mentions", 0))
+    # Agitation right after a disclosure counts as the repeat, not a calm-down.
+    if (not stage and state.get("prior_risk_mentions", 0) > 0
+            and triage_agent.hostile_rebuff(message, result.signals.mood)):
+        stage = triage_agent.ESCALATE
+        result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
+        trace.event("safety", "angry / hostile reply right after a suicidal-thoughts disclosure → escalate")
     result.safety.escalation_stage = stage
     if stage == triage_agent.ESCALATE:
         result.safety.requires_human = True
