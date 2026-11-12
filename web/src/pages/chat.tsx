@@ -10,7 +10,7 @@ import { VoiceConversation, AriaReply } from '../components/VoiceConversation';
 import { SkillExercise } from '../components/SkillExercise';
 import { CallBar, CallVideo, useCall } from '../components/Call';
 import { ChatsDrawer, chatWhen } from '../components/ChatsDrawer';
-import { useAuth } from '../lib/auth';
+import { useAuth, homeForRole } from '../lib/auth';
 import { createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
 import type { CallSignal, DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
 
@@ -265,6 +265,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
     (async () => {
       // Guest access is off: chatting needs an account.
       if (!user) { router.replace('/login?next=/chat'); return; }
+      if (user.role !== 'user') { router.replace(homeForRole(user.role)); return; }  // clinicians / admins have their own pages
       if (cancelled) return; // a newer run owns the session (StrictMode double-mount)
       // A reload mid-handoff must land back in the clinician's session, not a fresh bot one.
       let sid = '';

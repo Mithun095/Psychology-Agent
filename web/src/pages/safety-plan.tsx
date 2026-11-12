@@ -177,7 +177,7 @@ function PlanWizard({
 
 /* ---------------------------------------------------------------- Dashboard */
 export default function SafetyPlanPage() {
-  const { user } = useRequireAuth();
+  const { user } = useRequireAuth(['user']);
   const [template, setTemplate] = useState<SafetyPlanStepTemplate[]>([]);
   const [plan, setPlan] = useState<SafetyPlan | null>(null);
   const [loading, setLoading] = useState(true);

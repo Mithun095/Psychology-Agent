@@ -11,7 +11,7 @@ import type { DbtModule, DbtSkill, SkillPractice } from '../lib/api';
 const MODULE_TINTS = ['bg-tint-sage', 'bg-tint-sky', 'bg-tint-peach', 'bg-tint-ochre'];
 
 export default function SkillsPage() {
-  const { user } = useRequireAuth();
+  const { user } = useRequireAuth(['user']);
   const [modules, setModules] = useState<DbtModule[]>([]);
   const [history, setHistory] = useState<SkillPractice[]>([]);
   const [loading, setLoading] = useState(true);

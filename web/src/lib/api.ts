@@ -105,6 +105,8 @@ export interface Escalation {
   brief?: string;  // clinician-facing referral summary (markdown)
   claimed_by?: string | null;
   created_at: string;
+  claimed_at?: string | null;
+  closed_at?: string | null;
   // Acknowledgement ladder (guaranteed handoff)
   acked_at?: string | null;
   acked_by?: string | null;
@@ -356,7 +358,10 @@ export function redeemShareToken(token: string): Promise<Consent> {
 }
 
 // ---------------------------------------------------------------- professionals
-export function getEscalations(): Promise<Escalation[]> { return request('/api/v1/professionals/escalations'); }
+/** The live queue, or with 'closed' the sessions you handed back (latest first). */
+export function getEscalations(status?: 'closed'): Promise<Escalation[]> {
+  return request(`/api/v1/professionals/escalations${status ? `?status_filter=${status}` : ''}`);
+}
 export function claimEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/claim`, { method: 'POST', body: {} }); }
 export function ackEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/ack`, { method: 'POST', body: {} }); }
 export function getMyAvailability(): Promise<{ availability: Availability }> { return request('/api/v1/professionals/me/availability'); }
@@ -394,6 +399,9 @@ export function sendCallSignal(sessionId: string, kind: CallSignalKind, data?: u
 export function saveCareNote(sessionId: string, text: string): Promise<{ saved: boolean }> {
   return request(`/api/v1/calls/${sessionId}/notes`, { method: 'POST', body: { text } });
 }
+export interface CareNote { text: string; at: string; by_name?: string }
+/** Notes left on a chat you took (newest first). */
+export function getCareNotes(sessionId: string): Promise<CareNote[]> { return request(`/api/v1/calls/${sessionId}/notes`); }
 /** Speech to text (Groq Whisper) for a recorded clip. */
 export async function transcribeAudio(blob: Blob): Promise<string> {
   const fd = new FormData();

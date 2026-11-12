@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<Appointment['status'], string> = {
 };
 
 export default function AppointmentsPage() {
-  const { user } = useRequireAuth();
+  const { user } = useRequireAuth(['user']);
   const [clinicians, setClinicians] = useState<Clinician[]>([]);
   const [appts, setAppts] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
