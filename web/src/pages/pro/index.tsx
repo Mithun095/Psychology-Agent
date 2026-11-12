@@ -1,20 +1,17 @@
 import { useEffect, useRef, useState, useCallback, KeyboardEvent } from 'react';
 import { Shell } from '../../components/Shell';
-import { Button, Card, Chip, Banner, Spinner, Input, cx } from '../../components/ui';
+import Link from 'next/link';
+import { Button, Card, Chip, Banner, Input, Icon, cx } from '../../components/ui';
 import { useRequireAuth } from '../../lib/auth';
 import * as api from '../../lib/api';
 import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
 import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 import { RichText } from '../../components/RichText';
+import { Brief, PRIO, PRIO_LABEL, PRIO_TONE } from '../../components/Referral';
 import { enablePush } from '../../lib/push';
 import { ApplicationStatus } from '../../components/ApplicationStatus';
-import { CallBar, CareNotePanel, useCall } from '../../components/Call';
+import { CallBar, CallVideo, CareNotePanel, useCall } from '../../components/Call';
 
-// Queue priority: graduated ideation flags (low/medium) sit below real escalations.
-const PRIO = ['low', 'medium', 'high'];
-// Priority is always shown as words; colour only reinforces it (signal stays crisis-only).
-const PRIO_TONE = { low: 'mind', medium: 'warm', high: 'signal' } as const;
-const PRIO_LABEL = { low: 'Low priority', medium: 'Medium priority', high: 'High priority' } as const;
 const STATUS_TONE = { open: 'neutral', claimed: 'warm', closed: 'ok', expired: 'neutral', dismissed: 'neutral' } as const;
 const STATUS_LABEL = { open: 'Waiting', claimed: 'With a clinician', closed: 'Handed back', expired: 'Expired', dismissed: 'Dismissed' } as const;
 const APPT_LABEL: Record<Appointment['status'], string> = { requested: 'Requested', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled' };
@@ -23,17 +20,6 @@ function Initial({ name }: { name: string }) {
   const tint = TINTS[name.split('').reduce((n, ch) => n + ch.charCodeAt(0), 0) % TINTS.length];
   return <span aria-hidden className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full text-[14px] font-bold text-ink', tint)}>{name.trim().charAt(0).toUpperCase() || '?'}</span>;
 }
-/** The referral brief Aria writes for the doctor on every handoff. */
-function Brief({ text }: { text?: string }) {
-  return (
-    <div className="rounded-ctl border border-mind/20 bg-mind-soft p-4">
-      <div className="mb-1.5 text-[13px] font-semibold text-mind">Summary from Aria</div>
-      {text ? <div className="text-[14px] leading-relaxed text-ink"><RichText text={text} /></div>
-        : <div className="flex items-center gap-2 text-[14px] text-muted"><Spinner className="h-3 w-3" /> Aria is writing a summary…</div>}
-    </div>
-  );
-}
-
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
 export default function ProDashboard() {
@@ -256,12 +242,15 @@ export default function ProDashboard() {
   }
 
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendTakeover(); } };
+  const mine = sel?.kind === 'escalation' && sel.esc.claimed_by === user.id;
+  const callActive = !['idle', 'ended'].includes(call.state);
+  const videoHere = call.video && (call.state === 'connecting' || call.state === 'live');
   const openCount = escalations.filter(e => e.status === 'open').length;
 
   return (
     <Shell mainClassName="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
       {feedDown && <Banner tone="warm" className="mb-4">Live feed disconnected, reconnecting. New escalations may be delayed.</Banner>}
-      {/* Outside the session panel so the call keeps playing while you browse the queue. */}
+      {/* Outside the session panel so the call keeps going while you browse the queue. */}
       <CallBar call={call} peer="The member" />
       <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
@@ -392,28 +381,51 @@ export default function ProDashboard() {
 
         {/* Detail */}
         <div className="min-w-0">
+          <CallVideo call={call} peer="The member" />
           {!sel && <div className="grid min-h-[120px] place-items-center rounded-card border border-dashed border-line-2 bg-surface-2 p-6 lg:min-h-[240px] lg:p-10 text-center text-[15px] text-muted">Select someone from the queue or your client list.</div>}
 
           {sel?.kind === 'escalation' && (
-            <Card className="flex h-[70vh] min-h-[420px] flex-col overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-                <div className="min-w-0">
+            <Card className={cx('flex min-h-[420px] flex-col overflow-hidden', videoHere ? 'h-[58vh]' : 'h-[70vh]')}>
+              <div className="border-b border-line px-5 py-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <h2 className="font-display text-[1.35rem] font-medium tracking-[-0.015em]">Session <span className="font-mono text-[15px] font-normal">{sel.esc.session_id.slice(-6)}</span></h2>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
+                  <span className="flex flex-wrap gap-1.5">
                     <Chip tone={PRIO_TONE[sel.esc.priority || 'high']}>{PRIO_LABEL[sel.esc.priority || 'high']}</Chip>
                     <Chip tone={STATUS_TONE[sel.esc.status]}>{STATUS_LABEL[sel.esc.status]}</Chip>
+                  </span>
+                </div>
+                {/* Toolbar: talk to them on the left, wrap up on the right. */}
+                {(sel.esc.status === 'open' || mine) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sel.esc.status === 'claimed' && mine && !callActive && <>
+                        <Button size="sm" variant="ok" onClick={() => call.start(sel.esc.session_id)}><Icon name="phone" />Voice call</Button>
+                        <Button size="sm" variant="mind" onClick={() => call.start(sel.esc.session_id, true)}><Icon name="video" />Video call</Button>
+                      </>}
+                      {sel.esc.status === 'claimed' && mine && callActive && (
+                        <span className="inline-flex h-9 items-center gap-2 rounded-ctl bg-ok-soft px-3.5 text-[14px] font-semibold text-ok">
+                          <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-ok motion-reduce:animate-none" />
+                          {call.sessionId !== sel.esc.session_id ? 'On a call in another chat'
+                            : call.state === 'live' ? `On ${call.video ? 'video ' : ''}call` : call.state === 'ringing' ? 'Incoming call' : 'Calling…'}
+                        </span>
+                      )}
+                      {sel.esc.status === 'closed' && mine && (
+                        <span className="text-[14px] text-muted">Handed back to Aria. It&apos;s kept in your <Link href="/pro/history" className="link">History</Link>.</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)} disabled={!!acting}>I&apos;m on it</Button>}
+                      {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)} disabled={!!acting}>Take over</Button>}
+                      {mine && (
+                        <Button size="sm" variant="warm-soft" aria-pressed={notesFor === sel.esc.session_id}
+                          onClick={() => setNotesFor(n => (n === sel.esc.session_id ? '' : sel.esc.session_id))}><Icon name="note" />Note for Aria</Button>
+                      )}
+                      {sel.esc.status === 'claimed' && mine && (
+                        <Button size="sm" variant="soft" className="border border-primary/25" onClick={() => close(sel.esc)} disabled={!!acting}><Icon name="hand-back" />Hand back to Aria</Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {sel.esc.status === 'open' && !sel.esc.acked_at && <Button size="sm" variant="outline" onClick={() => ack(sel.esc)} disabled={!!acting}>I&apos;m on it</Button>}
-                  {sel.esc.status === 'open' && <Button size="sm" onClick={() => claim(sel.esc)} disabled={!!acting}>Take over</Button>}
-                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && (call.state === 'idle' || call.state === 'ended') && <>
-                    <Button size="sm" variant="soft" onClick={() => call.start(sel.esc.session_id)}>Voice call</Button>
-                    <Button size="sm" variant="soft" onClick={() => call.start(sel.esc.session_id, true)}>Video call</Button>
-                  </>}
-                  {sel.esc.claimed_by === user.id && notesFor !== sel.esc.session_id && <Button size="sm" variant="ghost" onClick={() => setNotesFor(sel.esc.session_id)}>Note for Aria</Button>}
-                  {sel.esc.status === 'claimed' && sel.esc.claimed_by === user.id && <Button size="sm" variant="outline" onClick={() => close(sel.esc)} disabled={!!acting}>Hand back to Aria</Button>}
-                </div>
+                )}
               </div>
 
               {/* Once joined, the conversation is the main view: cap the brief so it can't squeeze the thread. */}

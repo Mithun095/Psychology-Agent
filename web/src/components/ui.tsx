@@ -3,7 +3,7 @@ import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttri
 function cx(...parts: (string | false | undefined | null)[]) { return parts.filter(Boolean).join(' '); }
 
 // ---------------------------------------------------------------- Button
-type Variant = 'primary' | 'soft' | 'ghost' | 'outline' | 'danger' | 'warm';
+type Variant = 'primary' | 'soft' | 'ghost' | 'outline' | 'danger' | 'warm' | 'warm-soft' | 'ok' | 'mind';
 type Size = 'sm' | 'md' | 'lg';
 // primary = the ink pill (one per view). soft/outline are quieter; danger is crisis-only.
 const BTN: Record<Variant, string> = {
@@ -13,6 +13,9 @@ const BTN: Record<Variant, string> = {
   outline: 'border border-line-2 bg-surface text-ink hover:bg-surface-2',
   danger: 'bg-signal text-surface hover:opacity-90',
   warm: 'bg-warm text-surface hover:opacity-90',
+  'warm-soft': 'border border-warm/25 bg-warm-soft text-warm-deep hover:border-warm/45',
+  ok: 'bg-ok text-surface hover:opacity-90',     // calls (green, like a phone's answer button)
+  mind: 'bg-mind text-surface hover:opacity-90',
 };
 const BTN_SIZE: Record<Size, string> = {
   sm: 'h-9 px-3.5 text-[14px] rounded-ctl',
@@ -27,6 +30,27 @@ export function Button({ variant = 'primary', size = 'md', className, children, 
         BTN[variant], BTN_SIZE[size], className)}
       {...rest}
     >{children}</button>
+  );
+}
+
+// ---------------------------------------------------------------- Icon
+// Stroke icons (Lucide paths, ISC licence); decorative, so pair them with a visible or aria label.
+const ICONS = {
+  phone: ['M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'],
+  video: ['m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.94a.5.5 0 0 0-.76-.43L16 10.5', 'M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'],
+  'video-off': ['M10.66 6H14a2 2 0 0 1 2 2v2.5l5.25-3.5a.5.5 0 0 1 .75.43v8.14', 'M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2', 'm2 2 20 20'],
+  mic: ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'],
+  'mic-off': ['m2 2 20 20', 'M18.89 13.23A7.12 7.12 0 0 0 19 12v-2', 'M5 10v2a7 7 0 0 0 12 5', 'M15 9.34V5a3 3 0 0 0-5.68-1.33', 'M9 9v3a3 3 0 0 0 5.12 2.12', 'M12 19v3'],
+  note: ['M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z', 'm15 5 4 4'],
+  'hand-back': ['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11'],
+};
+export type IconName = keyof typeof ICONS;
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={cx('h-4 w-4 shrink-0', className)} fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {ICONS[name].map(d => <path key={d} d={d} />)}
+    </svg>
   );
 }
 
