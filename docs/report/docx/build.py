@@ -199,6 +199,26 @@ page_break()
 
 # Certificate
 banner()
+# Department watermark behind the text, as on the sample certificate: grey N, 5 cm wide,
+# centred behind the degree and certification lines.
+wm_run = front[-1].add_run(); wm_run.add_picture(str(R / 'assets' / 'nitte_watermark_cert.png'), width=Cm(5))
+inline = wm_run._r.find('.//' + qn('wp:inline'))
+cx, cy = int(inline.find(qn('wp:extent')).get('cx')), int(inline.find(qn('wp:extent')).get('cy'))
+anchor = OxmlElement('wp:anchor')
+for k, v in dict(distT='0', distB='0', distL='0', distR='0', simplePos='0', relativeHeight='0', behindDoc='1',
+                 locked='0', layoutInCell='1', allowOverlap='1').items(): anchor.set(k, v)
+sp = OxmlElement('wp:simplePos'); sp.set('x', '0'); sp.set('y', '0'); anchor.append(sp)
+ph = OxmlElement('wp:positionH'); ph.set('relativeFrom', 'page'); al = OxmlElement('wp:align'); al.text = 'center'; ph.append(al); anchor.append(ph)
+pv = OxmlElement('wp:positionV'); pv.set('relativeFrom', 'page'); off = OxmlElement('wp:posOffset')
+off.text = str(int(Cm(13.0)) - cy // 2); pv.append(off); anchor.append(pv)   # Word lays the page out tighter than LaTeX
+for tag in ('wp:extent', 'wp:effectExtent'):
+    el = inline.find(qn(tag))
+    if el is not None: anchor.append(el)
+anchor.append(OxmlElement('wp:wrapNone'))
+for tag in ('wp:docPr', 'wp:cNvGraphicFramePr', 'a:graphic'):
+    el = inline.find(qn(tag))
+    if el is not None: anchor.append(el)
+inline.getparent().replace(inline, anchor)
 para('DEPARTMENT OF INFORMATION SCIENCE AND ENGINEERING', 13, bold=True, before=6, after=6)
 para('CERTIFICATE', 20, after=10)
 para('Certified that the project work entitled', 12, italic=True, after=4)

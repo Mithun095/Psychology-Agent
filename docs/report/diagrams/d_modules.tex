@@ -23,7 +23,7 @@
 \node[b=m3] (r2) at (3,-7.4) {Reply\\composer};
 \node[b=m3] (r3) at (6,-7.4) {Reply\\reviewer};
 \draw[arr] (r1) -- (r2); \draw[arr] (r2) -- (r3);
-\draw[arr] (r3.south) to[out=-150, in=-30] node[lbl, below]{revise} (r2.south);
+\draw[arr] (r3.south) to[out=-150, in=-30] node[lbl, below]{rewrites if needed} (r2.south);
 \node[lt=m3, above=2pt] (t3) at (r2.north) {Module 3: Reply};
 \coordinate (lo) at (3,-8.55);
 \node[mod=m3, fit=(t3)(r1)(r3)(lo)] (M3) {};

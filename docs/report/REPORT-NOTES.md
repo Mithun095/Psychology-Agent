@@ -30,6 +30,9 @@ Changes made after the team's review, against `report_sample.pdf`:
   - The key-pool burst was re-measured on the current build. The 3-key pool completed 40/40, with mean latency 3.06 s against 5.34 s for one key (43% lower).
   - A single key now also completes 40/40, by retrying, so "15/40 with one key" is no longer true and is not quoted.
 - **Chapter 8:** three next-work points: clinical review, multilingual support, and health-record integration.
+- **Certificate watermark:** uses the department's grey "N" taken from the sample (`assets/nitte_watermark_cert.png`), 5 cm wide and placed as on the sample, in both the PDF and the Word version.
+- **Saved measurements:** the keyword-check timing (median 108 µs over 11,700 calls) and the key-pool burst are saved in `docs/report/data/`, so every number in Chapter 7 has a file behind it.
+- **Screenshot dates:** the History and Queue screenshots still show the app's own timestamps (when a chat was flagged or handed back). That is part of the feature, so they were kept; the report text itself has no dates.
 - **Product fix:** a member who asks "I want to talk to a doctor" now gets the consultation offer and the "Talk to a consultant" button, instead of "I can't connect you".
 
 **Key 7 in `.env` is dead.** Groq returns 400 "Organization has been restricted". The router fails over only on rate limits, not on a 400, so about 1 in 13 requests fails. Remove or replace that key.

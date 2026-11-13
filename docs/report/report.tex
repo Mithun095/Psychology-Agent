@@ -16,10 +16,13 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{titlesec}
 \usepackage{cite}
+\usepackage{needspace}
 \captionsetup{font=small, labelfont=bf}
 \setlist{itemsep=2pt, topsep=4pt}
 \renewcommand{\arraystretch}{1.35}
 \setlength{\LTpre}{6pt}\setlength{\LTpost}{6pt}
+% Paragraphs: no first-line indent, a small gap between them (consistent everywhere, as in the sample)
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 % Fewer awkward page gaps: let floats share pages with text.
 \renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}
