@@ -1,5 +1,5 @@
 \documentclass[12pt,a4paper,oneside]{report}
-% ---------------------------------------------------------------- details to verify
+% ---------------------------------------------------------------- details
 \newcommand{\ProjectTitle}{Psychology Agent: An AI Mental Wellness Companion with Crisis Detection and Professional Escalation}
 \newcommand{\StudentA}{V Mithun Mallya (NNM23IS204)}
 \newcommand{\StudentB}{Thushara Balakrishna (NNM23IS198)}
@@ -12,27 +12,31 @@
 \usepackage[left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
 \usepackage{newtxtext,newtxmath}
 \usepackage{setspace}\onehalfspacing
-\usepackage{graphicx,amsmath,booktabs,array,longtable,enumitem,eso-pic,caption,float}
+\usepackage{graphicx,amsmath,array,longtable,enumitem,eso-pic,caption,float}
 \usepackage[hidelinks]{hyperref}
 \usepackage{titlesec}
-\usepackage[titles]{tocloft}
 \usepackage{cite}
+\usepackage{needspace}
 \captionsetup{font=small, labelfont=bf}
 \setlist{itemsep=2pt, topsep=4pt}
-\renewcommand{\arraystretch}{1.25}
+\renewcommand{\arraystretch}{1.35}
+\setlength{\LTpre}{6pt}\setlength{\LTpost}{6pt}
+% Paragraphs: no first-line indent, a small gap between them (consistent everywhere, as in the sample)
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Fewer awkward page gaps: let floats share pages with text.
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
 
-% Chapter headings centred, in the style of the department template:  CHAPTER n / TITLE
+% Chapter headings centred, in the department style:  CHAPTER n / TITLE
 \titleformat{\chapter}[display]{\centering\bfseries}{\Large CHAPTER \thechapter}{4pt}{\Large\MakeUppercase}
 \titlespacing*{\chapter}{0pt}{-10pt}{18pt}
 \titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
 \titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
-\renewcommand{\cftchapfont}{\bfseries}\renewcommand{\cftchappagefont}{\bfseries}
-\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
-\renewcommand{\contentsname}{\centering TABLE OF CONTENTS}
-\renewcommand{\listfigurename}{\centering LIST OF FIGURES}
-\renewcommand{\listtablename}{\centering LIST OF TABLES}
 \renewcommand{\bibname}{REFERENCES}
+
+% Front-matter page headings: bold, underlined, centred (as in the department sample)
+\newcommand{\FrontHeading}[1]{\begin{center}{\Large\bfseries\underline{#1}}\end{center}\vspace{6pt}}
 
 \begin{document}
 \pagenumbering{roman}
@@ -40,9 +44,7 @@
 \input{front/certificate}
 \input{front/acknowledgement}
 \input{front/abstract}
-\tableofcontents\clearpage
-\listoffigures\clearpage
-\listoftables\clearpage
+\input{front/contents}
 
 \pagenumbering{arabic}
 \input{chapters/ch1_introduction}
@@ -55,7 +57,7 @@
 \input{chapters/ch8_conclusion}
 
 \clearpage
-\addcontentsline{toc}{chapter}{REFERENCES}
+\phantomsection\label{refs}
 \bibliographystyle{IEEEtran}
 \bibliography{../paper/references}
 \end{document}

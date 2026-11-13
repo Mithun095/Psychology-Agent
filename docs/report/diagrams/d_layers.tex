@@ -1,37 +1,31 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
+\tikzset{lb/.style={box=#1, text width=3.0cm, minimum height=1.05cm}}
 \begin{document}\begin{tikzpicture}
-\def\w{3.0cm}\def\W{4.0cm}
-% four-column x: 0, 3.4, 6.8, 10.2; three-column x: 0.5, 5.1, 9.7
 % Presentation layer
-\node[box=m1, text width=\w, minimum height=1.3cm] (web) at (0,0) {Member web app\\chat, past chats, card, check-ins, safety plan, skills};
-\node[box=m1, text width=\w, minimum height=1.3cm] (voice) at (3.4,0) {Voice interface\\speech to text, expressive speech};
-\node[box=m1, text width=\w, minimum height=1.3cm] (dash) at (6.8,0) {Clinician Queue and History\\takeover, voice and video calls, care notes};
-\node[box=m1, text width=\w, minimum height=1.3cm] (adm) at (10.2,0) {Admin console\\applications, handoff metrics, unclaimed items};
-\node[lt=m1, above=3pt] (tP) at ($(voice.north)!0.5!(dash.north)$) {Presentation layer};
+\node[lb=m1] (web) at (0,0) {Member web app\\chat, voice, self-help};
+\node[lb=m1] (pro) at (4.6,0) {Clinician dashboard\\queue, history, calls};
+\node[lb=m1] (adm) at (9.2,0) {Admin console\\verification, metrics};
+\node[lt=m1, above=3pt] (tP) at (pro.north) {Presentation layer (Next.js web app)};
 \node[layer=m1, fit=(tP)(web)(adm)] (P) {};
 % Application layer
-\node[box=m2, text width=\W, minimum height=1.12cm] (auth) at (0.5,-2.85) {Authentication and roles\\member, clinician, admin; one-use WebSocket tickets};
-\node[box=m2, text width=\W, minimum height=1.12cm] (api) at (5.1,-2.85) {REST and WebSocket API\\rate limits, live progress, reply streaming};
-\node[box=m2, text width=\W, minimum height=1.12cm] (cons) at (9.7,-2.85) {Consent and audit\\share codes, access log};
-\node[box=m2, text width=\W, minimum height=1.12cm] (call) at (0.5,-4.27) {Call signalling\\relayed over each side's WebSocket};
-\node[box=m2, text width=\W, minimum height=1.12cm] (lad) at (5.1,-4.27) {Handoff ladder sweeper\\every 5 s, re-alerts, helpline fallback};
-\node[box=m2, text width=\W, minimum height=1.12cm] (alr) at (9.7,-4.27) {Alerts\\dashboard, web push, email};
-\node[lt=m2, above=3pt] (tA) at (api.north) {Application layer};
-\node[layer=m2, fit=(tA)(auth)(alr)] (A) {};
+\node[lb=m2] (api) at (0,-2.6) {REST and WebSocket API};
+\node[lb=m2] (auth) at (4.6,-2.6) {Sign-in and roles,\\consent and audit};
+\node[lb=m2] (lad) at (9.2,-2.6) {Handoff ladder\\and alerts};
+\node[lt=m2, above=3pt] (tA) at (auth.north) {Application layer (FastAPI server)};
+\node[layer=m2, fit=(tA)(api)(lad)] (A) {};
 % Intelligence layer
-\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i1) at (0,-7.05) {Module 1\\Parallel Analysis};
-\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i2) at (3.4,-7.05) {Module 2\\Triage Engine};
-\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i3) at (6.8,-7.05) {Module 3\\Composition and Review};
-\node[box=m3, text width=2.8cm, minimum height=1.3cm] (i4) at (10.2,-7.05) {Module 4\\Clinician Handoff};
-\draw[arr] (i1)--(i2); \draw[arr] (i2)--(i3); \draw[arr] (i3)--(i4);
-\node[lt=m3, above=3pt] (tI) at ($(i2.north)!0.5!(i3.north)$) {Intelligence layer: multi-agent orchestration graph};
-\node[layer=m3, fit=(tI)(i1)(i4)] (I) {};
+\node[lb=m3] (i1) at (0,-5.2) {Module 1\\Parallel analysis};
+\node[lb=m3] (i2) at (4.6,-5.2) {Module 2\\Triage};
+\node[lb=m3] (i3) at (9.2,-5.2) {Module 3\\Reply};
+\node[lb=m3] (i4) at (4.6,-6.8) {Module 4\\Human handoff};
+\draw[arr] (i1)--(i2); \draw[arr] (i2)--(i3); \draw[arr] (i2)--(i4);
+\node[lt=m3, above=3pt] (tI) at (i2.north) {Intelligence layer (multi-agent graph)};
+\node[layer=m3, fit=(tI)(i1)(i3)(i4)] (I) {};
 % Data layer
-\node[box=inf, text width=\W, minimum height=1.12cm] (pool) at (0.5,-9.65) {1. Multi-key inference pool\\Groq keys, round robin, cool-down};
-\node[box=inf, text width=\W, minimum height=1.12cm] (db) at (5.1,-9.65) {2. Database (MongoDB)\\users, chats, escalations, care notes};
-\node[box=inf, text width=\W, minimum height=1.12cm] (vec) at (9.7,-9.65) {3. Vector store\\counselling corpus, member memory};
-\node[lt=inf, above=3pt] (tD) at (db.north) {Data and infrastructure layer};
-\node[layer=inf, fit=(tD)(pool)(vec)] (D) {};
+\node[lb=inf] (llm) at (0,-9.4) {Groq language models\\(several API keys)};
+\node[lb=inf] (db) at (4.6,-9.4) {MongoDB\\users, chats, escalations};
+\node[lb=inf] (vec) at (9.2,-9.4) {Vector store\\knowledge base};
+\node[lt=inf, above=3pt] (tD) at (db.north) {Data and services layer};
+\node[layer=inf, fit=(tD)(llm)(vec)] (D) {};
 \draw[arr] (P.south) -- (A.north); \draw[arr] (A.south) -- (I.north); \draw[arr] (I.south) -- (D.north);
-\draw[dsh] ([xshift=6pt]D.north east) -- ([xshift=6pt]P.south east) node[midway, right, font=\scriptsize]{results};
 \end{tikzpicture}\end{document}

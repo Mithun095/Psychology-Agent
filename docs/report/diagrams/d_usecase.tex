@@ -1,29 +1,26 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
-\tikzset{uc/.style={ellipse, draw=#1, fill=#1!6, font=\footnotesize, align=center, minimum width=3.6cm, minimum height=0.72cm, inner sep=0pt}, uc/.default=m1,
- actor/.pic={\draw[line width=0.7pt] (0,0) circle (0.18) (0,-0.18)--(0,-0.75) (-0.32,-0.38)--(0.32,-0.38) (0,-0.75)--(-0.25,-1.1) (0,-0.75)--(0.25,-1.1);}}
-% row y: \Y{n}
-\newcommand{\Y}[1]{{-0.92*(#1-1)}}
+\tikzset{uc/.style={ellipse, draw=#1, fill=#1!6, font=\footnotesize, align=center, minimum width=3.6cm, minimum height=0.95cm, inner sep=0pt}, uc/.default=m1,
+ as/.style={draw=black!60, line width=0.5pt},
+ actor/.pic={\draw[line width=0.7pt] (0,0.38) circle (0.18) (0,0.2)--(0,-0.37) (-0.32,0)--(0.32,0) (0,-0.37)--(-0.25,-0.72) (0,-0.37)--(0.25,-0.72);}}
+% actor pic: origin at hand height
 \begin{document}\begin{tikzpicture}
-\def\xm{3.8}\def\xc{9.0}\def\xg{6.4}
-% actors (hand height = pic y - 0.38)
-\pic at (0,{-0.92*5+0.38}) {actor}; \node[font=\footnotesize] at (0,{-0.92*5-0.95}) {Member};
-\pic at (12.8,{-0.92*5+0.38}) {actor}; \node[font=\footnotesize] at (12.8,{-0.92*5-0.95}) {Clinician};
-\pic at (12.8,{-0.92*11.5+0.38}) {actor}; \node[font=\footnotesize] at (12.8,{-0.92*11.5-0.95}) {Admin};
+\def\xm{3.3}\def\xc{9.9}\def\ya{-3.05}\def\yb{-7.15}
+\pic at (0,\ya) {actor}; \node[font=\footnotesize, below] at (0,\ya-0.72) {Member};
+\pic at (13.3,\ya) {actor}; \node[font=\footnotesize, below] at (13.3,\ya-0.72) {Clinician};
+\pic at (13.3,\yb) {actor}; \node[font=\footnotesize, below] at (13.3,\yb-0.72) {Admin};
 % member
-\foreach \i/\t [count=\k] in {1/{Sign up, sign in}, 2/{Chat by text or voice}, 3/{Continue, rename,\\delete past chats}, 4/{View card, log mood}, 5/{Take a check-in},
-  7/{Build a safety plan}, 8/{Practise a DBT skill}, 9/{Book a consultation}, 10/{Share data with consent,\\see access log}, 11/{See handoff status,\\helpline fallback}, 12/{Change password,\\delete account}}
-  {\node[uc] (m\k) at (\xm,\Y{\i}) {\t}; \draw[black!60] (0.35,{-0.92*5}) -- (m\k.west);}
-% shared: voice or video call
-\node[uc=m4] (call) at (\xg,\Y{6}) {Voice or video call};
-\draw[black!60] (0.35,{-0.92*5}) -- (call.west);
-\draw[black!60] (12.45,{-0.92*5}) -- (call.east);
+\foreach \y/\t [count=\k] in {0/{Sign up / sign in}, -1.1/{Chat by text\\or voice}, -2.2/{View past chats},
+  -3.9/{Profile card\\and check-ins}, -5.0/{Safety plan and\\coping skills}, -6.1/{Book a\\consultation}}
+  {\node[uc] (m\k) at (\xm,\y) {\t}; \draw[as] (0.35,\ya) -- (m\k.west);}
+% shared
+\node[uc=m4, minimum width=2.6cm] (call) at (6.6,\ya) {Voice / video\\call};
+\draw[as] (0.35,\ya) -- (call.west); \draw[as] (12.95,\ya) -- (call.east);
 % clinician
-\foreach \i/\t [count=\k] in {1/{Apply with a certificate}, 2/{Set availability,\\enable device alerts}, 3/{Review queue and briefs}, 4/{Acknowledge an alert}, 5/{Take over a live chat,\\hand back},
-  7/{Leave care notes for Aria}, 8/{Read consented\\profile, transcripts}, 9/{Confirm appointments}, 10/{View own hand-backs}}
-  {\node[uc=m2] (c\k) at (\xc,\Y{\i}) {\t}; \draw[black!60] (12.45,{-0.92*5}) -- (c\k.east);}
+\foreach \y/\t [count=\k] in {0/{Review queue\\and summary}, -1.1/{Take over chat}, -2.2/{Leave note\\for Aria},
+  -3.9/{View history}, -5.0/{Confirm\\appointments}}
+  {\node[uc=m2] (c\k) at (\xc,\y) {\t}; \draw[as] (12.95,\ya) -- (c\k.east);}
 % admin
-\foreach \i/\t [count=\k] in {11/{Review clinician\\applications}, 12/{View handoff metrics}, 13/{Dismiss unclaimed items}, 14/{View counts, key pool}}
-  {\node[uc=m3] (a\k) at (\xc,{-0.92*(\i-1)-0.35}) {\t}; \draw[black!60] (12.45,{-0.92*11.5}) -- (a\k.east);}
-\node[draw=black!50, rounded corners=4pt, fit=(m1)(m11)(c1)(a4)(call), inner sep=8pt, label={[font=\footnotesize]above:Psychology Agent}] {};
-\draw[dsh] (m8.east) -- node[lbl, above, font=\tiny]{brief} (c8.west);
+\foreach \y/\t [count=\k] in {-6.6/{Verify clinicians}, -7.7/{View handoff\\metrics}}
+  {\node[uc=m3] (a\k) at (\xc,\y) {\t}; \draw[as] (12.95,\yb) -- (a\k.east);}
+\node[draw=black!50, rounded corners=4pt, fit=(m1)(m6)(c1)(a2), inner sep=8pt, label={[font=\footnotesize\bfseries]above:Psychology Agent}] {};
 \end{tikzpicture}\end{document}

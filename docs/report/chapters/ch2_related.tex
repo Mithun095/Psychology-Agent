@@ -1,53 +1,42 @@
-\chapter{Related Work}
+\chapter{Related Work}\label{ch:2}
 
-Despite significant advances in conversational agents and language models for mental health, several challenges remain before such systems can be trusted as a first point of contact for people in distress. The key challenges identified from the literature are as follows.
+Conversational agents and language models have advanced rapidly in mental health care, but several challenges remain before they can be trusted as a first point of contact for people in distress. Most generative companions rely on a single model to recognise risk, and evaluations show that models handle intermediate levels of suicide risk inconsistently \cite{mcbain2025} and that many agents fail to escalate when risk increases \cite{pichowicz2025}. Generative replies can contain unsupported claims or miss the emotional need of the moment \cite{chiu2024, moore2025}, and when a handoff does occur the clinician rarely receives any context about the person.
 
-\begin{enumerate}[label=\arabic*., leftmargin=*]
-\item \textbf{Safety that depends on a single model.} Most generative companions rely on one language model to recognise risk and respond to it. Evaluations show that models handle intermediate levels of suicide risk inconsistently \cite{mcbain2025} and that many companion agents fail to escalate when risk increases \cite{pichowicz2025}.
-\item \textbf{Escalation that is either missing or abrupt.} Existing systems either never hand a person over to a human or do so on the first concerning word, which can feel alarming and push the person away. Graded approaches used in clinical practice \cite{posner2011, bower2005} are rarely reflected in chatbot design.
-\item \textbf{Ungrounded and unreviewed replies.} Generative replies can contain unsupported claims or miss the emotional need of the moment \cite{chiu2024, moore2025}, yet retrieval grounding \cite{lewis2020} and critique of drafts \cite{madaan2023} are seldom combined in mental health agents.
-\item \textbf{Little context for the clinician.} When a handoff does occur, the clinician usually receives a raw transcript or nothing at all, rather than a concise summary of the person's situation and risk.
-\item \textbf{Weak privacy and consent controls.} Many mental health apps leak or over-share personal data \cite{iwaya2023}, although mental data deserves the strongest protection \cite{ienca2022}.
-\item \textbf{Opaque behaviour.} Users and clinicians rarely see which components made a decision or why, which limits trust and auditability.
-\end{enumerate}
-
-\section{Literature Survey}
+\section{Literature Survey}\label{s:2.1}
 Table~\ref{tab:lit} summarises the studies reviewed for this project, grouped by theme: clinical evidence for conversational agents, language model and agent technologies, and safety, privacy and human oversight.
 
-{\small\setlength{\tabcolsep}{3pt}
-\begin{longtable}{@{}p{0.5cm}L{2.9cm}L{2.0cm}p{0.8cm}L{3.1cm}L{2.4cm}L{2.4cm}@{}}
+{\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{|p{0.6cm}|L{2.9cm}|L{2.1cm}|p{0.8cm}|L{2.9cm}|L{2.3cm}|L{2.3cm}|}
 \caption{Literature survey}\label{tab:lit}\\
-\toprule
-No. & Title & Authors & Year & Methodology & Advantages & Disadvantages \\
-\midrule\endfirsthead
-\toprule
-No. & Title & Authors & Year & Methodology & Advantages & Disadvantages \\
-\midrule\endhead
-\bottomrule\endfoot
-1 & Delivering CBT to young adults using a fully automated conversational agent (Woebot): a randomised controlled trial \cite{fitzpatrick2017} & K. K. Fitzpatrick, A. Darcy, M. Vierhile & 2017 & Two week randomised trial with 70 young adults comparing a scripted CBT chatbot with an information control. & Significant reduction in depressive symptoms; high engagement. & Short duration, small sample, scripted dialogue that cannot adapt to the user. \\
-2 & An empathy driven conversational AI agent (Wysa) for digital mental well-being \cite{inkster2018} & B. Inkster, S. Sarda, V. Subramanian & 2018 & Real world mixed methods evaluation comparing more and less engaged users. & More engaged users showed greater mood improvement; most users found it helpful. & No control group; self-selected users. \\
-3 & Evidence of human-level bonds established with a digital conversational agent \cite{darcy2021} & A. Darcy, J. Daniels, D. Salinger, P. Wicks, A. Robinson & 2021 & Cross-sectional study of working alliance scores reported by chatbot users. & Bond with the agent comparable to that in human delivered therapy. & Observational and self-reported; no outcome measure. \\
-4 & Systematic review and meta-analysis of AI-based conversational agents for mental health \cite{li2023meta} & H. Li, R. Zhang, Y.-C. Lee, R. E. Kraut, D. C. Mohr & 2023 & Systematic review and meta-analysis of controlled trials of conversational agents. & Reductions in depression and distress; larger effects for generative agents. & Heterogeneous studies; short follow-up. \\
-5 & Randomized trial of a generative AI chatbot for mental health treatment \cite{heinz2025} & M. V. Heinz et al. & 2025 & Randomised trial of a fine tuned generative therapy chatbot with 210 adults over four weeks. & Clinically meaningful symptom reduction; alliance comparable to therapy. & Relied on clinicians monitoring outputs; single model; short trial. \\
-6 & Retrieval-augmented generation for knowledge-intensive NLP tasks \cite{lewis2020} & P. Lewis et al. & 2020 & Combines a dense passage retriever with a sequence to sequence generator. & Grounded, updatable knowledge; strong question answering results. & Retrieval errors propagate; not designed for counselling. \\
-7 & Self-Refine: iterative refinement with self-feedback \cite{madaan2023} & A. Madaan et al. & 2023 & A model drafts an output, critiques it and refines it iteratively. & Consistent quality gains across many tasks without training. & Extra model calls; critique by the same model can share its blind spots. \\
-8 & Judging LLM-as-a-judge with MT-Bench and Chatbot Arena \cite{zheng2023} & L. Zheng et al. & 2023 & Compares strong model judgements of answers with human preferences. & Model judges agree with humans over 80 percent of the time. & Position, verbosity and self-preference biases. \\
-9 & Human-AI collaboration enables more empathic conversations in peer support \cite{sharma2023} & A. Sharma, I. W. Lin, A. S. Miner, D. C. Atkins, T. Althoff & 2023 & Randomised trial in which model feedback helped peer supporters rewrite responses. & Clearly more empathic responses with AI feedback. & Peer support setting, not clinical triage. \\
-10 & Evaluation of alignment between LLMs and expert clinicians in suicide risk assessment \cite{mcbain2025} & R. K. McBain et al. & 2025 & Compares model judgements of suicide related responses with expert clinicians. & Models agree with clinicians at very low and very high risk. & Inconsistent at intermediate risk levels. \\
-11 & Performance of mental health chatbot agents in detecting and managing suicidal ideation \cite{pichowicz2025} & W. Pichowicz, M. Kotas, P. Piotrowski & 2025 & Tests publicly available chatbot agents with escalating suicidal scenarios. & Systematic, reproducible safety evaluation. & Many agents failed to escalate appropriately. \\
-12 & Expressing stigma and inappropriate responses prevents LLMs from safely replacing providers \cite{moore2025} & J. Moore et al. & 2025 & Evaluates language models against clinical guidelines for therapy. & Identifies concrete failure modes in crisis responses. & Shows models cannot safely replace providers. \\
-13 & On the privacy of mental health apps: an empirical investigation \cite{iwaya2023} & L. H. Iwaya, M. A. Babar, A. Rashid, C. Wijayarathna & 2023 & Static, dynamic and policy analysis of mental health apps. & Practical privacy guidance for developers. & Widespread privacy weaknesses found in existing apps. \\
-14 & Patients see potential, but prefer humans in the loop \cite{lee2025} & H. S. Lee et al. & 2025 & Study of patient attitudes towards conversational agents in mental health. & Clear evidence of patient expectations. & Patients prefer clinician involvement over autonomous agents. \\
-15 & Development and evaluation of an LLM-based suicide intervention chatbot \cite{cui2025} & X. Cui, Y. Gu, H. Fang, T. Zhu & 2025 & Builds and evaluates a dedicated suicide intervention chatbot on a language model. & Shows feasibility of LLM based crisis support. & Single model design without deterministic safeguards. \\
+\hline
+\textbf{No.} & \textbf{Title} & \textbf{Authors} & \textbf{Year} & \textbf{Methodology} & \textbf{Advantages} & \textbf{Disadvantages} \\
+\hline\endfirsthead
+\hline
+\textbf{No.} & \textbf{Title} & \textbf{Authors} & \textbf{Year} & \textbf{Methodology} & \textbf{Advantages} & \textbf{Disadvantages} \\
+\hline\endhead
+
+1 & Delivering CBT to young adults using a fully automated conversational agent (Woebot): a randomised controlled trial \cite{fitzpatrick2017} & K. K. Fitzpatrick, A. Darcy, M. Vierhile & 2017 & Two week randomised trial with 70 young adults comparing a scripted CBT chatbot with an information control. & Significant reduction in depressive symptoms; high engagement. & Short duration, small sample, scripted dialogue that cannot adapt to the user. \\ \hline
+2 & An empathy driven conversational AI agent (Wysa) for digital mental well-being \cite{inkster2018} & B. Inkster, S. Sarda, V. Subramanian & 2018 & Real world mixed methods evaluation comparing more and less engaged users. & More engaged users showed greater mood improvement; most users found it helpful. & No control group; self-selected users. \\ \hline
+3 & Evidence of human-level bonds established with a digital conversational agent \cite{darcy2021} & A. Darcy, J. Daniels, D. Salinger, P. Wicks, A. Robinson & 2021 & Cross-sectional study of working alliance scores reported by chatbot users. & Bond with the agent comparable to that in human delivered therapy. & Observational and self-reported; no outcome measure. \\ \hline
+4 & Systematic review and meta-analysis of AI-based conversational agents for mental health \cite{li2023meta} & H. Li, R. Zhang, Y.-C. Lee, R. E. Kraut, D. C. Mohr & 2023 & Systematic review and meta-analysis of controlled trials of conversational agents. & Reductions in depression and distress; larger effects for generative agents. & Heterogeneous studies; short follow-up. \\ \hline
+5 & Randomized trial of a generative AI chatbot for mental health treatment \cite{heinz2025} & M. V. Heinz et al. & 2025 & Randomised trial of a fine tuned generative therapy chatbot with 210 adults over four weeks. & Clinically meaningful symptom reduction; alliance comparable to therapy. & Relied on clinicians monitoring outputs; single model; short trial. \\ \hline
+6 & Retrieval-augmented generation for knowledge-intensive NLP tasks \cite{lewis2020} & P. Lewis et al. & 2020 & Combines a dense passage retriever with a sequence to sequence generator. & Grounded, updatable knowledge; strong question answering results. & Retrieval errors propagate; not designed for counselling. \\ \hline
+7 & Self-Refine: iterative refinement with self-feedback \cite{madaan2023} & A. Madaan et al. & 2023 & A model drafts an output, critiques it and refines it iteratively. & Consistent quality gains across many tasks without training. & Extra model calls; critique by the same model can share its blind spots. \\ \hline
+8 & Judging LLM-as-a-judge with MT-Bench and Chatbot Arena \cite{zheng2023} & L. Zheng et al. & 2023 & Compares strong model judgements of answers with human preferences. & Model judges agree with humans over 80 percent of the time. & Position, verbosity and self-preference biases. \\ \hline
+9 & Human-AI collaboration enables more empathic conversations in peer support \cite{sharma2023} & A. Sharma, I. W. Lin, A. S. Miner, D. C. Atkins, T. Althoff & 2023 & Randomised trial in which model feedback helped peer supporters rewrite responses. & Clearly more empathic responses with AI feedback. & Peer support setting, not clinical triage. \\ \hline
+10 & Evaluation of alignment between LLMs and expert clinicians in suicide risk assessment \cite{mcbain2025} & R. K. McBain et al. & 2025 & Compares model judgements of suicide related responses with expert clinicians. & Models agree with clinicians at very low and very high risk. & Inconsistent at intermediate risk levels. \\ \hline
+11 & Performance of mental health chatbot agents in detecting and managing suicidal ideation \cite{pichowicz2025} & W. Pichowicz, M. Kotas, P. Piotrowski & 2025 & Tests publicly available chatbot agents with escalating suicidal scenarios. & Systematic, reproducible safety evaluation. & Many agents failed to escalate appropriately. \\ \hline
+12 & Expressing stigma and inappropriate responses prevents LLMs from safely replacing providers \cite{moore2025} & J. Moore et al. & 2025 & Evaluates language models against clinical guidelines for therapy. & Identifies concrete failure modes in crisis responses. & Shows models cannot safely replace providers. \\ \hline
+13 & On the privacy of mental health apps: an empirical investigation \cite{iwaya2023} & L. H. Iwaya, M. A. Babar, A. Rashid, C. Wijayarathna & 2023 & Static, dynamic and policy analysis of mental health apps. & Practical privacy guidance for developers. & Widespread privacy weaknesses found in existing apps. \\ \hline
+14 & Patients see potential, but prefer humans in the loop \cite{lee2025} & H. S. Lee et al. & 2025 & Study of patient attitudes towards conversational agents in mental health. & Clear evidence of patient expectations. & Patients prefer clinician involvement over autonomous agents. \\ \hline
+15 & Development and evaluation of an LLM-based suicide intervention chatbot \cite{cui2025} & X. Cui, Y. Gu, H. Fang, T. Zhu & 2025 & Builds and evaluates a dedicated suicide intervention chatbot on a language model. & Shows feasibility of LLM based crisis support. & Single model design without deterministic safeguards. \\ \hline
 \end{longtable}
 }
 
-\section{Research Gap}
-Despite these advances, several gaps remain in the design of safe mental health companions:
+\section{Research Gap}\label{s:2.2}
+Despite these advances, important gaps remain in the design of safe mental health companions:
 \begin{enumerate}[label=\arabic*., leftmargin=*]
-\item \textbf{No deterministic safety floor.} Existing generative companions let one model decide whether a person is in danger; no surveyed system guarantees escalation of imminent risk independently of the model.
-\item \textbf{No graduated response to suicidal ideation.} Systems either ignore ideation or escalate abruptly; none engage the person first and escalate on repetition or imminence.
-\item \textbf{Grounding and review are not combined.} Retrieval grounding and critique of drafts exist separately but are rarely applied together to every reply.
+\item \textbf{No deterministic safety floor.} Existing generative companions let one model decide whether a person is in danger; no surveyed system escalates imminent risk independently of the model.
+\item \textbf{Grounding and review are not combined.} Retrieval grounding and critique of drafts exist separately but are rarely applied together to the replies of a mental health companion.
 \item \textbf{No clinician context at handoff.} No surveyed system passes the clinician a concise summary of the person's background, conversation and risk.
-\item \textbf{Limited transparency and consent.} Few systems show which components acted on a message, and data sharing is seldom controlled by explicit, revocable consent with an audit trail.
 \end{enumerate}

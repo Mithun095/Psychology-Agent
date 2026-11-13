@@ -1,61 +1,47 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
-\tikzset{mb/.style={box=#1, text width=3.0cm, inner sep=2pt}, mb/.default=inf, mod/.style={layer=#1, inner sep=6pt}}
+\tikzset{lbl/.append style={font=\footnotesize}, b/.style={box=#1, text width=2.3cm, minimum height=0.95cm}, b/.default=inf,
+ hb/.style={box=m4, text width=3.2cm, minimum height=0.95cm}, mod/.style={layer=#1, inner sep=6pt},
+ io/.style={draw=black!70, fill=black!4, align=center, font=\footnotesize, minimum height=0.7cm, text width=3.4cm}}
 \begin{document}\begin{tikzpicture}
-\def\xa{0}\def\xb{4.5}\def\xc{9.0}
-% top row
-\node[mb] (client) at (\xa,0) {Web chat interface\\(text and voice)};
-\node[mb] (api) at (\xb,0) {Application server\\(auth, turn lock)};
-\node[mb] (clin) at (\xc,0) {Clinician dashboard\\(Queue, History, calls)};
-\draw[arr] ([yshift=4pt]client.east) -- node[lbl, above]{message} ([yshift=4pt]api.west);
-\draw[arr] ([yshift=-4pt]api.west) -- node[lbl, below]{reply, stream} ([yshift=-4pt]client.west -| client.east);
+% main lane (left), handoff lane (right)
+\node[io] (msg) at (3,0) {Member message};
+\node[box, text width=3.4cm] (kw) at (3,-1.2) {Keyword safety check\\(rules, no AI)};
 % Module 1
-\node[mb=m1] (kw) at (\xa,-2.4) {Keyword safety net};
-\node[mb=m1] (safe) at (\xa,-3.3) {Safety screener};
-\node[mb=m1] (sig) at (\xa,-4.2) {Signals analyser};
-\node[mb=m1] (guard) at (\xa,-5.1) {Scope guardrail with\\injection floor};
-\node[lt=m1, above=2pt] (tM1) at (kw.north) {Module 1: Parallel Analysis};
-\node[mod=m1, fit=(tM1)(kw)(guard)] (M1) {};
+\node[b=m1] (s1) at (0,-3.0) {Safety\\screener};
+\node[b=m1] (s2) at (3,-3.0) {Mood \& intent\\analyser};
+\node[b=m1] (s3) at (6,-3.0) {Scope\\guardrail};
+\node[lt=m1, above=2pt] (t1) at (s2.north) {Module 1: Parallel analysis};
+\node[mod=m1, fit=(t1)(s1)(s3)] (M1) {};
 % Module 2
-\node[mb=m2] (floor) at (\xb,-2.85) {Deterministic safety floor};
-\node[mb=m2] (grad) at (\xb,-3.75) {Graduated policy,\\angry rebuff rule};
-\node[mb=m2] (tri) at (\xb,-4.65) {Triage reasoning agent};
-\node[lt=m2, above=2pt] (tM2) at (floor.north) {Module 2: Triage Engine};
-\node[mod=m2, fit=(tM2)(floor)(tri)] (M2) {};
+\node[box=m2, text width=3.0cm, minimum height=0.95cm] (fl) at (1.2,-5.2) {Safety rules\\(set the minimum)};
+\node[box=m2, text width=3.0cm, minimum height=0.95cm] (ta) at (4.8,-5.2) {Triage agent\\(can only raise care)};
+\draw[arr] (fl) -- (ta);
+\node[lt=m2, above=2pt] (t2) at ($(fl.north)!0.5!(ta.north)$) {Module 2: Triage};
+\node[mod=m2, fit=(t2)(fl)(ta)(s1.west|-fl)(s3.east|-ta)] (M2) {};
 % Module 3
-\node[mb=m3] (ret) at (\xc,-2.4) {Hybrid retrieval};
-\node[mb=m3] (mem) at (\xc,-3.3) {Memory and care notes};
-\node[mb=m3] (comp) at (\xc,-4.2) {Composer or fast\\composer (streams)};
-\node[mb=m3] (crit) at (\xc,-5.1) {Reply critic and\\deterministic care lines};
-\node[lt=m3, above=2pt] (tM3) at (ret.north) {Module 3: Composition and Review};
-\node[mod=m3, fit=(tM3)(ret)(crit)] (M3) {};
+\node[b=m3] (r1) at (0,-7.4) {Knowledge\\retrieval};
+\node[b=m3] (r2) at (3,-7.4) {Reply\\composer};
+\node[b=m3] (r3) at (6,-7.4) {Reply\\reviewer};
+\draw[arr] (r1) -- (r2); \draw[arr] (r2) -- (r3);
+\draw[arr] (r3.south) to[out=-150, in=-30] node[lbl, below]{rewrites if needed} (r2.south);
+\node[lt=m3, above=2pt] (t3) at (r2.north) {Module 3: Reply};
+\coordinate (lo) at (3,-8.55);
+\node[mod=m3, fit=(t3)(r1)(r3)(lo)] (M3) {};
+\node[io] (out) at (3,-9.9) {Reply to member};
 % Module 4
-\node[mb=m4] (consent) at (\xa,-6.9) {Consent gate\\and audit log};
-\node[mb=m4] (queue) at (\xb,-6.9) {Priority escalation queue};
-\node[mb=m4] (take) at (\xc,-6.9) {Live takeover: voice or\\video call, care notes};
-\node[mb=m4] (brief) at (\xa,-7.9) {Referral brief};
-\node[box=m4, text width=7.4cm, inner sep=2pt] (lad) at ($(\xb,-7.9)!0.5!(\xc,-7.9)$) {Acknowledgement ladder: dashboard, push and email alerts, re-alerts, helpline fallback};
-\draw[arr] (queue) -- (queue |- lad.north);
-\node[lt=m4, below=2pt] (tM4) at (lad.south -| queue.south) {Module 4: Clinician Handoff};
-\node[mod=m4, fit=(consent)(take)(brief)(lad)(tM4)] (M4) {};
-% Infrastructure
-\node[mb] (pool) at (\xa,-10.0) {1. Multi-key inference pool};
-\node[mb] (db) at (\xb,-10.0) {2. Database};
-\node[mb] (vec) at (\xc,-10.0) {3. Vector store};
-\node[lt=inf, below=2pt] (tINF) at (pool.south -| db.south) {Infrastructure};
-\node[mod=inf, fit=(tINF)(pool)(vec)] (INF) {};
+\node[hb] (q) at (11,-3.0) {Priority queue\\+ referral brief};
+\node[hb] (al) at (11,-5.2) {Alerts to clinicians\\(dashboard, push, email)};
+\node[hb] (tk) at (11,-7.4) {Clinician takes over chat, calls, notes for Aria};
+\draw[arr] (q) -- node[lbl, right]{high or medium} (al); \draw[arr] (al) -- (tk);
+\node[lt=m4, above=2pt] (t4) at (q.north) {Module 4: Human handoff};
+\node[mod=m4, fit=(t4)(q)(tk)] (M4) {};
 % flow
-\coordinate (bend) at ([yshift=-0.55cm]api.south);
-\draw[arr] ([xshift=-0.6cm]api.south) -- ([xshift=-0.6cm]bend) -| (M1.north);
-\draw[arr] (M1.east |- M2.west) -- (M2.west);
-\draw[arr] (M2.east) -- (M2.east -| M3.west);
-\draw[arr] ([xshift=-0.9cm]M3.north) -- ([xshift=-0.9cm]M3.north |- 0,-0.8) -| node[lbl, pos=0.25, below]{reply} ([xshift=0.6cm]api.south);
-\draw[arr] (M2.south) -- node[lbl, right]{flag or escalate} (queue.north);
-\draw[arr] (take.north) -- node[lbl, right]{care notes} (M3.south -| take.north);
-\draw[dsh] (lad.east) -- ++(1.2,0) |- node[lbl, pos=0.25, right]{alerts} (clin.east);
-\draw[dsh] (M1.west) -- ++(-0.55,0) |- node[lbl, pos=0.25, left, align=right]{live\\progress} (client.west);
-% keyword fast path: from the message straight to the queue
-\coordinate (mid) at ($(client.east)!0.5!(api.west)$); \coordinate (fp) at (mid |- bend);
-\draw[arr, draw=m4, line width=0.9pt, preaction={draw=white, line width=3pt}] (fp) -- (fp |- queue.west) -- (queue.west);
-\fill[m4] (fp) circle (1.6pt);
-\node[lbl, text=m4, anchor=north west, font=\footnotesize] at ($(fp)+(0.12,-0.14)$) {keyword fast path, no LLM};
+\draw[arr] (msg) -- (kw);
+\draw[arr] (kw) -- (M1.north);
+\draw[arr] (M1) -- (M2);
+\draw[arr] (M2) -- (M3);
+\draw[arr] (M3) -- (out);
+\draw[arr] (kw.east) -| node[lbl, pos=0.3, above]{urgent risk only} (M4.north);
+\draw[arr] (M2.east) -- ++(0.7,0) |- node[lbl, pos=0.25, align=center]{flag or\\escalate} (M4.west|-q);
+\draw[arr] (M4.west|-tk) -- node[lbl, above, align=center]{notes\\for Aria} (M3.east|-tk);
 \end{tikzpicture}\end{document}

@@ -1,34 +1,21 @@
 \documentclass[tikz,border=4pt]{standalone}\input{style}
-\tikzset{ev/.style={box=#1, text width=2.45cm, anchor=south, inner sep=2pt}, ev/.default=m1,
- tk/.style={draw=black!70, line width=0.65pt}, lane/.style={font=\footnotesize\bfseries, anchor=west}}
+\tikzset{st/.style={box=#1, text width=2.9cm, minimum height=1.55cm, anchor=south}, st/.default=m1,
+ tk/.style={draw=black!70, line width=0.65pt}}
 \begin{document}\begin{tikzpicture}
-% time positions (schematic, not to scale)
-\def\ta{0}\def\tb{2.8}\def\tc{5.6}\def\td{7.7}\def\te{9.5}\def\tf{11.85}
-\node[lane] at (-1.35,3.05) {High priority ladder (server sweeper, checks every 5 s)};
-% axis with a break before 1800 s
-\draw[tk] (-0.4,0) -- (10.55,0);
-\draw[tk] (10.85,0) -- (13.5,0);
-\draw[tk] (10.45,-0.15) -- (10.65,0.15) (10.75,-0.15) -- (10.95,0.15);
-\draw[arr] (13.5,0) -- (13.9,0);
-\node[font=\scriptsize, anchor=north west, align=left] at (12.5,-0.08) {seconds\\(not to scale)};
-\foreach \x/\t in {\ta/0, \tb/60, \tc/180, \td/300, \te/420, \tf/1800} {
-  \draw[tk] (\x,-0.1) -- (\x,0.1); \node[font=\scriptsize, below] at (\x,-0.1) {\t};}
-% ladder steps
-\node[ev] (s0) at (\ta,0.75) {Alert on-call clinicians: dashboard, web push, email};
-\node[ev] (s1) at (\tb,0.75) {Add busy clinicians and admins};
-\node[ev=m2] (s2) at (\tc,0.75) {Helpline fallback shown to the member; SLA breached};
-\node[ev] (s3) at ($(\td,0.75)!0.5!(\te,0.75)$) {Re-alert everyone every 120 s};
-\node[ev=inf] (s4) at (\tf,0.75) {Still unclaimed: expired, counted as missed};
-\foreach \n/\x in {s0/\ta, s1/\tb, s2/\tc, s4/\tf} \draw[dsh, -] (\x,0.1) -- (\n.south -| \x,0);
-\draw[dsh, -] (\td,0.1) -- (s3.south -| \td,0); \draw[dsh, -] (\te,0.1) -- (s3.south -| \te,0);
-% clinician response lane
-\node[lane] at (-1.35,-1.05) {Clinician response, at any step};
-\node[box=m4, text width=2.6cm] (ack) at (0.35,-2.0) {Presses ``I'm on it'' (acknowledge)};
-\node[box=m4, text width=3.3cm] (win) at (4.55,-2.0) {Member sees the counsellor's name; 180 s to claim};
-\node[box=m3, text width=3.6cm] (clm) at (9.45,-2.0) {Claim = take over (also counts as acknowledge): member sees counsellor joined; ladder stops};
-\node[box=inf, text width=3.3cm] (res) at (4.55,-3.75) {Ladder resumes: everyone alerted again, then every 120 s};
-\draw[arr] (ack) -- (win);
-\draw[arr] (win) -- node[lbl, above]{claim} (clm);
-\draw[arr] (win) -- node[lbl, right]{no claim within 180 s} (res);
-\node[font=\scriptsize, text=black!65, anchor=west, align=left] at (7.3,-3.75) {Nobody on call at 0 s: busy\\clinicians, admins and the\\fallback are reached at once.};
+\def\xa{0}\def\xb{3.75}\def\xc{7.5}\def\xd{11.25}
+\node[font=\footnotesize\bfseries, anchor=west] at (-1.6,2.55) {High-priority escalation: who is alerted, and when};
+% time axis (not to scale)
+\draw[arr] (-1.6,0) -- (13.0,0);
+\node[font=\footnotesize, anchor=north east] at (13.0,-0.12) {time};
+\foreach \x/\t in {\xa/0 s, \xb/60 s, \xc/180 s, \xd/30 min} {
+  \fill[black!70] (\x,0) circle (2pt); \node[font=\footnotesize\bfseries, below=3pt] at (\x,0) {\t};}
+\node[st] (s1) at (\xa,0.45) {\textbf{1.} Alert \mbox{on-call} clinicians\\(dashboard, push, email)};
+\node[st] (s2) at (\xb,0.45) {\textbf{2.} Also alert busy clinicians and admins};
+\node[st=m2] (s3) at (\xc,0.45) {\textbf{3.} Member is shown helplines; alerts repeat every 2 min};
+\node[st=inf] (s4) at (\xd,0.45) {\textbf{4.} Still unclaimed: recorded as missed, alerts stop};
+\foreach \n/\x in {s1/\xa, s2/\xb, s3/\xc, s4/\xd} \draw[dsh, -] (\x,0.05) -- (\n.south);
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+% stop condition
+\node[box=m3, text width=12.4cm, anchor=north] (stop) at (5.6,-0.95) {Any time before 30 min: a clinician \textbf{takes the chat} $\rightarrow$ joins the member's chat, and the ladder stops};
+\node[font=\footnotesize, text=black!70, anchor=north, text width=12.6cm, align=center] at (stop.south) {If no clinician is on call at 0 s, busy clinicians, admins and the helplines are reached at once.};
 \end{tikzpicture}\end{document}

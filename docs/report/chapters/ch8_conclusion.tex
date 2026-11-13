@@ -1,20 +1,16 @@
-\chapter{Conclusion and Next Work}
+\chapter{Conclusion and Next Work}\label{ch:8}
 
-\section{Conclusion}
-This project developed Psychology Agent, a multi-agent mental wellness companion that offers a safe first level of support before a human clinician. Instead of trusting one large language model with every decision, the system divides the work among specialised agents: parallel analysis of risk, mood and scope, a triage engine that combines a deterministic safety floor with a reasoning agent that may only raise care, grounded composition of replies, and a second agent that reviews composed replies before they are sent. Suicidal ideation is met with graduated care that engages the member on a first mention and escalates on a second mention or on any sign of imminent danger.
+\section{Conclusion}\label{s:8.1}
+This project developed Psychology Agent, a multi-agent mental wellness companion that offers a safe first level of support before a human clinician. Instead of trusting one language model with every decision, the system divides the work among specialised agents: parallel analysis of risk, mood and scope, a triage engine whose deterministic safety floor a reasoning agent can only raise, grounded composition of replies and a second agent that reviews them. Suicidal ideation receives graduated care that engages the member on a first mention and escalates on a second mention or on any sign of imminent danger.
 
-The central contribution is a persistent path to a human. For explicit statements of risk, a deterministic keyword path raises the alert before any model is called, and an acknowledgement ladder keeps alerting clinicians, widening the circle over time and showing the member helplines if nobody responds within three minutes. The clinician receives a referral brief with the escalation and, once they join, can take over the conversation, talk with the member by voice or video call and leave care notes that the companion uses afterwards. On a local deployment, explicit crisis alerts reached the on-call clinician's dashboard in all 200 trials with a median of 20 ms, and in simulation the ladder reduced unacknowledged escalations from 29.3 percent to 0.05 percent for a typical team. The project shows that specialised agents, deterministic safety rules and human oversight can be combined into a responsive and transparent companion designed to serve as a step before professional care, a role that clinical evaluation must now confirm.
+When a member is at risk, the system makes sure a human responds: explicit statements of risk raise an alert before any model is called, and an alert ladder keeps notifying clinicians while the member is shown helplines. The clinician receives a summary, can take over the conversation, talk with the member by voice or video call and leave notes that Aria uses afterwards. In evaluation, every crisis alert reached the on-call clinician, 99.95 percent of simulated escalations were acknowledged within 30 minutes, and all safety scenarios and automated tests passed. The project shows that specialised agents, deterministic safety rules and human oversight can be combined into a responsive and transparent companion that serves as a step before professional care.
 
-\section{Next Work}
+\section{Next Work}\label{s:8.2}
 \begin{itemize}
-\item \textbf{Clinical and expert evaluation}\\
-Conversation quality and crisis handling have so far been checked with developer-written scenarios. Rating by qualified clinicians on frozen, held-out scenario sets, followed by a supervised study with real members and clinicians, is needed to confirm therapeutic benefit and the appropriateness of the graduated policy.
-\item \textbf{Reliable calls on every network}\\
-Calls currently connect through public STUN servers only. Adding a TURN relay would let calls succeed behind strict firewalls, and a microphone picker and a mid-call switch from voice to video would make them easier to use.
-\item \textbf{Local analysis models}\\
-Daily token limits of the hosted inference service constrained evaluation and sustained use. Running smaller analysis models locally would remove this dependency, reduce cost and keep sensitive text on the server.
-\item \textbf{Richer voice and language support}\\
-Expressive speech can be extended to more voices, and support for Indian languages beyond the current Hinglish safety patterns would make the companion accessible to many more people.
+\item \textbf{Clinical review}\\
+Rating of conversations by qualified clinicians, followed by a supervised study with real members, would confirm the therapeutic benefit and the appropriateness of the graduated escalation policy.
+\item \textbf{Multilingual support}\\
+Extending conversation and voice to Indian languages such as Hindi and Kannada, beyond the current Hinglish safety patterns, would make the companion accessible to many more people.
 \item \textbf{Integration with health records}\\
 Connecting the consent based handoff to electronic health records would let clinicians continue care seamlessly when a member moves from the companion to professional treatment.
 \end{itemize}

@@ -1,0 +1,11 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\definecolor{m1}{HTML}{2A78D6}\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[ybar, bar width=26pt, width=9cm, height=6cm, ymin=0, ymax=100, ytick={0,20,...,100}, clip=false, enlarge x limits=0.25,
+  symbolic x coords={a,b,c}, xtick=data, xticklabels={2 clinicians, 4 clinicians, 8 clinicians},
+  ylabel={Escalations acknowledged within 30 min (\%)}, font=\footnotesize, axis line style={ink!60}, ymajorgrids, major grid style={grid},
+  axis x line*=bottom, axis y line*=left, tick style={ink!60}, xtick style={draw=none},
+  nodes near coords, point meta=explicit symbolic, nodes near coords style={font=\footnotesize, text=ink}]
+\addplot[fill=m1, draw=none] coordinates {(a,93.94)[93.9] (b,99.95)[99.95] (c,100.0)[100.0]};
+\end{axis}\end{tikzpicture}\end{document}

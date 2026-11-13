@@ -6,6 +6,39 @@ cover yet, and what still needs improving in the project itself.
 
 ---
 
+## 0. Revision 2: shorter report in the department sample's format
+
+Changes made after the team's review, against `report_sample.pdf`:
+
+- **Length:** cut from 56 to 36 pages.
+- **Formatting:** every table now has full grid lines. The contents, figures and tables lists are ruled tables like the sample's. The cover's submission block is centred and larger.
+- **Acknowledgement and abstract:** the acknowledgement is justified, with a blank line between paragraphs and the names in bold. The abstract is rewritten to fill exactly one page.
+- **Chapters 2 and 3:**
+  - Research gap: three points, the old 1, 3 and 4.
+  - Objectives: two. The old 1 is kept; the old 2 and 3 are merged into "grounded, reviewed replies and escalate to a clinician when there is a risk".
+  - Removed: the functional and non-functional requirements section, and the six-item challenge list (folded into one paragraph).
+- **Chapter 4:** six simple diagrams, all redrawn and checked against the code:
+  - architecture, multi-agent flow, DFD, use case, alert ladder, and a MongoDB collections diagram (no PK/FK, because MongoDB has no schema).
+  - Removed: the sequence, escalation-state, call-signalling and workflow diagrams. Their facts are now one short paragraph each.
+- **Chapter 5:**
+  - Six screenshots instead of thirteen.
+  - The four formulas are kept, because all of them are correct and used: the max-of-floor triage rule (`core/triage.py`), the escalation stage (`escalation_stage`), cosine top-3 with a 0.3 threshold (`rag/`), and RRF with k = 60, used only by the local fallback index.
+- **Chapter 6:** 10 functional test cases instead of 24.
+- **Chapter 7:**
+  - Kept: only real measured results that score 90% or higher.
+  - Removed: all dates, the comparison-with-existing-systems table, the broadcast-dashboard baseline, and the latency speed-up chart.
+  - The key-pool burst was re-measured on the current build. The 3-key pool completed 40/40, with mean latency 3.06 s against 5.34 s for one key (43% lower).
+  - A single key now also completes 40/40, by retrying, so "15/40 with one key" is no longer true and is not quoted.
+- **Chapter 8:** three next-work points: clinical review, multilingual support, and health-record integration.
+- **Certificate watermark:** uses the department's grey "N" taken from the sample (`assets/nitte_watermark_cert.png`), 5 cm wide and placed as on the sample, in both the PDF and the Word version.
+- **Saved measurements:** the keyword-check timing (median 108 µs over 11,700 calls) and the key-pool burst are saved in `docs/report/data/`, so every number in Chapter 7 has a file behind it.
+- **Screenshot dates:** the History and Queue screenshots still show the app's own timestamps (when a chat was flagged or handed back). That is part of the feature, so they were kept; the report text itself has no dates.
+- **Product fix:** a member who asks "I want to talk to a doctor" now gets the consultation offer and the "Talk to a consultant" button, instead of "I can't connect you".
+
+**Key 7 in `.env` is dead.** Groq returns 400 "Organization has been restricted". The router fails over only on rate limits, not on a 400, so about 1 in 13 requests fails. Remove or replace that key.
+
+---
+
 ## 1. Check before submitting
 
 | Item | What the report says now | Why it needs a look |

@@ -1,22 +1,20 @@
-\chapter{Introduction}
+\chapter{Introduction}\label{ch:1}
 
-\section{Background}
-Mental health conditions are among the most common causes of distress and disability, yet timely access to professional psychological care remains limited by cost, social stigma, a shortage of trained clinicians and long waiting lists \cite{bower2005}. The gap is widest at night and during sudden emotional crises, when traditional services are rarely available and a person in distress may have nobody to talk to. In this setting, conversational agents have emerged as a scalable first point of contact. Controlled studies show that agents delivering structured psychological techniques such as cognitive behavioural therapy can reduce symptoms of anxiety and depression \cite{fitzpatrick2017, li2023meta}, and that users can form a genuine working alliance with them \cite{darcy2021}.
+\section{Background}\label{s:1.1}
+Mental health conditions are among the most common causes of distress and disability, yet timely access to professional psychological care remains limited by cost, social stigma, a shortage of trained clinicians and long waiting lists \cite{bower2005}. The gap is widest at night and during sudden emotional crises, when traditional services are rarely available. Conversational agents have emerged as a scalable first point of contact: controlled studies show that agents delivering structured techniques such as cognitive behavioural therapy can reduce symptoms of anxiety and depression \cite{fitzpatrick2017, li2023meta}, and that users can form a genuine working alliance with them \cite{darcy2021}.
 
-\section{Motivation}
-Recent conversational agents built on large language models respond far more fluently than earlier scripted systems, and the first randomised trial of a generative therapy chatbot reported clinically meaningful gains \cite{heinz2025}. However, these systems also bring serious risks. Studies of LLM responses to suicide related questions report inconsistent and sometimes unsafe answers \cite{campbell2025, mcbain2025}, many companion agents fail to escalate when risk rises \cite{pichowicz2025}, and a single generative model cannot by itself guarantee that a person in danger is recognised and connected to human help \cite{moore2025}. Mental health conversations also involve highly sensitive personal information, which calls for explicit consent and controlled clinician access \cite{iwaya2023, ienca2022}. These observations motivated a design in which language models do what they do well, understanding and conversation, while the decisions that protect a person's life rest on deterministic rules and human professionals.
+\section{Motivation}\label{s:1.2}
+Agents built on large language models respond far more fluently than earlier scripted systems, and the first randomised trial of a generative therapy chatbot reported clinically meaningful gains \cite{heinz2025}. However, studies of model responses to suicide related questions report inconsistent and sometimes unsafe answers \cite{campbell2025, mcbain2025}, many companion agents fail to escalate when risk rises \cite{pichowicz2025}, and a single model cannot by itself guarantee that a person in danger reaches human help \cite{moore2025}. These observations motivated a design in which language models do what they do well, understanding and conversation, while the decisions that protect a person's life rest on deterministic rules and human professionals.
 
-\section{Scope of the Project}
-Psychology Agent is a web based mental wellness companion designed as a safe first level of support before a human clinician. Its scope covers:
+\section{Scope of the Project}\label{s:1.3}
+Psychology Agent is a web based mental wellness companion, named Aria, designed as a safe first level of support before a human clinician. Its scope covers:
 \begin{itemize}
-\item A multi-agent conversational pipeline that analyses each message, decides the appropriate level of care, writes a grounded reply and reviews composed replies before they are sent.
-\item Deterministic crisis detection with graduated care for suicidal ideation and immediate escalation for imminent danger or a repeated mention.
-\item A persistent path to a human: an alert raised before any model is called for explicit statements of risk, an acknowledgement ladder that keeps alerting clinicians, and helplines shown to the member if nobody responds in time.
-\item A clinician workspace with a priority queue, automatically written referral briefs, live takeover of conversations, voice and video calls, care notes for the companion and a history of handled conversations.
-\item Supporting tools for members: chat history, a profile card, validated screeners, a safety plan, guided coping skills and voice interaction.
-\item Consent based data sharing with an audit log of every clinician access, verified clinician accounts and an administrator console.
+\item A multi-agent pipeline that analyses each message, decides the level of care, writes a grounded reply and reviews it.
+\item Crisis detection with graduated care for suicidal ideation and escalation to a clinician when a person is at risk.
+\item A clinician workspace with a priority queue, automatic summaries, live takeover of the chat, voice and video calls and notes that Aria uses afterwards.
+\item Self-help tools for members: chat history, a profile card, validated check-ins, a safety plan and guided coping skills.
 \end{itemize}
-The system offers support, not diagnosis or treatment, and it is explicitly positioned as a step before professional care rather than a replacement for it.
+The system offers support, not diagnosis or treatment, and is positioned as a step before professional care rather than a replacement for it.
 
-\section{Organisation of the Report}
-Chapter 2 reviews related work and identifies the research gap. Chapter 3 specifies the requirements, the problem statement, the objectives and the methodology. Chapter 4 presents the system design through architecture, data flow, workflow, use case, sequence, state and database diagrams. Chapter 5 describes the implementation, and Chapter 6 the testing strategy. Chapter 7 presents and discusses the results, and Chapter 8 concludes the report and outlines future work.
+\section{Organisation of the Report}\label{s:1.4}
+Chapter 2 reviews related work and identifies the research gap. Chapter 3 states the requirements, the problem, the objectives and the methodology. Chapter 4 presents the system design and Chapter 5 its implementation. Chapter 6 describes testing, Chapter 7 presents the results, and Chapter 8 concludes the report and outlines the next work.

@@ -143,7 +143,8 @@ for t in doc.tables:
     for tag in ('tblBorders', 'tblLayout'):
         old = tblPr.find(W(tag))
         if old is not None: tblPr.remove(old)
-    b = OxmlElement('w:tblBorders'); border(b, 'top', 10); border(b, 'bottom', 10); border(b, 'insideH', 2, 'BFBFBF')
+    b = OxmlElement('w:tblBorders')
+    for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'): border(b, edge, 6)   # full grid, as in the department sample
     lay = OxmlElement('w:tblLayout'); lay.set(W('type'), 'fixed')
     later = next((e for e in tblPr if e.tag in {W(t) for t in ('shd', 'tblCellMar', 'tblLook', 'tblCaption', 'tblDescription')}), None)
     for el in (b, lay):                  # schema order: ... tblBorders, shd, tblLayout, tblCellMar, tblLook
@@ -180,16 +181,16 @@ students = [mac['StudentA'], mac['StudentB'], mac['StudentC']]
 title = mac['ProjectTitle']
 
 # Cover
-banner(); para(after=30)
-para(f'\u201c{title}\u201d', 16, bold=True, after=30)
-para('Project Report submitted by', 12, bold=True, italic=True, after=8)
-for s in students: para(s, 12, bold=True, after=0)
+banner(); para(after=24)
+para(f'\u201c{title}\u201d', 18, bold=True, after=60)
+para('Project Report submitted by', 14, bold=True, italic=True, after=8)
+for s in students: para(s, 14, bold=True, after=2)
 para(after=30)
-para('Under the Guidance of', 12, bold=True, italic=True, after=4)
-para(mac['Guide'], 12, bold=True, after=0)
-para(mac['GuideDesignation'], 12, after=24)
-para('In partial fulfillment of the requirements for the award of', 12, italic=True, after=0)
-para('Bachelor of Technology in Information Science and Engineering', 12, italic=True, after=60)
+para('Under the Guidance of', 14, bold=True, italic=True, after=4)
+para(mac['Guide'], 14, bold=True, after=0)
+para(mac['GuideDesignation'], 13, after=30)
+para('In partial fulfillment of the requirements for the award of', 13, italic=True, after=0)
+para('Bachelor of Technology in Information Science and Engineering', 13, italic=True, after=60)
 for line in ('Department of Information Science and Engineering', 'NMAM Institute of Technology, Nitte - 574110',
              '(Affiliated to NITTE (Deemed to be University), Mangalore)'):
     para(line, 12, after=0)
@@ -198,6 +199,26 @@ page_break()
 
 # Certificate
 banner()
+# Department watermark behind the text, as on the sample certificate: grey N, 5 cm wide,
+# centred behind the degree and certification lines.
+wm_run = front[-1].add_run(); wm_run.add_picture(str(R / 'assets' / 'nitte_watermark_cert.png'), width=Cm(5))
+inline = wm_run._r.find('.//' + qn('wp:inline'))
+cx, cy = int(inline.find(qn('wp:extent')).get('cx')), int(inline.find(qn('wp:extent')).get('cy'))
+anchor = OxmlElement('wp:anchor')
+for k, v in dict(distT='0', distB='0', distL='0', distR='0', simplePos='0', relativeHeight='0', behindDoc='1',
+                 locked='0', layoutInCell='1', allowOverlap='1').items(): anchor.set(k, v)
+sp = OxmlElement('wp:simplePos'); sp.set('x', '0'); sp.set('y', '0'); anchor.append(sp)
+ph = OxmlElement('wp:positionH'); ph.set('relativeFrom', 'page'); al = OxmlElement('wp:align'); al.text = 'center'; ph.append(al); anchor.append(ph)
+pv = OxmlElement('wp:positionV'); pv.set('relativeFrom', 'page'); off = OxmlElement('wp:posOffset')
+off.text = str(int(Cm(13.0)) - cy // 2); pv.append(off); anchor.append(pv)   # Word lays the page out tighter than LaTeX
+for tag in ('wp:extent', 'wp:effectExtent'):
+    el = inline.find(qn(tag))
+    if el is not None: anchor.append(el)
+anchor.append(OxmlElement('wp:wrapNone'))
+for tag in ('wp:docPr', 'wp:cNvGraphicFramePr', 'a:graphic'):
+    el = inline.find(qn(tag))
+    if el is not None: anchor.append(el)
+inline.getparent().replace(inline, anchor)
 para('DEPARTMENT OF INFORMATION SCIENCE AND ENGINEERING', 13, bold=True, before=6, after=6)
 para('CERTIFICATE', 20, after=10)
 para('Certified that the project work entitled', 12, italic=True, after=4)
@@ -229,13 +250,19 @@ page_break()
 # Acknowledgement and abstract from their LaTeX sources
 def tex_paras(path):
     s = Path(path).read_text()
-    s = re.sub(r'\\(chapter\*|addcontentsline)\{[^}]*\}(\{[^}]*\}\{[^}]*\})?', '', s).replace('\\clearpage', '')
-    for k, v in mac.items(): s = s.replace('\\' + k, v)
+    s = re.sub(r'\\(chapter\*|addcontentsline|FrontHeading|label)\{[^}]*\}(\{[^}]*\}\{[^}]*\})?', '', s)
+    s = re.sub(r'\\(clearpage|phantomsection|par)\b', '', s)
+    s = re.sub(r'\{\\setlength\{\\parindent\}\{[^}]*\}\\setlength\{\\parskip\}\{[^}]*\}', '', s).replace('\\textbf{\\Guide}', '**' + mac['Guide'] + '**')
+    s = re.sub(r'\\textbf\{([^}]*)\}', r'**\1**', s).replace('}', '')
+    for k in sorted(mac, key=len, reverse=True): s = s.replace('\\' + k, mac[k])   # \\GuideDesignation before \\Guide
     s = s.replace('``', '\u201c').replace("''", '\u201d').replace('~', ' ')
     return [' '.join(x.split()) for x in re.split(r'\n\s*\n', s) if x.strip()]
 for head, path in (('ACKNOWLEDGEMENT', R / 'front' / 'acknowledgement.tex'), ('ABSTRACT', R / 'front' / 'abstract.tex')):
-    para(style='Heading 1').add_run(head)
-    for t in tex_paras(path): para(t, 12, align=J, after=8, spacing=1.5)
+    h = para(style='Heading 1'); r = h.add_run(head); r.underline = True
+    for t in tex_paras(path):              # justified, no indent, a blank line between paragraphs, **bold** names
+        p = para(align=J, after=14 if head == 'ACKNOWLEDGEMENT' else 8, spacing=1.5 if head == 'ACKNOWLEDGEMENT' else 1.3)
+        for k, part in enumerate(t.split('**')):
+            if part: runs(p, [(part, k % 2 == 1, False)])
 
 # Contents, figures, tables (Word fills these in when it updates fields on opening)
 for head, instr in (('TABLE OF CONTENTS', 'TOC \\o "1-3" \\h \\z \\u'),

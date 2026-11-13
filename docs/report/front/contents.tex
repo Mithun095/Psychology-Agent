@@ -1,0 +1,93 @@
+% Contents, figures and tables as ruled tables (department sample style). Page numbers come from labels.
+\newcommand{\TocRow}[3]{#1 & #2 & \pageref{#3} \\ \hline}
+\newcommand{\TocSec}[3]{ & \hspace{1.2em}#1\ \ #2 & \pageref{#3} \\ \hline}
+\clearpage
+\begin{center}{\Large\bfseries TABLE OF CONTENTS}\end{center}
+{\singlespacing\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|>{\centering\arraybackslash}p{1.5cm}|L{11.4cm}|>{\centering\arraybackslash}p{1.8cm}|}
+\hline
+\textbf{CH. NO.} & \textbf{TITLE} & \textbf{PAGE NO.} \\ \hline\endhead
+\TocRow{}{ABSTRACT}{abstract}
+\TocRow{}{LIST OF FIGURES}{lof}
+\TocRow{}{LIST OF TABLES}{lot}
+\TocRow{1.}{\textbf{INTRODUCTION}}{ch:1}
+\TocSec{1.1}{Background}{s:1.1}
+\TocSec{1.2}{Motivation}{s:1.2}
+\TocSec{1.3}{Scope of the Project}{s:1.3}
+\TocSec{1.4}{Organisation of the Report}{s:1.4}
+\TocRow{2.}{\textbf{RELATED WORK}}{ch:2}
+\TocSec{2.1}{Literature Survey}{s:2.1}
+\TocSec{2.2}{Research Gap}{s:2.2}
+\TocRow{3.}{\textbf{REQUIREMENTS SPECIFICATION AND PROBLEM STATEMENT}}{ch:3}
+\TocSec{3.1}{Software Requirements}{s:3.1}
+\TocSec{3.2}{Hardware Requirements}{s:3.2}
+\TocSec{3.3}{Problem Statement}{s:3.3}
+\TocSec{3.4}{Objectives}{s:3.4}
+\TocSec{3.5}{Methodology}{s:3.5}
+\TocRow{4.}{\textbf{SYSTEM DESIGN}}{ch:4}
+\TocSec{4.1}{System Architecture}{s:4.1}
+\TocSec{4.2}{Multi-Agent Architecture}{s:4.2}
+\TocSec{4.3}{Data Flow Diagram}{s:4.3}
+\TocSec{4.4}{Use Case Diagram}{s:4.4}
+\TocSec{4.5}{Escalation to a Clinician}{s:4.5}
+\TocSec{4.6}{Database Design}{s:4.6}
+\TocSec{4.7}{Summary}{s:4.7}
+\TocRow{5.}{\textbf{SYSTEM IMPLEMENTATION}}{ch:5}
+\TocSec{5.1}{System Implementation Details}{s:5.1}
+\TocSec{5.2}{User Interface}{s:5.2}
+\TocSec{5.3}{Summary}{s:5.3}
+\TocRow{6.}{\textbf{SYSTEM TESTING}}{ch:6}
+\TocSec{6.1}{Unit Testing}{s:6.1}
+\TocSec{6.2}{Integration Testing}{s:6.2}
+\TocSec{6.3}{Functional Testing}{s:6.3}
+\TocSec{6.4}{Performance Testing}{s:6.4}
+\TocSec{6.5}{Validation Testing}{s:6.5}
+\TocSec{6.6}{Summary}{s:6.6}
+\TocRow{7.}{\textbf{RESULTS AND DISCUSSION}}{ch:7}
+\TocSec{7.1}{Summary of Results}{s:7.1}
+\TocSec{7.2}{Crisis Alert Delivery}{s:7.2}
+\TocSec{7.3}{Reliability of the Human Handoff}{s:7.3}
+\TocSec{7.4}{Safety Behaviour and Correctness}{s:7.4}
+\TocSec{7.5}{Discussion}{s:7.5}
+\TocRow{8.}{\textbf{CONCLUSION AND NEXT WORK}}{ch:8}
+\TocSec{8.1}{Conclusion}{s:8.1}
+\TocSec{8.2}{Next Work}{s:8.2}
+\TocRow{}{\textbf{REFERENCES}}{refs}
+\end{longtable}}
+
+\clearpage
+\phantomsection\label{lof}
+\begin{center}{\Large\bfseries LIST OF FIGURES}\end{center}
+{\singlespacing\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|>{\centering\arraybackslash}p{2.2cm}|L{10.3cm}|>{\centering\arraybackslash}p{2.2cm}|}
+\hline
+\textbf{FIGURE NO.} & \textbf{FIGURE NAME} & \textbf{PAGE NO.} \\ \hline\endhead
+\ref{fig:layers} & System architecture & \pageref{fig:layers} \\ \hline
+\ref{fig:modules} & Multi-agent architecture & \pageref{fig:modules} \\ \hline
+\ref{fig:dfd} & Data flow diagram & \pageref{fig:dfd} \\ \hline
+\ref{fig:usecase} & Use case diagram & \pageref{fig:usecase} \\ \hline
+\ref{fig:ladder} & Escalation alert ladder & \pageref{fig:ladder} \\ \hline
+\ref{fig:db} & Database design & \pageref{fig:db} \\ \hline
+\ref{fig:ss-chat} & Chat screen with the agent panel & \pageref{fig:ss-chat} \\ \hline
+\ref{fig:ss-crisis} & Crisis escalation as seen by the member & \pageref{fig:ss-crisis} \\ \hline
+\ref{fig:ss-clin} & Clinician queue with summary and call controls & \pageref{fig:ss-clin} \\ \hline
+\ref{fig:ss-call} & Video call between member and clinician & \pageref{fig:ss-call} \\ \hline
+\ref{fig:ss-history} & Clinician history of handled conversations & \pageref{fig:ss-history} \\ \hline
+\ref{fig:ss-profile} & Member profile card & \pageref{fig:ss-profile} \\ \hline
+\end{longtable}}
+
+\clearpage
+\phantomsection\label{lot}
+\begin{center}{\Large\bfseries LIST OF TABLES}\end{center}
+{\singlespacing\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|>{\centering\arraybackslash}p{2.2cm}|L{10.3cm}|>{\centering\arraybackslash}p{2.2cm}|}
+\hline
+\textbf{TABLE NO.} & \textbf{TABLE NAME} & \textbf{PAGE NO.} \\ \hline\endhead
+\ref{tab:lit} & Literature survey & \pageref{tab:lit} \\ \hline
+\ref{tab:sw} & Software requirements & \pageref{tab:sw} \\ \hline
+\ref{tab:hw} & Hardware requirements & \pageref{tab:hw} \\ \hline
+\ref{tab:models} & Agents and the models they use & \pageref{tab:models} \\ \hline
+\ref{tab:tests} & Functional test cases & \pageref{tab:tests} \\ \hline
+\ref{tab:results} & Summary of results & \pageref{tab:results} \\ \hline
+\end{longtable}}
+\clearpage

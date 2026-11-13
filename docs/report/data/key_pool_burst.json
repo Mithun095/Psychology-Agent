@@ -1,0 +1,43 @@
+{
+ "single_key": {
+  "keys": 1,
+  "completed": 40,
+  "requests": 40,
+  "latency_s": {
+   "n": 40,
+   "mean": 5.343,
+   "p50": 4.471,
+   "min": 4.251,
+   "max": 10.93
+  },
+  "errors": {}
+ },
+ "pool3": {
+  "keys": 3,
+  "completed": 40,
+  "requests": 40,
+  "latency_s": {
+   "n": 40,
+   "mean": 3.059,
+   "p50": 2.986,
+   "min": 2.796,
+   "max": 3.743
+  },
+  "errors": {}
+ },
+ "pool_full": {
+  "keys": 13,
+  "completed": 37,
+  "requests": 40,
+  "latency_s": {
+   "n": 37,
+   "mean": 4.642,
+   "p50": 4.305,
+   "min": 3.685,
+   "max": 6.173
+  },
+  "errors": {
+   "BadRequestError": 3
+  }
+ }
+}
