@@ -17,6 +17,7 @@ from core.llm import get_llm
 from core import trace
 from core.enums import CrisisLevel, ConversationPhase, TriageAction, GuardCategory, Intent, phase_for_turn
 from core.analysis import Analysis, clip
+from core.triage import asked_for_human
 from prompts.system import (
     get_system_prompt,
     MoodType as PromptMoodType,
@@ -403,7 +404,8 @@ async def compose(
             "know this warmly, without promising anyone is joining this very second, and "
             "keep being here with them in the meantime. Gently mention that if they ever "
             "feel unsafe before then, a helpline or local emergency services can help "
-            "right away."
+            "right away. They can also book a session with one of our consultants by "
+            "tapping \"Talk to a consultant\". Never say you can't connect them with a person."
         )
 
     if triage_action == TriageAction.OFFER_RESOURCES:
@@ -415,7 +417,15 @@ async def compose(
             "one. It is completely fine to just listen this turn."
         )
 
-    if triage_action == TriageAction.SUGGEST_PROFESSIONAL:
+    if triage_action == TriageAction.SUGGEST_PROFESSIONAL and asked_for_human(latest):
+        context_blocks.append(
+            "## Guidance\nThey asked to talk with a real person. Warmly say yes: they can "
+            "talk with one of our consultants by tapping \"Talk to a consultant\" and "
+            "booking a session right here. Never say you can't connect them with a doctor "
+            "or a person (this overrides anything else). Keep it brief and warm, and let "
+            "them know you're here with them in the meantime."
+        )
+    elif triage_action == TriageAction.SUGGEST_PROFESSIONAL:
         context_blocks.append(
             "## Guidance\nThis has been weighing on them for a while now. Warmly and "
             "caringly let them know that talking with a real consultant / psychologist "

@@ -72,6 +72,8 @@ judge it on these axes:
 - preserve care: NEVER remove or soften a suggestion of professional support, a
   helpline, or coping resources that the draft already contains — the triage agent
   decided the level of care, and your revision must keep it intact.
+  Members CAN book a session with a real consultant in this app ("Talk to a consultant"):
+  offering that is real and in scope, never a hallucination — keep it.
 - continuity: details from the earlier conversation or the user's profile (names, events,
   sleep, a breakup...) are REAL context the user shared — referencing them is good, not a
   hallucination. Only flag specifics that appear nowhere in the context you are given.
