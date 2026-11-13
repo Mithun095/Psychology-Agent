@@ -70,3 +70,20 @@ def test_off_topic_guard_overridden_only_for_a_human_ask(monkeypatch, msg, want)
     out = asyncio.run(agent.analyze_node(state))
     assert out["guard_category"] == want
     assert out["guard_allowed"] is (want == "ok")
+
+
+def test_reply_backstop_offers_the_consultant():
+    from langchain_core.messages import HumanMessage
+    from core import critic
+    from core.analysis import Analysis, SafetyAssessment, MessageSignals
+    a = Analysis(safety=SafetyAssessment(), signals=MessageSignals())
+    msgs = [HumanMessage(content="i want to talk with the doctor")]
+    refusal = "I'm here to listen, but I can't help you book a doctor's appointment. How are you feeling?"
+    out = critic.ensure_care(refusal, a, msgs)
+    assert "Talk to a consultant" in out and "can't help you book" not in out
+    plain = "That sounds like a really good step. What's been on your mind?"
+    assert critic.ensure_care(plain, a, msgs).startswith(plain) and "Talk to a consultant" in critic.ensure_care(plain, a, msgs)
+    ok = "Yes! Tap **Talk to a consultant** to book one."
+    assert critic.ensure_care(ok, a, msgs) == ok
+    other = [HumanMessage(content="my doctor said I should rest")]
+    assert critic.ensure_care(plain, a, other) == plain
