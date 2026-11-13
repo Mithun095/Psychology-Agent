@@ -1,130 +1,71 @@
-\chapter{System Design}
+\chapter{System Design}\label{ch:4}
 
-\section{System Architecture}
-\begin{figure}[H]
+\section{System Architecture}\label{s:4.1}
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{diagrams/d_layers.pdf}
-\caption{Layered system architecture}\label{fig:layers}
+\includegraphics[width=0.85\textwidth]{diagrams/d_layers.pdf}
+\caption{System architecture}\label{fig:layers}
 \end{figure}
-The system follows a four layer architecture, shown in Fig.~\ref{fig:layers}.
-
-\noindent\textbf{1. Presentation Layer}
-\begin{itemize}
-\item \textbf{Member web app:} chat with the companion, continue past conversations, view the profile card, take screener check-ins, build a safety plan and practise coping skills.
-\item \textbf{Voice interface:} speech is transcribed and replies can be spoken aloud, with delivery adjusted to the member's mood.
-\item \textbf{Clinician workspace:} a priority queue of flagged conversations with referral briefs, live takeover, voice and video calls, care notes and a history of handled conversations.
-\item \textbf{Administrator console:} review of clinician applications, handoff metrics and unclaimed escalations.
-\end{itemize}
-\noindent\textbf{2. Application Layer}
-\begin{itemize}
-\item \textbf{Authentication and roles:} registered members, verified clinicians and administrators, each limited to their own pages, with single use tickets for WebSocket connections.
-\item \textbf{REST and WebSocket API:} carries chat turns, streams live agent progress and reply text, relays call signals and applies rate limits.
-\item \textbf{Handoff service:} a sweeper advances the acknowledgement ladder every five seconds and sends dashboard, device push and e-mail alerts.
-\item \textbf{Consent and audit:} clinicians see a member's profile card or conversations only with consent, a time limited share code or an active takeover, and every access is logged; the referral brief in the queue is visible to all verified clinicians.
-\end{itemize}
-\noindent\textbf{3. Intelligence Layer}
-\begin{itemize}
-\item \textbf{Multi-agent orchestration graph:} four modules process every turn in order, as described in Section~\ref{sec:modules}.
-\end{itemize}
-\noindent\textbf{4. Data and Infrastructure Layer}
-\begin{itemize}
-\item \textbf{Multi-key inference pool:} spreads model calls across several keys over shared keep-alive connections and fails over instantly on rate limits.
-\item \textbf{Database:} stores users, sessions, messages with their analysis, profile cards, escalations with their alert history, care notes, appointments, consents, credentials and audit logs.
-\item \textbf{Vector store:} holds the counselling corpus and each member's long-term memories as 384 dimensional embeddings.
-\end{itemize}
-
-\section{Multi-Agent Module Architecture}\label{sec:modules}
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{diagrams/d_modules.pdf}
-\caption{Multi-agent module architecture}\label{fig:modules}
-\end{figure}
-Fig.~\ref{fig:modules} shows the four modules of the intelligence layer.
-\begin{itemize}
-\item \textbf{Module 1, Parallel Analysis:} a keyword safety net, a safety screener, a signals analyser (mood, sarcasm, themes, intent) and a scope guardrail with a deterministic prompt injection floor run concurrently on each message other than a plain greeting.
-\item \textbf{Module 2, Triage Engine:} a deterministic safety floor, the graduated escalation policy and a triage reasoning agent decide one of four care actions: continue, offer resources, suggest a professional or immediate human handoff.
-\item \textbf{Module 3, Composition and Review:} hybrid retrieval, long-term memory and the clinician's care notes inform the response composer, a reply critic approves or revises the reply, and deterministic checks add any care line that is missing.
-\item \textbf{Module 4, Clinician Handoff:} the consent gate, the priority queue, the referral brief and the acknowledgement ladder connect the member to a clinician, who can then take over, call the member and leave care notes.
-\end{itemize}
-The keyword safety net also runs before the graph: when it alone shows that a turn must escalate, the alert is raised at once, without waiting for any model.
-
-\section{Data Flow Diagram}
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{diagrams/d_dfd.pdf}
-\caption{Data flow diagram (level 1)}\label{fig:dfd}
-\end{figure}
-The data flow diagram in Fig.~\ref{fig:dfd} shows how a message becomes a reply or a handoff.
+The system follows the four layer architecture shown in Fig.~\ref{fig:layers}.
 \begin{enumerate}[label=\arabic*.]
-\item \textbf{Analyse message (1.0):} the keyword safety net and the analysis agents screen the member's message and produce risk and signal estimates.
-\item \textbf{Decide level of care (2.0):} the triage process combines these estimates with the member's recent ideation mentions into a care action, or raises an escalation.
-\item \textbf{Compose and review reply (3.0):} the composer reads the conversation and its running summary (D1), the profile card (D2), counselling passages (D3) and the clinician's care notes (D5), and the reviewed reply is stored and returned to the member.
-\item \textbf{Hand off to clinician (4.0):} escalations and their alerts are recorded (D4), clinicians are alerted through the ladder with a referral brief, and access to the member's full card or conversations is checked against consent.
+\item \textbf{Presentation layer:} the member web app (chat by text or voice, past chats, profile card, check-ins, safety plan and coping skills), the clinician workspace (queue, takeover, calls and history) and the administrator console.
+\item \textbf{Application layer:} authentication with separate member, clinician and administrator roles, the REST and WebSocket API, call signalling, consent checks with an access log, and the service that sends clinician alerts.
+\item \textbf{Intelligence layer:} the multi-agent graph described in Section~\ref{s:4.2}.
+\item \textbf{Data layer:} the MongoDB database, the vector index holding the counselling knowledge base, and a pool of inference keys for the hosted language models.
 \end{enumerate}
 
-\section{Workflow of a Conversation Turn}
-\begin{figure}[H]
+\section{Multi-Agent Architecture}\label{s:4.2}
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{diagrams/d_workflow.pdf}
-\caption{Workflow of one conversation turn}\label{fig:workflow}
+\includegraphics[width=0.95\textwidth]{diagrams/d_modules.pdf}
+\caption{Multi-agent architecture}\label{fig:modules}
 \end{figure}
-Fig.~\ref{fig:workflow} shows the decisions taken for each message. The keyword safety net runs first and raises a high priority escalation at once when the message alone requires it. A plain greeting from a member with no recent risk takes a fast path with a single model call. Every other message is analysed in parallel; imminent danger, a second mention of suicidal ideation within seven days, or an angry rebuff right after a disclosure leads to the fixed crisis reply and a high priority escalation, while a first mention leads to gentle engagement and a quiet low priority flag. Light, benign turns are answered by a fast composer whose text is streamed as it is written; all other turns pass through triage, grounded composition and critic review before the reply and the agent trace are returned.
+Fig.~\ref{fig:modules} shows how a message moves through the agents.
+\begin{itemize}
+\item \textbf{Keyword safety check:} fixed rules look for explicit statements of risk, such as a plan or a method. When these alone show urgent risk, the clinician alert is raised at once, before any model is called; every message still goes on to the agents.
+\item \textbf{Module 1, Parallel analysis:} a safety screener rates risk, an analyser reads mood and intent, and a guardrail rejects misuse such as jailbreak attempts. The three run at the same time; plain greetings skip this step.
+\item \textbf{Module 2, Triage:} deterministic safety rules set a minimum level of care, and a triage agent may raise it but never lower it.
+\item \textbf{Module 3, Reply:} counselling passages are retrieved from the knowledge base, the composer writes the reply and a reviewer checks it for safety and empathy before it is sent.
+\item \textbf{Module 4, Human handoff:} escalations enter a priority queue with a summary written for the clinician, alerts go out until a clinician responds, and the clinician can then take over the chat, call the member and leave notes for Aria.
+\end{itemize}
 
-\section{Use Case Diagram}
-\begin{figure}[H]
+\section{Data Flow Diagram}\label{s:4.3}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{diagrams/d_dfd.pdf}
+\caption{Data flow diagram}\label{fig:dfd}
+\end{figure}
+Fig.~\ref{fig:dfd} shows how a member's message becomes a reply or a handoff.
+\begin{enumerate}[label=\arabic*.]
+\item \textbf{Analyse message (1.0):} the message is checked for risk, mood and intent.
+\item \textbf{Decide care (2.0):} the analysis and the member's recent history on the profile card decide the level of care.
+\item \textbf{Compose reply (3.0):} the reply is written from the conversation and the knowledge base, reviewed, saved and returned to the member.
+\item \textbf{Hand off to clinician (4.0):} when care must be escalated, an escalation is recorded and the clinician is alerted with a summary.
+\end{enumerate}
+
+\section{Use Case Diagram}\label{s:4.4}
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{diagrams/d_usecase.pdf}
 \caption{Use case diagram}\label{fig:usecase}
 \end{figure}
-Fig.~\ref{fig:usecase} shows the three actors. Members chat and manage past conversations, keep a profile card, take check-ins, build a safety plan, practise skills, book consultations, share data under consent and call the clinician who has joined them. Clinicians apply with a certificate, set their availability, review the priority queue, acknowledge and take over conversations, call members, leave care notes, review their history and confirm appointments. Administrators review clinician applications, follow handoff metrics and handle unclaimed escalations.
+Fig.~\ref{fig:usecase} shows the three actors. Members chat with Aria, revisit past chats, keep a profile card, take check-ins, build a safety plan, practise coping skills and book consultations. Clinicians review the queue and its summaries, take over chats, call members, leave notes for Aria, review their history and confirm appointments. Administrators verify clinician accounts and follow handoff metrics.
 
-\section{Sequence Diagram}
-\begin{figure}[H]
+\section{Escalation to a Clinician}\label{s:4.5}
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{diagrams/d_sequence.pdf}
-\caption{Sequence diagram of a conversation turn}\label{fig:sequence}
+\includegraphics[width=0.96\textwidth]{diagrams/d_ladder.pdf}
+\caption{Escalation alert ladder}\label{fig:ladder}
 \end{figure}
-Fig.~\ref{fig:sequence} shows the interaction between components during one turn. The socket is opened with a single use ticket and each member runs one turn at a time, so that two quick messages are counted in order. The server saves the message, runs the keyword check, then the agent graph, which streams live progress and, on benign turns, the reply text. Before saving the reply the server checks that no clinician has taken over in the meantime. When the turn is flagged, the server creates or raises a queue item, starts the alert ladder for a high priority item and attaches the referral brief. The profile card, the running summary and the chat title are updated in the background after the reply has been sent.
+Suicidal ideation receives graduated care. Mentions are counted per member over seven days: the first mention is met with gentle engagement that asks about safety, together with a low priority flag for clinicians, while a second mention or any sign of imminent danger escalates at high priority and Aria tells the member that a counsellor has been asked to join. A member who asks to talk to a person is offered a consultation. For every high priority escalation, the alert ladder in Fig.~\ref{fig:ladder} makes sure the alert is not missed: on-call clinicians are alerted at once, busy clinicians and administrators after one minute, and after three minutes the member is shown helplines while the alerts repeat every two minutes until a clinician takes over or the escalation expires after 30 minutes.
 
-\section{Graduated Escalation State Diagram}
-\begin{figure}[H]
+\section{Database Design}\label{s:4.6}
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{diagrams/d_states.pdf}
-\caption{Graduated escalation of suicidal ideation}\label{fig:states}
+\includegraphics[width=0.96\textwidth]{diagrams/d_database.pdf}
+\caption{Database design}\label{fig:db}
 \end{figure}
-Fig.~\ref{fig:states} shows how the response to suicidal ideation is graduated. Mentions are counted per member over a rolling window of seven days. The first mention leads to gentle engagement that asks about safety and names someone who can help, together with a low priority flag for clinicians. A second mention escalates fully: the member receives the crisis reply, which says that a counsellor has been asked to join, and the conversation enters the queue at high priority. Imminent danger, meaning a plan, a means, a timeline or a request for a method, escalates immediately from any state. An angry rebuff right after a disclosure in the same conversation also escalates.
+The data is stored in MongoDB, a document database, so collections have no fixed schema and documents refer to each other by id (Fig.~\ref{fig:db}). Users hold the account and its role; sessions and messages hold each conversation, with every reply storing its analysis; the profile card keeps a rolling summary, the mood trend and recent ideation mentions; escalations carry the clinician summary and alert history; and care notes, appointments and consents record clinician notes, bookings and data sharing.
 
-\section{Acknowledgement Ladder and Helpline Fallback}
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{diagrams/d_ladder.pdf}
-\caption{Acknowledgement ladder for a high priority escalation}\label{fig:ladder}
-\end{figure}
-Raising an escalation is not enough if nobody sees it. Fig.~\ref{fig:ladder} shows the acknowledgement ladder that follows every high priority item. Clinicians who are on call are alerted at once on the dashboard, by device push and by e-mail. After 60 seconds without acknowledgement, busy clinicians and administrators are alerted too. After 180 seconds the member is shown helplines and the local emergency number while the alerts repeat every two minutes, and an item still unclaimed after 30 minutes is recorded as missed. A clinician who presses ``I'm on it'' has three minutes to take over; otherwise everyone is alerted again and the alerts repeat every two minutes. Meanwhile the member sees whether a counsellor has been alerted, is on the way or has joined.
-
-\section{Counsellor Calls and Care Notes}
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.8\textwidth]{diagrams/d_call.pdf}
-\caption{Signalling of a voice or video call between member and clinician}\label{fig:call}
-\end{figure}
-Once a clinician has taken over a conversation, either side can start a voice or video call (Fig.~\ref{fig:call}). Call signals travel through the server, which relays them over the WebSocket each side already holds and accepts them only while that clinician holds the conversation; the audio and video then flow directly between the two browsers. After a call, the clinician can leave a typed or dictated note. The latest notes are given to the composer and the critic as private background, so that the companion can remind the member of the agreed next steps without revealing the clinician's impressions.
-
-\section{Database Design}
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{diagrams/d_database.pdf}
-\caption[Database design]{Database design (main collections). Every per-member collection references users.}\label{fig:db}
-\end{figure}
-The document database, shown in Fig.~\ref{fig:db}, stores users with their role and verification status, their sessions with titles and running summaries, and messages, with each agent message carrying its analysis (mood, risk level, risk stage and triage action). Profile cards hold the rolling summary, typed facts, the mood trend and the timestamps of ideation mentions. Escalations carry the referral brief and the full alert history of the ladder, care notes record what clinicians agreed with members, consents record who may access a member's data, and access logs record every such access, including calls.
-
-\section{Summary}
-The design separates presentation, application, intelligence and data concerns into clear layers, and divides the intelligence layer into four modules with distinct responsibilities. Key design decisions include:
-\begin{itemize}
-\item Deterministic safety rules that models can strengthen but never weaken, and an alert path for explicit statements of risk that needs no model at all.
-\item Parallel analysis, a greeting fast path and streamed replies to keep the companion responsive.
-\item Grounded composition with a second agent review of composed replies; fixed crisis replies and simple, benign replies skip the review.
-\item Graduated escalation with an acknowledgement ladder and a helpline fallback, so that alerts keep going out for up to 30 minutes and the member is offered helplines after three.
-\item Direct contact between clinician and member through calls, with care notes that carry the outcome back to the companion.
-\item Consent based data sharing with a complete audit trail, and role-specific access throughout.
-\end{itemize}
+\section{Summary}\label{s:4.7}
+The design separates presentation, application, intelligence and data into clear layers, and divides the intelligence layer into four modules with distinct roles. Safety decisions rest on deterministic rules that models can strengthen but never weaken, replies are grounded and reviewed, and every high priority escalation follows an alert ladder that keeps the member supported until a clinician joins.

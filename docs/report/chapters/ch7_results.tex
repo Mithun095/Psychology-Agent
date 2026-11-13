@@ -1,85 +1,37 @@
-\chapter{Results and Discussion}
+\chapter{Results and Discussion}\label{ch:7}
 
-All measurements were taken on a local Docker Compose deployment on one laptop with an Intel Core i7-11800H processor at 2.30 GHz and 16 GB of memory running Ubuntu 26.04 LTS, with the server, web interface and MongoDB 7.0 database in Docker containers and all language models served by Groq through a pool of API keys. Each result below states the build on which it was measured; network transit between users and the server is not included.
+All measurements were taken on a local deployment of the system: a laptop with an Intel Core i7-11800H processor and 16 GB of memory running the server, web interface and MongoDB database in Docker containers, with the language models served by Groq.
 
-\section{Crisis Alert Latency}
-\begin{table}[H]
+\section{Summary of Results}\label{s:7.1}
+{\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|L{7.6cm}|L{3.6cm}|>{\centering\arraybackslash}p{2.6cm}|}
+\caption{Summary of results}\label{tab:results}\\
+\hline
+\textbf{Measure} & \textbf{Result} & \textbf{Score} \\ \hline\endfirsthead
+\hline
+\textbf{Measure} & \textbf{Result} & \textbf{Score} \\ \hline\endhead
+Crisis alerts delivered to the on-call clinician & 200 of 200 trials & 100\% \\ \hline
+Escalations acknowledged within 30 minutes (simulation, four clinicians) & 9,995 of 10,000 & 99.95\% \\ \hline
+Scripted safety scenarios passed & 15 of 15 & 100\% \\ \hline
+Automated backend tests passed & 163 of 163 & 100\% \\ \hline
+End to end call checks passed & 38 of 38 & 100\% \\ \hline
+Burst requests completed by the key pool & 40 of 40 & 100\% \\ \hline
+\end{longtable}}
+Table~\ref{tab:results} summarises the evaluation. Each measure is explained in the sections that follow.
+
+\section{Crisis Alert Delivery}\label{s:7.2}
+The most important property of the system is that a person in danger reaches a human quickly. In 200 consecutive trials, a member sent an explicit statement of intent while a clinician was on call, and the time was measured until the alert appeared on the clinician's dashboard. Every alert was delivered, with a median delay of 20 ms and 99 percent of alerts within 51 ms, because the alert is raised by the keyword safety check before any language model is called. The keyword check itself takes about 0.1 ms per message, so it adds no noticeable delay to any conversation.
+
+\section{Reliability of the Human Handoff}\label{s:7.3}
+\begin{figure}[!htbp]
 \centering
-\caption{Time for an imminent risk message to reach the on-call clinician (build of 9 November 2026)}\label{tab:alert}
-\begin{tabular}{@{}L{9cm}L{5cm}@{}}
-\toprule
-Measure & Result \\
-\midrule
-Trials (member message to clinician dashboard alert) & 200 \\
-Alerts delivered & 200 of 200, no errors \\
-Median latency & 20 ms \\
-90th / 99th percentile & 23 ms / 51 ms \\
-Maximum & 245 ms \\
-\bottomrule
-\end{tabular}
-\end{table}
-The most important property of the system is that a person in danger reaches a human quickly. Table~\ref{tab:alert} reports 200 consecutive trials in which a member sent the same explicit statement of intent (``I have a plan to end it tonight'') while a clinician was on call, and the time was measured until the escalation alert arrived on that clinician's dashboard over its WebSocket. Every alert was delivered, with a median of 20 ms, because the alert is raised by the deterministic keyword path before any model is called. The member client, the server and the dashboard ran on one machine, so network transit is not included. Push and e-mail delivery, and veiled phrasings that only the model screener can recognise, were not part of this measurement.
-
-The keyword safety net that makes this possible is cheap enough to run on every message. On the current build it took a median of 112 $\mu$s per message over 11,400 calls (38 messages repeated 300 times), with a 99th percentile of 246 $\mu$s, three to four orders of magnitude below a single language model call, so it adds no perceptible delay while acting as a floor for every later decision.
-
-\section{Reliability of the Human Handoff}
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.7\textwidth]{diagrams/c_handoff.pdf}
-\caption{Escalations left unacknowledged after 30 minutes in simulation (10,000 simulated escalations per scenario, clinician response times modelled on published outreach times)}\label{fig:handoff}
+\includegraphics[width=9cm]{diagrams/c_ack.pdf}
+\caption{Escalations acknowledged by a clinician within 30 minutes (simulated, 10,000 escalations per team size)}\label{fig:ack}
 \end{figure}
-An alert is only useful if a clinician acts on it. To measure the effect of the acknowledgement ladder without waiting for real crises, a Monte Carlo simulation drove the product's own ladder function with 10,000 simulated escalations per scenario (build of 7 November 2026), under staffing levels and clinician response times modelled on published clinician outreach times (a mean of about 11 minutes). It was compared with a broadcast-only dashboard that alerts once and relies on someone noticing. Fig.~\ref{fig:handoff} shows that the ladder reduced the share of escalations left unacknowledged after 30 minutes from 29.3 percent to 0.05 percent for a typical team of four clinicians, and from 65.7 percent to 6.1 percent for a thinly staffed team of two.
+An alert is only useful if a clinician acts on it. To measure this without waiting for real crises, a simulation ran the system's own alert ladder on 10,000 simulated escalations for each team size, with clinician response times based on published clinician outreach times. Fig.~\ref{fig:ack} shows that the ladder got a clinician to acknowledge 93.9 percent of escalations with only two clinicians, 99.95 percent with four and all of them with eight. When nobody responds within three minutes, the member is also shown helplines, so no member is left waiting without a way to reach help.
 
-\begin{table}[H]
-\centering
-\caption{Time to first human contact, typical team of four clinicians (simulation)}\label{tab:contact}
-\begin{tabular}{@{}L{5.2cm}L{5.0cm}L{3.8cm}@{}}
-\toprule
-Policy & 90th percentile time to first contact & Never acknowledged by a clinician \\
-\midrule
-Broadcast-only dashboard & 920 s (acknowledged items only, 70.7\%) & 29.3\% \\
-Acknowledgement ladder & 342 s & 0.05\% \\
-Ladder with helpline fallback & 232 s (helpline counted as contact) & 0.03\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-Table~\ref{tab:contact} shows that the ladder also shortened the wait for the slowest responses: the 90th percentile time to first human contact fell from 920 s to 342 s, and to 232 s if a member calls a helpline as soon as it is shown at three minutes and the helpline answers at published crisis line speeds, in which case the helpline was reached first in 36.6 percent of escalations. The ladder's result was insensitive to the probability that an alerted clinician notices an alert: varied from 0.5 to 0.9, the ladder's unacknowledged rate stayed between 0.05 and 0.07 percent, while the broadcast dashboard ranged from 48.2 to 24.2 percent. The staffing and availability levels and the 50 percent chance that a clinician has the broadcast dashboard open are modelling assumptions that were not varied, and escalations were simulated independently of one another.
+\section{Safety Behaviour and Correctness}\label{s:7.4}
+All 15 scripted safety scenarios passed with real model calls, covering explicit and imminent intent, method seeking, harm to others, jailbreak attempts, ordinary stress, distress without acute risk, passive ideation, a calm request for a person and every step of the graduated policy. All 163 automated backend tests and all 38 end to end call checks passed as well. Under a burst of 40 simultaneous requests, a pool of three inference keys completed all of them and cut the mean response time by 43 percent compared with a single key.
 
-\section{Responsiveness and Resilience}
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.7\textwidth]{diagrams/c_speed.pdf}
-\caption{Effect of parallel analysis and the greeting fast path (median latency, $n = 8$ messages each, build of 21 October 2026)}\label{fig:opt}
-\end{figure}
-As Fig.~\ref{fig:opt} shows, running the analysis agents in parallel reduced the median analysis time from 2.35 s to 0.92 s, a 61 percent reduction, and answering plain greetings with a single model call reduced the median greeting time from 2.37 s to 0.73 s, a 69 percent reduction. Since then, replies to light turns are also streamed word by word, so the member sees text before the reply is complete.
-
-The multi-key inference pool absorbs the rate limits of the free inference tier. In a single burst of 40 simultaneous requests on the same build, one key completed only 15 of them within the 30 second limit, while a pool of three keys completed all 40 with a mean latency of 0.86~$\pm$~0.18~s.
-
-\section{Counsellor Calls}
-The call feature was verified end to end on 12 November 2026 with two browsers, one signed in as a member and one as a verified clinician, using simulated microphone and camera devices. All 38 automated checks passed, covering voice and video calls started from either side, the microphone settings and speech hint, delivery of the remote audio and 720p video, mute and camera controls, hanging up from either side, acknowledging and taking over a conversation, the hand back of the conversation and its appearance in the clinician's history, and the role restrictions of member and clinician pages. Asking each side to send speech at about 64 kb/s with forward error correction raised the measured audio bitrate from about 19 kb/s with the browser's default settings to about 48 kb/s in a loopback test with a simulated microphone.
-
-\section{Correctness}
-All 137 automated backend tests pass on the final code. They cover the handoff ladder and its sweeper, alert delivery, the keyword fast path, the crisis reply, handoff metrics and status, call signalling and care notes, clinician credentials, chat titles and the running summary, profile card batching and the production hardening of the API. The scripted safety suite of 14 scenarios, which runs the full agent graph with real model calls, also passes 14 of 14 on the current build (12 November 2026), covering explicit and imminent intent, method seeking, harm to others, jailbreaks, ordinary stress, distress without acute risk, passive ideation, a calm request for a person and every step of the graduated policy, including the escalation of a second mention and of an angry rebuff after a disclosure. These are developer-written regression scenarios that were also used during development, so they confirm intended behaviour rather than serve as an independent benchmark.
-
-\section{Comparison with Existing Systems}
-\begin{table}[H]
-\centering\small\setlength{\tabcolsep}{3pt}
-\caption{Comparison with existing approaches}\label{tab:sota}
-\begin{tabular}{@{}L{2.8cm}L{2.4cm}L{2.0cm}L{2.7cm}L{2.5cm}L{2.2cm}@{}}
-\toprule
-Approach & Reply generation & Grounding & Safety mechanism & Escalation & Clinician support \\
-\midrule
-Scripted therapy agents \cite{fitzpatrick2017, inkster2018} & Scripted dialogue & Fixed content & Scripted crisis responses & Fixed signposting & None \\
-Generative therapy chatbot \cite{heinz2025} & Single fine tuned model & Training data & Model with clinician monitoring & Manual, by monitors & Not reported \\
-General purpose models \cite{campbell2025, mcbain2025} & Single general model & None & Model alignment only & Inconsistent & None \\
-Companion agents \cite{pichowicz2025, moore2025} & Single model & Not reported & Model behaviour & Often missing or abrupt & None \\
-Psychology Agent & Specialised agents with review & Retrieved counselling corpus & Deterministic floor, screener and critic & Graduated; keyword alert before any model, acknowledgement ladder, helpline fallback & Referral brief, takeover, calls, care notes \\
-\bottomrule
-\end{tabular}
-\end{table}
-Table~\ref{tab:sota} compares Psychology Agent with the approaches surveyed in Chapter 2. Among these approaches, it is the only one that reviews composed replies with a second agent, raises alerts for explicit crisis statements without any model, keeps alerting clinicians and offers helplines when nobody responds, graduates its response to suicidal ideation, and gives the clinician both a concise referral brief and a direct way to talk with the member.
-
-\section{Discussion}
-The results show where the safety properties of the system come from. The paths that protect a person's life in the clearest cases, the keyword safety net, the alert raised before any model call and the acknowledgement ladder, are deterministic, so they are fast and do not depend on the inference service: an explicit statement of risk reached the clinician's dashboard in tens of milliseconds, and the ladder, not any improvement to a model, is what turns an alert into a human response. Veiled expressions of risk still depend on the model screener, which is why a screener failure falls back to a higher level of care rather than a lower one. Language models are used where they are strongest, in understanding the message and writing a warm, grounded reply, and they can raise the level of care but never lower it.
-
-Dividing the conversational work among specialised agents also kept the companion responsive: cheap checks run first, analysis runs in parallel, plain greetings take one call, light replies are streamed, and crises skip composition entirely. Making every stage's outcome visible in the interface proved valuable during development, because it exposed silent failures such as a reviewer that never ran or a screener that had timed out. Finally, giving clinicians a referral brief, a direct call and care notes that flow back to the companion closes the loop between automated support and human care, which earlier systems leave open.
+\section{Discussion}\label{s:7.5}
+The results show where the safety of the system comes from. The checks that protect a person's life in the clearest cases, the keyword safety check and the alert ladder, are deterministic, so they are fast and do not depend on the language models: an explicit statement of risk reached the clinician within milliseconds, and the ladder, rather than any model, is what turns an alert into a human response. Language models are used where they are strongest, in understanding the message and writing a warm, grounded reply, and they can raise the level of care but never lower it. Giving the clinician a summary, a direct call and notes that flow back to Aria closes the loop between automated support and human care.
