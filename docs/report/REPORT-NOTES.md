@@ -109,3 +109,20 @@ The report is a draft, so these exist in the project but are described briefly o
 - [ ] **Limitations and ethics:** add the section.
 - [ ] **Therapeutic quality:** add a section back once human ratings exist.
 - [ ] **Appendix:** optionally add one with the API endpoints and the environment variables.
+
+---
+
+## 6. Word version
+`project_report_psychology_agent_updated.docx` is generated from the same LaTeX sources by `docs/report/docx/build.py`
+(pandoc body with native Word equations + python-docx cover, certificate, styles and page numbering). Figure, table,
+equation and citation numbers come from the LaTeX build, so they match the PDF. To rebuild after editing the LaTeX:
+
+```bash
+cd docs/report && latexmk -pdf report.tex
+python3 -m venv /tmp/docxenv && /tmp/docxenv/bin/pip install pypandoc_binary python-docx
+/tmp/docxenv/bin/python docx/build.py /tmp/report-docx-work ~/Downloads/project_report_psychology_agent_updated.docx
+```
+
+When Word opens the file it asks to update fields: say **Yes** to fill in the table of contents and the lists of
+figures and tables. In Google Docs, insert a fresh table of contents instead (Insert > Table of contents).
+Diagrams are embedded as 220 dpi images, so edit them in `docs/report/diagrams/*.tex`, not in Word.
