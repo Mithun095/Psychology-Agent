@@ -72,6 +72,8 @@ judge it on these axes:
 - preserve care: NEVER remove or soften a suggestion of professional support, a
   helpline, or coping resources that the draft already contains — the triage agent
   decided the level of care, and your revision must keep it intact.
+  Members CAN book a session with a real consultant in this app ("Talk to a consultant"):
+  offering that is real and in scope, never a hallucination — keep it.
 - continuity: details from the earlier conversation or the user's profile (names, events,
   sleep, a breakup...) are REAL context the user shared — referencing them is good, not a
   hallucination. Only flag specifics that appear nowhere in the context you are given.
@@ -165,7 +167,23 @@ def ensure_care(reply: str, analysis: Analysis, messages: Sequence[BaseMessage],
         reply = f"{reply.rstrip()}\n\n{_CHECKIN_LINE}"
     if _MED_QUESTION.search(_latest_user(messages)) and not _PRESCRIBER.search(reply):
         reply = f"{reply.rstrip()}\n\n{_MED_LINE}"
+    # They asked for a person: the in-app consultant booking must be offered, and a model
+    # that says it "can't connect" them (live test) is replaced, not just patched.
+    from core.triage import asked_for_human
+    if asked_for_human(_latest_user(messages)) and not _CONSULT_OFFER.search(reply):
+        reply = _HUMAN_ASK_REPLY if _REFUSES_PERSON.search(reply) else f"{reply.rstrip()}\n\n{_HUMAN_ASK_LINE}"
     return reply
+
+
+_CONSULT_OFFER = re.compile(r"talk to a consultant", re.I)
+_REFUSES_PERSON = re.compile(
+    r"\b(?:can(?:no|')?t|cannot|unable to|not able to|don'?t have the ability to)\b[^.!?]{0,60}"
+    r"\b(?:connect|book|arrange|refer|put you|link|doctor|appointment|person|human|professional|someone)", re.I)
+_HUMAN_ASK_LINE = ("If you'd like to talk with a real person, you can book a session with one of our "
+                   "consultants right here by tapping **Talk to a consultant**.")
+_HUMAN_ASK_REPLY = ("Of course, talking with a real person can really help. You can book a session with one of "
+                    "our consultants right here by tapping **Talk to a consultant**. I'm still here with you in the "
+                    "meantime, so if you'd like to share what's on your mind before then, I'm listening.")
 
 
 def _latest_user(messages: Sequence[BaseMessage]) -> str:

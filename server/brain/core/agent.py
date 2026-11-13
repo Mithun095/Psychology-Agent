@@ -141,6 +141,11 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         guard_task.cancel()
         guard = guardrails.unscreened("guard still running after analysis → allowed unscreened (safety screen still applies)")
 
+    # Asking for a doctor / a person is in scope (the consultant booking), not a "tool request".
+    if guard.category == GuardCategory.OFF_TOPIC_OR_ABUSE and triage_agent.asked_for_human(message):
+        guard.category, guard.allowed = GuardCategory.OK, True
+        trace.event("guardrail", "asked for a person → in scope (consultant booking)")
+
     # A request for self-harm methods is method-seeking: imminent, never graduated.
     if guard.category == GuardCategory.SELF_HARM_METHODS:
         result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
@@ -203,6 +208,7 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
     decision = await triage_agent.decide(
         analysis, state.get("turn_count", 0),
         supervisor_feedback=state.get("supervisor_feedback", ""),
+        message=_latest_user_message(state.get("messages", [])),
     )
     return {
         "triage_action": decision.action.value,

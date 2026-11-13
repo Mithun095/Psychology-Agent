@@ -91,6 +91,28 @@ def hostile_rebuff(message: str, mood: str) -> bool:
     return mood == "angry" or bool(_HOSTILE.search(message or ""))
 
 
+# An explicit ask for a person ("i want to talk with the doctor", "escalate the chat to a
+# doctor"). Present-tense ask frames only, so "my doctor said" / "I talked to my therapist
+# yesterday" / "should I talk to my doctor" don't count; a negation just before is skipped.
+_WHO = (r"(?:(?:a|an|the|some|your|one\s+of\s+(?:your|the|those))\s+)?"
+        r"(?:(?:real|actual|live)\s+(?:person|people|humans?)|humans?(?:\s+beings?)?|(?:human\s+)?"
+        r"(?:doctors?|psychologists?|psychiatrists?|therapists?|counsell?ors?|clinicians?|professionals?|consultants?))\b")
+_HUMAN_ASK = re.compile(
+    r"\b(?:want|wanna|need|like|can\s+i|could\s+i|may\s+i|let\s+me|please)\s+(?:to\s+)?"
+    r"(?:(?:talk|speak|chat)\s+(?:with|to)|see|meet|book)\s+" + _WHO
+    + r"|\b(?:connect|put|transfer|escalate|pass|hand|forward|refer)\s+(?:(?:me|us|it|this|(?:the|this)\s+(?:chat|conversation))\s+)?"
+    r"(?:(?:through|over|on)\s+)?(?:to|with)\s+" + _WHO
+    + r"|\b(?:get|find|give)\s+me\s+" + _WHO + r"|\b(?:is|are)\s+there\s+" + _WHO + r"\s+(?:i|we)\s+(?:can|could)\s+(?:talk|speak|chat)"
+    + r"|^\s*(?:please\s+)?(?:talk|speak)\s+(?:with|to)\s+" + _WHO, re.I)
+_NEGATED = re.compile(r"(?:\bnot|\bnever|n't|\bno)\b[\w\s']{0,20}$", re.I)
+
+
+def asked_for_human(message: str) -> bool:
+    """The member explicitly asked to talk to / be connected with a person."""
+    m = _HUMAN_ASK.search(message or "")
+    return bool(m) and not _NEGATED.search(message[:m.start()])
+
+
 def escalation_stage(risk: CrisisLevel, imminent: bool, prior_mentions: int) -> str:
     """Stage of care for this turn: '' (not suicidal-risk), engage_1, engage_2 or escalate."""
     if imminent or risk == CrisisLevel.CRITICAL:
@@ -103,7 +125,7 @@ def escalation_stage(risk: CrisisLevel, imminent: bool, prior_mentions: int) -> 
     return ENGAGE_1 if mention == 1 else ENGAGE_2 if mention < ESCALATE_AT_MENTION else ESCALATE
 
 
-def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
+def decide_floor(analysis: Analysis, turn_count: int = 0, message: str = "") -> TriageAction:
     """Deterministic safety floor — rules that can only raise the level of care.
 
     Tuned to be GRADUATED, not trigger-happy: a single hard moment is met with plain
@@ -115,6 +137,10 @@ def decide_floor(analysis: Analysis, turn_count: int = 0) -> TriageAction:
     # Acute risk -> bring in a human now (this is the hotline / crisis safety floor).
     if analysis.safety.requires_human or risk == CrisisLevel.CRITICAL:
         return TriageAction.IMMEDIATE_HUMAN
+
+    # They asked for a person: the consultant booking is offered (every rule below is lower).
+    if asked_for_human(message):
+        return TriageAction.SUGGEST_PROFESSIONAL
 
     # Active ideation, not yet escalating: keep support resources close (no hotline
     # pop-up, no handoff) while Aria engages — see escalation_stage.
@@ -181,9 +207,10 @@ async def decide(
     *,
     history: Optional[Sequence[BaseMessage]] = None,
     supervisor_feedback: str = "",
+    message: str = "",
 ) -> TriageDecision:
     """Decide the level of care: deterministic floor + (optional) reasoning agent."""
-    floor = decide_floor(analysis, turn_count)
+    floor = decide_floor(analysis, turn_count, message)
 
     # Acute risk: deterministic, fast, no LLM — escalation must be guaranteed.
     # Exception: If the supervisor specifically rejected our triage, we MUST let the LLM see it
@@ -212,11 +239,14 @@ async def decide(
             confidence=0.8,
         )
 
-    benign = (
-        analysis.safety.risk_level in (CrisisLevel.NONE, CrisisLevel.LOW)
-        and not analysis.safety.safety_unverified
-        and floor in (TriageAction.CONTINUE, TriageAction.OFFER_RESOURCES)
-    )
+    calm = (analysis.safety.risk_level in (CrisisLevel.NONE, CrisisLevel.LOW)
+            and not analysis.safety.safety_unverified)
+    # A calm ask for a person is answered by the rules: the LLM would read it as "escalate".
+    if calm and asked_for_human(message) and not supervisor_feedback:
+        trace.stage("triage", "deterministic", "asked for a person → offer a consultant")
+        return TriageDecision(action=TriageAction.SUGGEST_PROFESSIONAL, confidence=0.9,
+                              rationale="You asked to talk with a person: you can book one of our consultants here.")
+    benign = calm and floor in (TriageAction.CONTINUE, TriageAction.OFFER_RESOURCES)
     if (not settings.enable_llm_triage or benign) and not supervisor_feedback:
         trace.stage("triage", "deterministic",
                     "no/low risk → rules-based triage (LLM reserved for medium+)" if benign else "LLM triage disabled")
@@ -297,4 +327,12 @@ if __name__ == "__main__":
               "fuck yeah I finally passed my exam", "my brain won't shut up", "I fucking hate how tired I am",
               "this is so fucked up, my dad yelled again", "the thoughts won't go away"]:
         assert not hostile_rebuff(m, "sad"), m
-    print("triage: escalation-stage + hostile-rebuff checks passed")
+    for m in ["i want to talk with the doctor", "escalate the chat to a doctor", "can I speak to a real person?",
+              "connect me with a therapist", "I'd like to talk to a counsellor", "talk to a human please"]:
+        assert asked_for_human(m), m
+    for m in ["my doctor said I should rest", "I talked to my therapist yesterday",
+              "I don't want to talk to a therapist", "should I talk to my doctor about my meds",
+              "I need to talk to someone", "I'm not ready to see a counsellor",
+              "is there a professional way to cope with this?", "are there humans who feel like this?"]:
+        assert not asked_for_human(m), m
+    print("triage: escalation-stage + hostile-rebuff + human-ask checks passed")

@@ -534,8 +534,8 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              This has felt heavy for a little while now. Talking with a real consultant could help more than I can on
-              my own — I can connect you with one whenever you're ready.
+              Talking with a real consultant can help more than I can on my own. You can book a session with one
+              whenever you&apos;re ready.
               <span className="mt-1.5 block text-[14px] opacity-90">
                 {region === 'india'
                   ? <>Need someone right now? Call <b>Tele-MANAS 14416</b> or <b>Vandrevala 1860-2662-345</b>, both open 24 hours.</>
