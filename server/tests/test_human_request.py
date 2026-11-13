@@ -23,6 +23,7 @@ def test_human_ask_matches(msg):
     "I don't want to talk to a therapist", "I'm not ready to see a counsellor",
     "should I talk to my doctor about my meds", "I need to talk to someone",
     "the doctor wants to talk to me", "I had a rough day", "",
+    "is there a professional way to cope with this?", "are there humans who feel like this?",
 ])
 def test_human_ask_ignores(msg):
     assert not triage.asked_for_human(msg)

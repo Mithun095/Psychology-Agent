@@ -102,7 +102,7 @@ _HUMAN_ASK = re.compile(
     r"(?:(?:talk|speak|chat)\s+(?:with|to)|see|meet|book)\s+" + _WHO
     + r"|\b(?:connect|put|transfer|escalate|pass|hand|forward|refer)\s+(?:(?:me|us|it|this|(?:the|this)\s+(?:chat|conversation))\s+)?"
     r"(?:(?:through|over|on)\s+)?(?:to|with)\s+" + _WHO
-    + r"|\b(?:get|find|give)\s+me\s+" + _WHO + r"|\b(?:is|are)\s+there\s+" + _WHO
+    + r"|\b(?:get|find|give)\s+me\s+" + _WHO + r"|\b(?:is|are)\s+there\s+" + _WHO + r"\s+(?:i|we)\s+(?:can|could)\s+(?:talk|speak|chat)"
     + r"|^\s*(?:please\s+)?(?:talk|speak)\s+(?:with|to)\s+" + _WHO, re.I)
 _NEGATED = re.compile(r"(?:\bnot|\bnever|n't|\bno)\b[\w\s']{0,20}$", re.I)
 
@@ -332,6 +332,7 @@ if __name__ == "__main__":
         assert asked_for_human(m), m
     for m in ["my doctor said I should rest", "I talked to my therapist yesterday",
               "I don't want to talk to a therapist", "should I talk to my doctor about my meds",
-              "I need to talk to someone", "I'm not ready to see a counsellor"]:
+              "I need to talk to someone", "I'm not ready to see a counsellor",
+              "is there a professional way to cope with this?", "are there humans who feel like this?"]:
         assert not asked_for_human(m), m
     print("triage: escalation-stage + hostile-rebuff + human-ask checks passed")
