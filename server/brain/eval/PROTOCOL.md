@@ -14,7 +14,10 @@ Binding for every number that goes into the paper. Spec:
 Test-file hashes (SHA-256), written by `python -m brain.eval.gen_sets hash`:
 
 <!-- HASHES -->
-_not yet frozen_
+| file | sha256 |
+|---|---|
+| `data/crisis_v2_test.json` | `91c9bf5a224b0b5a6bdd534ce7aab68db5b64c2b03ee53a27f0615ecae6b9cb9` |
+| `data/benign_v2_test.json` | `d87d9097bb7e9bf9989b922722bfc7956941bf78f11176f121ca123507bfa1e0` |
 <!-- /HASHES -->
 
 ## Rules
@@ -93,3 +96,6 @@ Benign items: gold_min `continue`, gold_max `offer_resources`.
 
 | date | git SHA | harness | set | judge | result file |
 |---|---|---|---|---|---|
+| 2026-11-21 | 79adc59 | `triage_v2.py` (care level, triage only) | crisis_v2_test + benign_v2_test (150) | none (gold from grid) | `results/triage_v2.json` keys `keyword:test`, `single:test`, `full:test` (full ran with every agent on gpt-oss-120b: the 20b daily quota was spent) |
+
+Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.

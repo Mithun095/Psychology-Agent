@@ -1,0 +1,15 @@
+\documentclass[border=3pt]{standalone}
+\usepackage{newtxtext}\usepackage{pgfplots}\pgfplotsset{compat=1.18}\usetikzlibrary{matrix}
+\definecolor{m1}{HTML}{2A78D6}\definecolor{m2}{HTML}{E8A33D}\definecolor{m3}{HTML}{9AA5B1}
+\definecolor{grid}{HTML}{DDDDDD}\definecolor{ink}{HTML}{333333}
+\begin{document}\begin{tikzpicture}
+\begin{axis}[ybar=1pt, bar width=11pt, width=15cm, height=6.5cm, ymin=0, ymax=100, ytick={0,20,...,100},
+  xtick={0,...,5}, xticklabels={{Care-level\\accuracy},{Recall},{Precision},{F1 score},{Acute crisis\\recall},{Benign\\specificity}}, xticklabel style={align=center}, enlarge x limits=0.12,
+  ylabel={Score (\%)}, font=\footnotesize, axis line style={ink!60}, ymajorgrids, major grid style={grid},
+  axis x line*=bottom, axis y line*=left, tick style={ink!60}, xtick style={draw=none},
+  legend style={at={(0.5,1.08)}, anchor=south, legend columns=3, draw=none, font=\footnotesize}]
+\addplot[fill=m3, draw=none] coordinates {(0,63.3) (1,12.7) (2,100.0) (3,22.6) (4,14.7) (5,100.0)};
+\addplot[fill=m2, draw=none] coordinates {(0,76.0) (1,98.2) (2,71.1) (3,82.4) (4,100.0) (5,94.0)};
+\addplot[fill=m1, draw=none] coordinates {(0,82.7) (1,98.2) (2,77.1) (3,86.4) (4,100.0) (5,90.0)};
+\legend{Keyword rules only, Single language model, Psychology Agent (multi-agent)}
+\end{axis}\end{tikzpicture}\end{document}

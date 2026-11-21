@@ -28,10 +28,10 @@ TC10 & Clinician opens a member page & Redirected to the clinician queue & Pass 
 \end{longtable}}
 
 \section{Performance Testing}\label{s:6.4}
-Performance testing measured the time from a member's crisis message to the alert on the clinician's dashboard over 200 trials, the cost of the keyword safety check over 11,700 calls, and the behaviour of the key pool under a burst of 40 simultaneous requests. The results are presented in Chapter 7.
+Performance testing measured the time from a member's crisis message to the alert on the clinician's dashboard over 200 trials, the cost of the keyword safety check over 15,960 calls, and the behaviour of the key pool under a burst of 40 simultaneous requests. The results are presented in Chapter 7.
 
 \section{Validation Testing}\label{s:6.5}
-Validation checked that the system behaves appropriately with people in distress and that a crisis reliably reaches a human. The scripted safety scenarios checked risk levels, care actions and escalation stages, and a simulation of 10,000 escalations per staffing level checked how often the alert ladder gets a clinician to respond.
+Validation checked that the system behaves appropriately with people in distress and that a crisis reliably reaches a human. The scripted safety scenarios checked risk levels, care actions and escalation stages, and a simulation of 10,000 escalations per staffing level checked how often the alert ladder gets a clinician to respond. Finally, the triage decisions were evaluated on 150 held-out conversations that had been locked before any system saw them, and compared with a keyword-only system and a single language model on exactly the same conversations.
 
 \section{Summary}\label{s:6.6}
 Testing progressed from module self-checks and automated tests to full system validation in the browser. Every functional test case passes, all automated tests pass, and performance testing confirms that crisis alerts are near instant and that the key pool absorbs bursts of requests.

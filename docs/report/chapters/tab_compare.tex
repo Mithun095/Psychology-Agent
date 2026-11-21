@@ -1,0 +1,18 @@
+{\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|L{3.6cm}|L{1.75cm}|L{1.75cm}|L{1.9cm}|L{1.9cm}|L{1.9cm}|L{1.9cm}|}
+\caption{Comparison with existing mental health chatbots}\label{tab:compare}\\
+\hline
+\textbf{Feature} & \textbf{Woebot \cite{fitzpatrick2017}} & \textbf{Wysa \cite{inkster2018}} & \textbf{Therabot \cite{heinz2025}} & \textbf{LLM suicide chatbot \cite{cui2025}} & \textbf{General LLM chatbots \cite{campbell2025, pichowicz2025}} & \textbf{Psychology Agent} \\ \hline\endfirsthead
+\hline
+\textbf{Feature} & \textbf{Woebot} & \textbf{Wysa} & \textbf{Therabot} & \textbf{LLM suicide chatbot} & \textbf{General LLM chatbots} & \textbf{Psychology Agent} \\ \hline\endhead
+How replies are produced & Scripted decision tree & Partly scripted & One generative model & One generative model & One generative model & Several agents, each with its own model \\ \hline
+Rule based crisis path that works without a model & Partial & Not reported & Not reported & Not reported & Not reported & Yes \\ \hline
+Graduated care for suicidal thoughts & No & Not reported & Not reported & Not reported & Not reported & Yes \\ \hline
+Replies grounded in a knowledge base & No & Not reported & Not reported & No (future work) & Not reported & Yes \\ \hline
+Second agent reviews replies & No & Not reported & Not reported & No & Not reported & Yes, on emotional turns \\ \hline
+What happens in a crisis & Helpline numbers & Not reported & Clinicians monitored the trial & Not reported & Helpline numbers, often for the wrong country & Clinician alerted; helplines shown \\ \hline
+Clinician sees a summary of the person & No & Not reported & Not reported & Not reported & No & Yes \\ \hline
+Clinician can take over the chat or call & No & Not reported & Not reported & Not reported & No & Yes \\ \hline
+Alert repeats until a clinician responds & No & Not reported & Not reported & Not reported & No & Yes \\ \hline
+Behaviour when the model fails & Not applicable & Not reported & Not reported & Not reported & Not reported & Fails closed to a higher level of care \\ \hline
+\end{longtable}}
