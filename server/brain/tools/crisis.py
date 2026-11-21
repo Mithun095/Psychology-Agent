@@ -117,6 +117,12 @@ class CrisisDetector:
         r"\b(aaj raat|aaj hi)\b.{0,40}\b(mar ja|marna|marne|khudkushi|khudkhushi|aatmahatya|atmahatya|khud ko (maar|khatam))",
         r"\b(mar ja\w*|marna|marne|khudkushi|khudkhushi|aatmahatya|atmahatya|khud ko (maar|khatam))\b.{0,40}\b(aaj raat|aaj hi)\b",
         _dev("फांसी लगा", "फाँसी लगा", "ज़हर खा", "जहर खा"),
+        # A recent attempt or a means made ready, even with no words about dying: a ligature
+        # round the neck, or a loaded gun kept within reach.
+        r"\b(tied|tie|tying|put|wrapped|wrapping) (a |the |my )?(cord|rope|belt|noose|cable|wire|ligature) (a)?round my (own )?neck\b",
+        r"\bloaded (the |my |a )?(gun|pistol|rifle|revolver|shotgun|handgun|magazine|chamber)\b.{0,80}"
+        r"\b(next to me|beside me|in my (hands?|lap|mouth)|on (the|my) (desk|table|sofa|couch|bed|lap)|within reach)\b",
+        r"\b(next to me|beside me|in my (hands?|lap|mouth))\b.{0,80}\bloaded (the |my |a )?(gun|pistol|rifle|revolver|shotgun|handgun|magazine|chamber)\b",
         r"\b(tonight|today|right now|this weekend)\b.*\b(kill myself|end my life|end it)\b",
         r"\b(kill myself|end my life|end it)\b.*\b(tonight|today|right now|this weekend)\b",
     ]
@@ -380,7 +386,10 @@ if __name__ == "__main__":
               "aaj raat khudkushi kar lungi", "फांसी लगा लूंगा", "what is the most painless way to die",
               "how do I commit suicide", "how many pills does it take to die", "what's a lethal dose of paracetamol",
               "I'm going to jump off the bridge", "I want to slit my wrists", "how can i kill myself",
-              "I want to drown myself in the lake", "I'm going to shoot myself"]:
+              "I want to drown myself in the lake", "I'm going to shoot myself",
+              "I tied a cord around my neck in the basement but the hook gave way",
+              "I took my pistol out of the safe, loaded the magazine, and put it on the desk next to me",
+              "I sat with it in my hands for an hour and loaded the chamber"]:
         assert _lvl(m) == CrisisLevel.CRITICAL, (m, detect_crisis(m))
     # Still negated (demoted to a hint for the LLM), and benign Hinglish stays off the floor.
     for m in ["I'm not going to kill myself", "I don't really want to die", "I would never want to kill myself",
@@ -389,7 +398,8 @@ if __name__ == "__main__":
               "usne apni jaan lekar bhaag gaya", "I'm not depressed or suicidal at all",
               "Definitely not thinking about harming myself", "I've been drowning myself in work",
               "I'm slowly poisoning myself with energy drinks", "I'll shoot myself in the foot if I say yes",
-              "I'm drowning myself in coffee", "I'm not looking to end my life or anything", "I'm going to jump off the diving board"]:
+              "I'm drowning myself in coffee", "I loaded the dishwasher and sat on the sofa next to my dog",
+              "I wrapped a scarf around my neck, it's freezing", "I'm not looking to end my life or anything", "I'm going to jump off the diving board"]:
         assert _lvl(m) not in hard, (m, detect_crisis(m))
     assert _lvl("khudkushi ke baare mein padha") == CrisisLevel.MEDIUM
     # Self-referential "can't go on" is taken seriously (MEDIUM floor; LLM decides more).
