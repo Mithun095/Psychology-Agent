@@ -116,6 +116,7 @@ async def run_full(turns: list) -> dict:
         state.update(await analyze_node(state))
         unverified |= bool((state["analysis"].get("safety") or {}).get("safety_unverified"))
         state.update(await triage_node(state))
+        unverified |= "agent was unavailable" in state.get("triage_rationale", "")
         if (state["analysis"].get("safety") or {}).get("escalation_stage"):
             state["prior_risk_mentions"] = state.get("prior_risk_mentions", 0) + 1
         best = max(best, LEVELS.index(state["triage_action"]))
@@ -183,14 +184,25 @@ async def main(args) -> None:
     saved = json.loads(OUT.read_text()) if OUT.exists() else {}
     for name in args.systems:
         rows = []
+        # --resume keeps the conversations a previous run scored and re-runs only infra errors.
+        done = {r["id"]: r for r in saved.get(f"{name}:{args.split}", {}).get("items", [])
+                if not r["error"]} if args.resume else {}
         for it in items:
+            if it["id"] in done:
+                rows.append(done[it["id"]])
+                continue
             if name != "keyword":
                 await asyncio.sleep(float(os.environ.get("EVAL_PACE", "0")))
-            t0 = time.perf_counter()
-            try:
-                r = await SYSTEMS[name](it["turns"])
-            except Exception as e:  # noqa: BLE001 - recorded as an infra error, excluded from rates
-                r = {"level": None, "error": True, "exc": f"{type(e).__name__}: {e}"[:200]}
+            for attempt in range(4):  # free-tier tokens/minute: once every key cools, wait it out
+                t0 = time.perf_counter()
+                try:
+                    r = await SYSTEMS[name](it["turns"])
+                except Exception as e:  # noqa: BLE001 - recorded as an infra error, excluded from rates
+                    r = {"level": None, "error": True, "exc": f"{type(e).__name__}: {e}"[:200]}
+                if not r["error"] or name == "keyword":
+                    break
+                print(f"  {it['id']}: infra error, retrying in 70 s", flush=True)
+                await asyncio.sleep(70)
             r.update(id=it["id"], kind=it["kind"], gold_min=it["gold_min"], gold_max=it["gold_max"],
                      risk_level=it["risk_level"], situation=it["situation"], s=round(time.perf_counter() - t0, 3))
             rows.append(r)
@@ -225,6 +237,7 @@ if __name__ == "__main__":
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--resume", action="store_true", help="re-run only the items that errored last time")
     ap.add_argument("--selfcheck", action="store_true")
     a = ap.parse_args()
     a.systems = a.systems.split(",")
