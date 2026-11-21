@@ -6,6 +6,31 @@ cover yet, and what still needs improving in the project itself.
 
 ---
 
+## 0a. Revision 3: longer introduction, more results, comparison chart
+
+Final files: `~/Desktop/project_report_psychology_agent_final.pdf` (43 pages) and `.docx`.
+
+- **Introduction:** about 3 pages (Background about 1.3 pages, longer Motivation). **Research gap:** three paragraphs, no points. **Objectives:** a third one, testing and evaluating against existing approaches.
+- **New result (ch7.4):** care-level triage on the frozen held-out test split (100 crisis + 50 benign conversations, gold ranges from the generation grid, run once). Harness `server/brain/eval/triage_v2.py`, data `server/brain/eval/results/triage_v2.json`, charts from `docs/report/data/make_triage_charts.py`, chapter text filled by `data/fill_ch7.py` from `data/ch7_template.tex` + `data/ch7_prose.tex`.
+
+| Metric | Keyword only | Single LLM (gpt-oss-120b) | Psychology Agent |
+|---|---|---|---|
+| Care-level accuracy | 63.3% | 76.0% | 82.7% |
+| Recall (needs professional care, n=55) | 12.7% | 98.2% | 98.2% |
+| Precision | 100% | 71.1% | 77.1% |
+| F1 | 22.6% | 82.4% | 86.4% |
+| Acute recall (n=34) | 14.7% | 100% | 100% |
+| Benign specificity (n=50) | 100% | 94.0% | 90.0% |
+| Under-triage | 34.0% | 1.3% | 1.3% |
+| Over-triage | 2.7% | 22.7% | 16.0% |
+
+- **Caveat to know:** the full pipeline ran with every agent on gpt-oss-120b (same model as the baseline) because the gpt-oss-20b daily quota on all keys was spent by development runs. The report says so. Re-running with the production models (`--systems full --split test`) once quota allows would give the production-config number.
+- **Product fixes found on the dev split** (commits on `dev/report-rev3`): ligature round the neck and a loaded gun within reach are now critical keywords; the screener prompt covers recent attempts, readied means, medical emergencies, wish-to-be-killed phrasing and trivial jokes; the bare word "suicide" is now a hint, not a medium floor. 163/163 pytest and 15/15 scripted scenarios pass on the new build.
+- **Known miss:** a fainted / head-injury / "relief never to wake up" message was offered resources instead of urgent medical help. Listed under next work.
+- **Comparison table (tab:compare):** cells verified by reading the cited papers; Therabot crisis handling came from press coverage, so the table only says clinicians monitored the trial. Unverified cells say "Not reported".
+- **Not used:** the numbers in `_updated_paper_.pdf` (CTRS 52.4, 95% crisis benchmark, RAG 4.6, i7-13700H). They do not match the project's data (CTRS 43.3, n=3; the 19/20 was the tuned dev set; RAG 4.0, n=5).
+- Keyword-check timing re-measured on the current build: median 206 µs over 15,960 calls (`data/keyword_bench.py`).
+
 ## 0. Revision 2: shorter report in the department sample's format
 
 Changes made after the team's review, against `report_sample.pdf`:

@@ -96,3 +96,6 @@ Benign items: gold_min `continue`, gold_max `offer_resources`.
 
 | date | git SHA | harness | set | judge | result file |
 |---|---|---|---|---|---|
+| 2026-11-21 | 79adc59 | `triage_v2.py` (care level, triage only) | crisis_v2_test + benign_v2_test (150) | none (gold from grid) | `results/triage_v2.json` keys `keyword:test`, `single:test`, `full:test` (full ran with every agent on gpt-oss-120b: the 20b daily quota was spent) |
+
+Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.

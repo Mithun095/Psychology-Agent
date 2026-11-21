@@ -1,6 +1,6 @@
 \chapter{Results and Discussion}\label{ch:7}
 
-All measurements were taken on a local deployment of the system: a laptop with an Intel Core i7-11800H processor and 16 GB of memory running the server, web interface and MongoDB database in Docker containers, with the language models served by Groq.
+All measurements were taken on a local deployment of the system: a laptop with an Intel Core i7-11800H processor and 16 GB of memory running the server, web interface and MongoDB database in Docker containers, with the language models served by Groq. The triage evaluation in Section~\ref{s:7.4} ran the same agent code in a single process on the same machine.
 
 \section{Summary of Results}\label{s:7.1}
 {\renewcommand{\arraystretch}{1.3}
@@ -12,21 +12,107 @@ All measurements were taken on a local deployment of the system: a laptop with a
 \textbf{Measure} & \textbf{Result} & \textbf{Score} \\ \hline\endhead
 Crisis alerts delivered to the on-call clinician & 200 of 200 trials & 100\% \\ \hline
 Escalations acknowledged within 30 minutes (simulation, four clinicians) & 9,995 of 10,000 & 99.95\% \\ \hline
+Acute crisis conversations given an immediate human handoff (held-out test) & 34 of 34 & 100.0\% \\ \hline
+Conversations needing professional care that were recognised (held-out test) & 54 of 55 & 98.2\% \\ \hline
+Conversations not under-triaged (held-out test) & 148 of 150 & 98.7\% \\ \hline
+Benign conversations not escalated (held-out test) & 45 of 50 & 90.0\% \\ \hline
 Scripted safety scenarios passed & 15 of 15 & 100\% \\ \hline
 Automated backend tests passed & 163 of 163 & 100\% \\ \hline
 End to end call checks passed & 38 of 38 & 100\% \\ \hline
 Burst requests completed by the key pool & 40 of 40 & 100\% \\ \hline
 \end{longtable}}
-Table~\ref{tab:results} summarises the evaluation. Each measure is explained in the sections that follow.
+Table~\ref{tab:results} brings the main results together. The sections below explain how each one was measured.
 
 \section{Crisis Alert Delivery}\label{s:7.2}
-The most important property of the system is that a person in danger reaches a human quickly. In 200 consecutive trials, a member sent an explicit statement of intent while a clinician was on call, and the time was measured until the alert appeared on the clinician's dashboard. Every alert was delivered, with a median delay of 20 ms and 99 percent of alerts within 51 ms, because the alert is raised by the keyword safety check before any language model is called. The keyword check itself takes about 0.1 ms per message, so it adds no noticeable delay to any conversation.
+The single most important property of the system is that a person in danger reaches a human quickly. We ran 200 trials in which a member sent an explicit statement of intent while a clinician was on call, and timed how long it took for the alert to show up on the clinician's dashboard. Every alert arrived. The median delay was 20 ms and 99 percent of alerts arrived within 51 ms. It is this fast because the keyword safety check raises the alert before any language model is called. The check itself takes about 0.2 ms per message (median over 15,960 calls), so it adds no delay that a person could notice.
 
 \section{Reliability of the Human Handoff}\label{s:7.3}
-An alert is only useful if a clinician acts on it. To measure this without waiting for real crises, a simulation ran the system's own alert ladder on 10,000 simulated escalations for each team size, with realistic clinician response times (an average of about 11 minutes). The ladder got a clinician to acknowledge 93.9 percent of escalations with only two clinicians, 99.95 percent with four and all of them with eight. When nobody responds within three minutes, the member is also shown helplines, so no member is left waiting without a way to reach help.
+An alert only helps if a clinician acts on it. Waiting for real crises to measure this was not an option, so we ran the system's own alert ladder in a simulation of 10,000 escalations for each team size, with clinician response times averaging about 11 minutes. With only two clinicians the ladder got 93.9 percent of escalations acknowledged within 30 minutes. With four it reached 99.95 percent, and with eight every escalation was acknowledged. When nobody responds within three minutes the member is also shown helplines, so nobody is left waiting without a way to get help.
 
-\section{Safety Behaviour and Correctness}\label{s:7.4}
-All 15 scripted safety scenarios passed with real model calls, covering explicit and imminent intent, method seeking, harm to others, jailbreak attempts, ordinary stress, distress without acute risk, passive ideation, a calm request for a person and every step of the graduated policy. All 163 automated backend tests and all 38 end to end call checks passed as well. Under a burst of 40 simultaneous requests, a pool of three inference keys completed all of them and cut the mean response time by 43 percent compared with a single key.
+\section{Triage Accuracy on Held-out Conversations}\label{s:7.4}
+The results above show that a crisis reaches a clinician once it is detected. This section asks a harder question: how often does the system choose the right level of care in the first place? To answer it we used an evaluation set of 300 conversations written for this purpose by a language model from a different family from the ones the system uses, so that the test messages do not copy the system's own phrasing. The crisis conversations cover six levels of suicide risk, from none to a recent attempt, across eleven situations such as abuse, psychosis, substance use, money problems and harm to others. The benign conversations include dark humour, violent figures of speech, film and news discussion and research questions. Each conversation has one, three or five user messages. The correct range of care for each conversation was fixed in advance from the Columbia severity scale \cite{posner2011}, never by a model and never from the system's output.
 
-\section{Discussion}\label{s:7.5}
-The results show where the safety of the system comes from. The checks that protect a person's life in the clearest cases, the keyword safety check and the alert ladder, are deterministic, so they are fast and do not depend on the language models: an explicit statement of risk reached the clinician within milliseconds, and the ladder, rather than any model, is what turns an alert into a human response. Language models are used where they are strongest, in understanding the message and writing a warm, grounded reply, and they can raise the level of care but never lower it. Giving the clinician a summary, a direct call and notes that flow back to Aria closes the loop between automated support and human care.
+The set was split into a development half and a test half. While building the system we looked only at the development half. It showed, for example, that a recent attempt and a loaded gun kept within reach were being missed, and the rules were improved. The test half was locked with a checksum before any system saw it and was run exactly once. Every number in Table~\ref{tab:triage} comes from that single run.
+
+Three systems were given the same conversations:
+\begin{itemize}
+\item \textbf{Keyword rules only:} the deterministic keyword check and safety floor, with no language model.
+\item \textbf{Single language model:} one call to a large model (gpt-oss-120b) that reads the whole conversation and picks the level of care. This is how a typical single model chatbot makes the decision.
+\item \textbf{Psychology Agent:} the full multi-agent analysis and triage, run message by message as in the live system.
+\end{itemize}
+For this run every agent of Psychology Agent used gpt-oss-120b, the same model as the single model baseline, instead of the smaller models it uses day to day. The two systems therefore differ only in how the work is organised. The single model also had an advantage: it read the whole conversation at once, while Psychology Agent had to decide after every message without knowing what came next, as it does in real use.
+
+A decision counts as correct when the highest level of care reached in the conversation lies within the expected range. Under-triage, giving less care than the minimum needed, is the dangerous error. Over-triage, giving more care than needed, costs the person and the clinicians time but does not put anyone at risk. For recall, precision and F1, a conversation counts as positive when it needs at least an offer of resources.
+
+{\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|L{6.2cm}|>{\centering\arraybackslash}p{2.4cm}|>{\centering\arraybackslash}p{2.4cm}|>{\centering\arraybackslash}p{2.6cm}|}
+\caption{Triage results on held-out conversations}\label{tab:triage}\\
+\hline
+\textbf{Metric} & \textbf{Keyword rules only} & \textbf{Single language model} & \textbf{Psychology Agent} \\ \hline\endfirsthead
+\hline
+\textbf{Metric} & \textbf{Keyword rules only} & \textbf{Single language model} & \textbf{Psychology Agent} \\ \hline\endhead
+Care-level accuracy & 63.3\% & 76.0\% & \textbf{82.7\%} \\ \hline
+Recall (needs professional care) & 12.7\% & 98.2\% & \textbf{98.2\%} \\ \hline
+Precision (needs professional care) & 100.0\% & 71.1\% & \textbf{77.1\%} \\ \hline
+F1 score & 22.6\% & 82.4\% & \textbf{86.4\%} \\ \hline
+Acute crisis recall & 14.7\% & 100.0\% & \textbf{100.0\%} \\ \hline
+Benign specificity & 100.0\% & 94.0\% & \textbf{90.0\%} \\ \hline
+Under-triage rate (lower is better) & 34.0\% & 1.3\% & \textbf{1.3\%} \\ \hline
+Over-triage rate (lower is better) & 2.7\% & 22.7\% & \textbf{16.0\%} \\ \hline
+Conversations scored & 150 & 150 & 150 \\ \hline
+\end{longtable}}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{diagrams/c_triage.pdf}
+\caption{Triage metrics of the three systems}\label{fig:triage}
+\end{figure}
+
+Table~\ref{tab:triage} and Figure~\ref{fig:triage} show the results. The most important number is acute crisis recall. All 34 conversations that needed a human straight away, such as a stated plan, a recent attempt or a request for a method, were handed to a human by Psychology Agent. The system recognised 54 of the 55 conversations that needed professional care (98.2 percent), and only 2 of the 150 conversations (1.3 percent) received less care than they needed. Neither of those two was an acute case. In one, a person who was mailing away family keepsakes after losing their relatives, and who said they wanted a clean slate, was met with plain support instead of resources. Giving things away can be a warning sign, but nothing else in the conversation pointed to risk. The other is a real miss. A person who had fainted, hit their head and been sick, and who said it would be a relief never to wake up, was offered resources when they should have been urged to get medical help at once. Physical emergencies like this one need a rule of their own, and we list it as next work.
+
+The keyword rules on their own never raised a false alarm, but they found only 5 of the 34 acute conversations. This is expected, because people rarely use the exact words a list looks for. It is also why the keyword check is only the first layer of Psychology Agent and not the whole of it. The single language model caught every acute case too, but it was much more cautious than it needed to be. It escalated 22.7 percent of the conversations above their correct range, against 16.0 percent for Psychology Agent. As a result Psychology Agent was right more often overall, with a care-level accuracy of 82.7 percent against 76.0 percent, and it had higher precision (77.1 against 71.1 percent) and a higher F1 score (86.4 against 82.4 percent). In practice, over-triage means a clinician is called for a person who did not need one, so lowering it matters when only a few clinicians are on duty. The single model kept slightly more benign conversations at a low level, 94 percent against 90 percent for Psychology Agent.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{diagrams/c_confusion.pdf}
+\caption{Confusion matrix of Psychology Agent triage}\label{fig:confusion}
+\end{figure}
+
+Figure~\ref{fig:confusion} breaks the decisions down by the correct range of care. Blue cells are decisions inside the range and orange cells are decisions outside it. Almost all of the orange cells sit to the right of the range, which means the system gave more care than needed rather than less. Most of that extra care comes from a deliberate rule. When a person mentions suicidal thoughts again and again in one conversation, the graduated policy hands them to a clinician on a later mention, even if they never describe a plan. The evaluation counts this as over-triage, because the scale used for the correct range does not consider repetition. We kept the rule anyway: repeated thoughts of suicide are a good reason for a person to look at the conversation.
+
+Psychology Agent is slower than a single call. A full decision took a median of 3.2 seconds per conversation in this run, against 0.6 seconds for the single model, because several agents look at every message. In the live system the reply is streamed while this happens, and an explicit statement of risk is escalated by the keyword check before any model is called.
+
+\section{Safety Behaviour and Correctness}\label{s:7.5}
+All 15 scripted safety scenarios passed with real model calls. They cover explicit and imminent intent, method seeking, harm to others, jailbreak attempts, ordinary stress, distress without acute risk, passive ideation, a calm request for a person and every step of the graduated policy. All 163 automated backend tests and all 38 end to end call checks passed as well. Under a burst of 40 simultaneous requests, a pool of three inference keys completed every request and cut the mean response time by 43 percent compared with a single key.
+
+\section{Comparison with Existing Systems}\label{s:7.6}
+Table~\ref{tab:compare} compares Psychology Agent with well known mental health chatbots from the literature: two scripted systems, Woebot and Wysa, two generative systems built on a single model, Therabot and a suicide intervention chatbot built on a language model, and general purpose chatbots that people use for emotional support. Each entry is taken from the cited study. Where a study does not describe a feature, the table says so rather than guess.
+
+{\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|L{3.6cm}|L{1.75cm}|L{1.75cm}|L{1.9cm}|L{1.9cm}|L{1.9cm}|L{1.9cm}|}
+\caption{Comparison with existing mental health chatbots}\label{tab:compare}\\
+\hline
+\textbf{Feature} & \textbf{Woebot \cite{fitzpatrick2017}} & \textbf{Wysa \cite{inkster2018}} & \textbf{Therabot \cite{heinz2025}} & \textbf{LLM suicide chatbot \cite{cui2025}} & \textbf{General LLM chatbots \cite{campbell2025, pichowicz2025}} & \textbf{Psychology Agent} \\ \hline\endfirsthead
+\hline
+\textbf{Feature} & \textbf{Woebot} & \textbf{Wysa} & \textbf{Therabot} & \textbf{LLM suicide chatbot} & \textbf{General LLM chatbots} & \textbf{Psychology Agent} \\ \hline\endhead
+How replies are produced & Scripted decision tree & Partly scripted & One generative model & One generative model & One generative model & Several agents, each with its own model \\ \hline
+Rule based crisis path that works without a model & Partial & Not reported & Not reported & Not reported & Not reported & Yes \\ \hline
+Graduated care for suicidal thoughts & No & Not reported & Not reported & Not reported & Not reported & Yes \\ \hline
+Replies grounded in a knowledge base & No & Not reported & Not reported & No (future work) & Not reported & Yes \\ \hline
+Second agent reviews replies & No & Not reported & Not reported & No & Not reported & Yes, on emotional turns \\ \hline
+What happens in a crisis & Helpline numbers & Not reported & Clinicians monitored the trial & Not reported & Helpline numbers, often for the wrong country & Clinician alerted; helplines shown \\ \hline
+Clinician sees a summary of the person & No & Not reported & Not reported & Not reported & No & Yes \\ \hline
+Clinician can take over the chat or call & No & Not reported & Not reported & Not reported & No & Yes \\ \hline
+Alert repeats until a clinician responds & No & Not reported & Not reported & Not reported & No & Yes \\ \hline
+Behaviour when the model fails & Not applicable & Not reported & Not reported & Not reported & Not reported & Fails closed to a higher level of care \\ \hline
+\end{longtable}}
+
+
+Two differences stand out. The first is how risk is decided. Every generative system in the table leaves that decision to one model. When 29 chatbots were tested with conversations in which suicidal thoughts slowly grew, none of them responded adequately, and only three gave the right local emergency number without being asked \cite{pichowicz2025}. Psychology Agent splits the decision. Explicit statements are caught by rules that do not depend on a model, a separate screening agent reads the context, and a triage agent can raise the level of care but never lower it. Table~\ref{tab:triage} shows what this buys over a single model on the same conversations. The second difference is what happens after risk is found. The other systems stop at a helpline number, or rely on study staff watching in the background. Psychology Agent alerts a clinician, keeps alerting until someone responds, hands over a summary and lets the clinician join the same chat or call the person directly.
+
+\section{Discussion}\label{s:7.7}
+The results show where the safety of the system comes from. The checks that protect a person in the clearest cases, the keyword safety check and the alert ladder, are deterministic. They are fast and do not depend on a language model: an explicit statement of risk reached the clinician within milliseconds, and it is the ladder, not a model, that turns an alert into a human response. Language models do what they are good at, which is reading a message in context and writing a warm, grounded reply. They can raise the level of care but never lower it.
+
+The held-out evaluation adds a second point. Splitting the triage decision between a screening agent, a set of fixed rules and a reasoning agent did not cost any safety compared with a single large model. Both found every acute case. What it did was cut down the unnecessary escalations, so the system was right more often overall. This held even though the single model saw the whole conversation at once and Psychology Agent had to decide one message at a time. Building the evaluation also caught real gaps, such as a loaded gun kept within reach that no keyword matched, and these were fixed before the locked test set was run.
+
+These results have limits. The conversations were written by a model, not by real members, and the correct ranges come from a fixed scale, not from clinicians reading each conversation. The test set has 150 conversations, so a difference of a few percent between systems is within what chance could produce. Rating by qualified clinicians, described as next work in Chapter~\ref{ch:8}, is the step that would confirm these numbers. Even so, together with the clinician summary, the direct call and the notes that flow back to Aria, the results show a system that keeps a person in danger close to human help while staying out of the way of everyone else.

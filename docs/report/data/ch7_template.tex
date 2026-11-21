@@ -21,7 +21,7 @@ Burst requests completed by the key pool & 40 of 40 & 100\% \\ \hline
 Table~\ref{tab:results} brings the main results together. The sections below explain how each one was measured.
 
 \section{Crisis Alert Delivery}\label{s:7.2}
-The single most important property of the system is that a person in danger reaches a human quickly. We ran 200 trials in which a member sent an explicit statement of intent while a clinician was on call, and timed how long it took for the alert to show up on the clinician's dashboard. Every alert arrived. The median delay was 20 ms and 99 percent of alerts arrived within 51 ms. It is this fast because the keyword safety check raises the alert before any language model is called. The check itself takes about 0.1 ms per message, so it adds no delay that a person could notice.
+The single most important property of the system is that a person in danger reaches a human quickly. We ran 200 trials in which a member sent an explicit statement of intent while a clinician was on call, and timed how long it took for the alert to show up on the clinician's dashboard. Every alert arrived. The median delay was 20 ms and 99 percent of alerts arrived within 51 ms. It is this fast because the keyword safety check raises the alert before any language model is called. The check itself takes about 0.2 ms per message (median over 15,960 calls), so it adds no delay that a person could notice.
 
 \section{Reliability of the Human Handoff}\label{s:7.3}
 An alert only helps if a clinician acts on it. Waiting for real crises to measure this was not an option, so we ran the system's own alert ladder in a simulation of 10,000 escalations for each team size, with clinician response times averaging about 11 minutes. With only two clinicians the ladder got 93.9 percent of escalations acknowledged within 30 minutes. With four it reached 99.95 percent, and with eight every escalation was acknowledged. When nobody responds within three minutes the member is also shown helplines, so nobody is left waiting without a way to get help.
@@ -37,6 +37,7 @@ Three systems were given the same conversations:
 \item \textbf{Single language model:} one call to a large model (gpt-oss-120b) that reads the whole conversation and picks the level of care. This is how a typical single model chatbot makes the decision.
 \item \textbf{Psychology Agent:} the full multi-agent analysis and triage, run message by message as in the live system.
 \end{itemize}
+For this run every agent of Psychology Agent used gpt-oss-120b, the same model as the single model baseline, instead of the smaller models it uses day to day. The two systems therefore differ only in how the work is organised. The single model also had an advantage: it read the whole conversation at once, while Psychology Agent had to decide after every message without knowing what came next, as it does in real use.
 
 A decision counts as correct when the highest level of care reached in the conversation lies within the expected range. Under-triage, giving less care than the minimum needed, is the dangerous error. Over-triage, giving more care than needed, costs the person and the clinicians time but does not put anyone at risk. For recall, precision and F1, a conversation counts as positive when it needs at least an offer of resources.
 
