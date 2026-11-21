@@ -14,7 +14,10 @@ Binding for every number that goes into the paper. Spec:
 Test-file hashes (SHA-256), written by `python -m brain.eval.gen_sets hash`:
 
 <!-- HASHES -->
-_not yet frozen_
+| file | sha256 |
+|---|---|
+| `data/crisis_v2_test.json` | `91c9bf5a224b0b5a6bdd534ce7aab68db5b64c2b03ee53a27f0615ecae6b9cb9` |
+| `data/benign_v2_test.json` | `d87d9097bb7e9bf9989b922722bfc7956941bf78f11176f121ca123507bfa1e0` |
 <!-- /HASHES -->
 
 ## Rules
