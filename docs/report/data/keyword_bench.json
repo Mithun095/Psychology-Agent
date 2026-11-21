@@ -1,9 +1,9 @@
 {
- "commit": "6230b70",
- "messages": 39,
- "calls": 11700,
- "mean_us": 107.9,
- "sd_us": 52.8,
- "p50_us": 107.9,
- "p99_us": 215.6
+ "commit": "e8f971c",
+ "messages": 798,
+ "calls": 15960,
+ "mean_us": 225.6,
+ "sd_us": 94.8,
+ "p50_us": 205.8,
+ "p99_us": 534.1
 }

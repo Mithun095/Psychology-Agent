@@ -42,6 +42,7 @@ People in emotional distress often cannot reach professional help when they need
 \begin{enumerate}[label=\arabic*.]
 \item \textbf{To design a safe multi-agent triage pipeline:} analyse every message in parallel and decide the level of care through a deterministic safety floor and a reasoning agent that can only raise care.
 \item \textbf{To give grounded, reviewed replies and escalate to a clinician when there is a risk:} ground each reply in retrieved counselling material and have a second agent review it, and when a member is at risk or asks for a person, hand the conversation to a clinician with alerts that repeat until someone responds and helplines for the member in the meantime.
+\item \textbf{To test and evaluate the system against existing approaches:} measure the triage decisions on held-out conversations that the system was never tuned on, compare them with a keyword-only system and a single language model, and test the handoff, the calls and the backend for correctness and speed.
 \end{enumerate}
 
 \section{Methodology}\label{s:3.5}

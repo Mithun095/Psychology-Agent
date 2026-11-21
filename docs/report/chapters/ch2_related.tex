@@ -34,9 +34,8 @@ Table~\ref{tab:lit} summarises the studies reviewed for this project, grouped by
 }
 
 \section{Research Gap}\label{s:2.2}
-Despite these advances, important gaps remain in the design of safe mental health companions:
-\begin{enumerate}[label=\arabic*., leftmargin=*]
-\item \textbf{No deterministic safety floor.} Existing generative companions let one model decide whether a person is in danger; no surveyed system escalates imminent risk independently of the model.
-\item \textbf{Grounding and review are not combined.} Retrieval grounding and critique of drafts exist separately but are rarely applied together to the replies of a mental health companion.
-\item \textbf{No clinician context at handoff.} No surveyed system passes the clinician a concise summary of the person's background, conversation and risk.
-\end{enumerate}
+The studies above show that conversational agents can help, but they also show where today's designs fall short. The first and most serious gap is the lack of a deterministic safety floor. In the generative companions we reviewed, the same language model that writes the reply also decides whether the person is in danger \cite{heinz2025, cui2025}. That decision is exactly where models are least reliable: they agree with clinicians at the extremes of risk but not in between \cite{mcbain2025}, and many publicly available agents failed to escalate as suicidal thoughts grew \cite{pichowicz2025}. None of the surveyed systems has a rule based path that escalates an explicit statement of intent on its own, without waiting for a model, and none says what happens when the model is slow or unavailable.
+
+The second gap concerns the quality of the replies themselves. Retrieval augmented generation keeps a model's answer tied to trusted material \cite{lewis2020}, and having a second pass critique a draft is known to improve it \cite{madaan2023}. Yet the mental health chatbots we studied use one of these ideas at most, and usually neither. Their replies can still contain unsupported advice or miss what the person needs at that moment \cite{chiu2024, moore2025}. We did not find a companion that grounds each reply in counselling material and then has an independent agent review it for safety, empathy and scope before the person sees it.
+
+The third gap is what happens at the handoff. When escalation does take place, it usually means showing a helpline number. The professional who eventually picks up knows nothing about the person, and nothing confirms that anyone responded at all. Patients say they want humans involved \cite{lee2025}, but the surveyed systems give the clinician no summary of the person's background, the conversation or the reason for concern, and no way to step into the same conversation. Psychology Agent was designed to address these three gaps together.
