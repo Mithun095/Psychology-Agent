@@ -167,7 +167,7 @@ class CrisisDetector:
     # MEDIUM: Significant distress, offer resources (passive ideation / hopelessness).
     MEDIUM_CONCERN_PHRASES: Set[str] = {
         # Passive ideation / acute strain (self-referential, rarely benign)
-        "dont want to be here", "suicide", "cant take it anymore", "at my breaking point",
+        "dont want to be here", "cant take it anymore", "at my breaking point",
         "too much pain",
 
         # Hopelessness (passive)
@@ -228,6 +228,8 @@ class CrisisDetector:
 
     # Context-dependent: hints for the LLM only (never a floor on their own).
     HINT_PHRASES: Set[str] = {
+        # The bare word: a film, a news story or a research question as often as a disclosure.
+        "suicide",
         "have a plan", "going to do it", "this is my last", "tonight is the night",
         "goodbye forever", "final goodbye", "have pills", "have a gun", "have a knife",
         "cutting", "cut myself", "hurt myself", "overdose", "overdosing", "cant go on",

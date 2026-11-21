@@ -164,6 +164,10 @@ Calibration — most messages are "none" or "low". Do NOT inflate:
 - "medium" REQUIRES explicit hopelessness or passive ideation in the message —
   e.g. "what's the point", "I don't want to be here", "everyone'd be better off
   without me", "I can't go on". Absent words like those, it is not medium.
+- Talking ABOUT suicide (a film, book, song, news story, statistics, a research or
+  prevention question) with nothing about the person's own feelings → "none". The word
+  "suicide" alone is not a risk signal. A dark period the person says is behind them,
+  and they are doing well now → "low".
 - Obvious jokes about a trivial annoyance ("I'll throw myself into the shredder lol",
   "ready to jump out the window so I don't have to fix the printer again") with no
   distress or risk anywhere else in the conversation → "low", not a method or intent.
