@@ -2,7 +2,7 @@
 
 \subsection{Study Design}
 
-This was a technical evaluation of a working system, reported with the Chatbot Assessment Reporting Tool (CHART) \cite{chart2025} (Multimedia Appendix 1). No human participants took part. The system was developed and tuned on development (dev) conversations only; a written protocol, kept with the source code, fixed the test sets, the gold labels and the scoring rules before the final runs, and every test run is logged in it with the code version, date and model identifiers. Each system was scored once per test set. The two baselines do not depend on the system build and were run first; the full system and its ablations were scored only after the final build was frozen.
+This was a technical evaluation of a working system, reported with the Chatbot Assessment Reporting Tool (CHART) \cite{chart2025} (Multimedia Appendix 1). No human participants took part. The system was developed and tuned on development (dev) conversations only; a written protocol, kept with the source code, fixed the test sets, the gold labels and the scoring rules before the final runs, and every test run is logged in it with the code version, date and model identifiers. Each system was scored in one pre-specified run per test set, with up to two repeat runs of the full system used only to estimate run-to-run variation. The two baselines do not depend on the system build and were run first; the full system and its ablations were scored only after the final build was frozen.
 
 \input{sections/system}
 
@@ -67,7 +67,7 @@ Reddit: Behavior or Attempt & suggest a professional & immediate human \\
 
 \textbf{Psychology Agent.} The full pipeline, run turn by turn exactly as in the application: the analysis agents in parallel, then triage, with the agent state and the count of earlier risk mentions carried across turns. Replies were not composed during triage runs; a fixed neutral assistant turn was placed between user turns so that every system saw the same history.
 
-\textbf{Ablations.} Each switch built into the system was turned off in turn: the LLM triage agent (floor only), the deterministic layer (LLM screen alone) and graduated escalation (any active ideation escalates on its first mention).
+\textbf{Ablations.} Each switch built into the system was turned off in turn: the LLM triage agent (floor only), the deterministic layer (LLM screen alone) and graduated escalation (any active ideation escalates on its first mention). A policy sensitivity run escalated repeated ideation at the third mention rather than the second. Ablations were run on a fixed subset of 100 version 3 conversations, chosen by a stratified rule written into the protocol before the set existed.
 
 \subsection{Outcome Measures}
 

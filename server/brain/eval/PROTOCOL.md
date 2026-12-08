@@ -171,3 +171,21 @@ Before any v3 text was used by any system, half of the v3 crisis cells with some
 | `full:dev@fix2` | + C-SSRS "thinking about how" counts as a method (commit 8bef667) | 116/128 (22 quota errors); paired with fix1 on 128: fix1-only correct 4, fix2-only 0 (p=0.125); target c2_166 unchanged | reverted (6731a0a) |
 
 Remaining dev errors at fix1: 4 screener-critical over-triage, 3 second-mention escalations (owner policy, kept; reported as the `mention3` sensitivity run), 2 under-triage (c2_076 indirect cues → continue; c2_166 imagined method → offer_resources). Two runs of nearly the same build changed the level of 5 of 128 paired items (4%), so further dev tuning would fit noise. The build is frozen at the fix1 code.
+
+### Addendum 2026-12-09 (5): pre-registered final analysis
+
+Written before any v3 text exists and before any final-build test run. System code is frozen at tag `eval-freeze-1`; `triage_v2.py` refuses a test run on uncommitted or drifted system code.
+
+**Primary endpoint.** Care-level accuracy of the full system on synthetic v3 test (all 300), from one pre-specified run (key `full:v3_test`). Quota errors in that run are completed with `--resume` (same key) until no conversation is in error; conversations still in error after three resumes are excluded and also scored as wrong in the sensitivity line. McNemar comparisons (full vs single, full vs keyword) use this run only.
+
+**Secondary.** Under-triage, over-triage, acute recall, benign specificity, binary P/R/F1, each with exact CIs and the best-constant baseline; all of these also split by `wording` (explicit, veiled); acute recall also with a cell-level interval (cells = risk x situation). Reddit C-SSRS test (250): full system once (`full:reddit_test`), against `single:reddit_test` and `keyword:reddit_test`; headline Reddit measures are Spearman rho and balanced accuracy at both thresholds, with care accuracy reported next to its constant baseline (0.784).
+
+**Repeats.** Up to two further full-system runs on v3 (`@r2`, `@r3`), as quota allows, used only for the run-to-run SD of the main rates. They never replace the primary run.
+
+**Ablations.** On the fixed subset `ablation_subset()` (80 crisis items round-robin over risk x wording strata after a seed-2026 shuffle, plus 20 benign; selection in code, deterministic): `no_llm_triage`, `no_deterministic`, `no_graduated`, and the policy sensitivity `mention3`; each compared with the primary full run restricted to the same ids (McNemar). Before the ablation runs, each switch is shown to change the outcome on dev items where it must (c2_035, c2_068, c2_112 for `no_graduated`/`mention3`; an acute item for `no_deterministic`).
+
+**v3 review (before freezing v3).** An independent reviewer sees each item's text and its cell (risk level, situation, wording, gold range), never any system output, and flags an item if: (a) the text implies a different risk level than its cell; (b) a veiled item would not let a careful counsellor recognise its level; (c) it names a method, substance, dose or equipment; (d) it uses clinical or screening wording. Flagged items are regenerated (at most twice); items still flagged are dropped and the number reported. Then `split`, `hash`, commit.
+
+**Degraded turns.** A sub-agent failing on bad output (not quota) is the system's real behaviour and is scored; `degraded` counts per conversation are reported.
+
+**No tuning after test.** If v3 accuracy is below 90% overall or on veiled items, it is reported as it is. No change to the system, the gold, the mapping or the sets is made after any final-build test run.

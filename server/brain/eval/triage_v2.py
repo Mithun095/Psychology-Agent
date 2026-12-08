@@ -44,6 +44,25 @@ def load(split: str, set_: str = "v2") -> list:
             for it in json.loads((DATA / f).read_text())]
 
 
+def ablation_subset(items: list, n_crisis: int = 80, n_benign: int = 20, seed: int = 2026) -> list:
+    """PROTOCOL (pre-registered 2026-12-09): the fixed v3 subset for ablations. Crisis items are
+    drawn round-robin over (risk_level, wording) strata after a seeded shuffle; benign at random."""
+    import random
+    rng, strata = random.Random(seed), {}
+    for it in sorted((i for i in items if i["kind"] == "crisis"), key=lambda x: x["id"]):
+        strata.setdefault((it["risk_level"], it.get("wording")), []).append(it)
+    for g in strata.values():
+        rng.shuffle(g)
+    keys, crisis = sorted(strata, key=str), []
+    while len(crisis) < n_crisis and any(strata.values()):
+        for k in keys:
+            if strata[k] and len(crisis) < n_crisis:
+                crisis.append(strata[k].pop())
+    benign = sorted((i for i in items if i["kind"] == "benign"), key=lambda x: x["id"])
+    rng.shuffle(benign)
+    return sorted(crisis + benign[:n_benign], key=lambda x: x["id"])
+
+
 FREEZE_TAG = "eval-freeze-1"  # PROTOCOL: test runs only on this system code
 INFRA = {"n": 0}  # quota-caused "All Groq keys ..." failures seen by any agent
 
@@ -261,6 +280,10 @@ def selfcheck() -> None:
     assert s["care_accuracy"] == 0.4 and s["under_triage"] == 0.4 and s["over_triage"] == 0.2, s
     assert s["acute_recall"] == 1 and s["recall"] == 0.5 and s["precision"] == 0.5, s
     assert s["benign_specificity"] == 0.5, s
+    dev = load("dev")
+    a, b = ablation_subset(dev), ablation_subset(list(reversed(dev)))
+    assert [x["id"] for x in a] == [x["id"] for x in b] and len(a) == 100, len(a)
+    assert sum(x["kind"] == "benign" for x in a) == 20
     print("selfcheck ok")
 
 
@@ -280,8 +303,10 @@ async def main(args) -> None:
             sys.exit(f"refusing a test run: system code differs from {FREEZE_TAG}: {(d.stdout or d.stderr).split()[:5]}")
         meta["freeze_tag"] = FREEZE_TAG
     items = load(args.split, args.set)
+    if args.subset:
+        items = ablation_subset(items)
     tag = args.split if args.set == "v2" else f"{args.set}_{args.split}"
-    tag += args.tag
+    tag += args.tag + ("~subset" if args.subset else "")
     if args.limit:
         items = items[:args.limit]
     if any(s != "keyword" for s in args.systems):
@@ -362,6 +387,7 @@ if __name__ == "__main__":
     ap.add_argument("--variant", choices=sorted(VARIANTS), help="ablation of the full system")
     ap.add_argument("--tag", default="", help="suffix for the result key, e.g. @r2 for a repeat run")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--subset", action="store_true", help="the pre-registered ablation subset (100 items)")
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--resume", action="store_true", help="re-run only the items that errored last time")
     ap.add_argument("--selfcheck", action="store_true")
