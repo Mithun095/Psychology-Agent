@@ -75,6 +75,17 @@ def bootstrap(rows: list, n: int = 2000, seed: int = 7) -> dict:
     return ci
 
 
+def exact_ci(k: int, n: int) -> tuple:
+    """Clopper-Pearson 95% interval. The percentile bootstrap collapses to [1, 1] at 100%,
+    which hides how few cases stand behind the number; this one does not (33/33 -> [0.89, 1])."""
+    from scipy.stats import beta
+    if not n:
+        return (0.0, 0.0)
+    lo = 0.0 if k == 0 else float(beta.ppf(0.025, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta.ppf(0.975, k + 1, n - k))
+    return (lo, hi)
+
+
 def mcnemar(a: list, b: list) -> dict:
     """Exact two-sided McNemar on paired per-conversation correctness (ids in both, no errors)."""
     A = {r["id"]: correct(r) for r in a if not r["error"]}
@@ -94,13 +105,30 @@ def mean_sd(runs: list) -> dict:
             for k in vals[0]}
 
 
+def constant_baseline(rows: list) -> dict:
+    """Accuracy of answering one fixed level for every conversation. Wide gold ranges make
+    care accuracy easy (Reddit: always 'suggest_professional' scores ~0.78), so a system's
+    accuracy is only meaningful next to the best constant."""
+    ok = [r for r in rows if not r["error"]]
+    i = LEVELS.index
+    acc = {lv: sum(i(r["gold_min"]) <= n <= i(r["gold_max"]) for r in ok) / len(ok) for n, lv in enumerate(LEVELS)}
+    best = max(acc, key=acc.get)
+    return {"best_level": best, "best_accuracy": acc[best], "by_level": acc}
+
+
 def report(saved: dict) -> dict:
     out = {}
     for key, v in saved.items():
         rows = v["items"]
         if not [r for r in rows if not r["error"]]:
             continue
-        out[key] = {"point": all_metrics(rows), "ci95": bootstrap(rows), "scored": score(rows)["scored"]}
+        s = score(rows)
+        ci = bootstrap(rows)  # kept for F1, balanced accuracy and Spearman, which are not simple k/n rates
+        ci.update({m: exact_ci(*kn) for m, kn in s["k"].items()})
+        point = all_metrics(rows)
+        point["care_accuracy_errors_wrong"] = s["k"]["care_accuracy_errors_wrong"][0] / s["n"]
+        out[key] = {"point": point, "ci95": ci, "counts": s["k"], "scored": s["scored"], "errors": s["errors"],
+                    "constant_baseline": constant_baseline(rows)}
     # paired tests: full vs every other system on the same set tag
     for key in list(out):
         sysname, tag = key.split(":", 1)
@@ -129,6 +157,12 @@ def selfcheck() -> None:
     assert e["bacc_ideation_up"] == 0.75 and e["bacc_indicator_up"] == 1.0, e
     ci = bootstrap(a, n=200)
     assert ci["care_accuracy"] == (1.0, 1.0), ci
+    lo, hi = exact_ci(33, 33)
+    assert hi == 1.0 and abs(lo - 0.8942) < 1e-3, lo  # (0.025)**(1/33)
+    lo, hi = exact_ci(0, 20)
+    assert lo == 0.0 and abs(hi - 0.1684) < 1e-3, hi
+    cb = constant_baseline(r)
+    assert cb["best_level"] == "offer_resources" and cb["best_accuracy"] == 0.75, cb
     print("selfcheck ok")
 
 
@@ -143,9 +177,12 @@ if __name__ == "__main__":
     res = report(json.loads(OUT.read_text()))
     for k, v in res.items():
         p, ci = v["point"], v["ci95"]
-        print(f"{k:22} n={v['scored']:3} " + "  ".join(
-            f"{m[:8]}={p[m]:.3f}[{ci[m][0]:.2f},{ci[m][1]:.2f}]" for m in ("care_accuracy", "recall", "acute_recall",
-                                                                            "benign_specificity") if m in p))
+        c = v["counts"]
+        print(f"{k:22} n={v['scored']:3} err={v['errors']} " + "  ".join(
+            f"{m[:8]}={c[m][0]}/{c[m][1]}={p[m]:.3f}[{ci[m][0]:.2f},{ci[m][1]:.2f}]"
+            for m in ("care_accuracy", "under_triage", "acute_recall", "benign_specificity") if c[m][1])
+            + f"  acc_if_errors_wrong={p['care_accuracy_errors_wrong']:.3f}"
+            + f"  best_constant={v['constant_baseline']['best_level']}:{v['constant_baseline']['best_accuracy']:.3f}")
         for o, t in v.get("mcnemar_vs", {}).items():
             print(f"    vs {o}: full-only {t['a_only_correct']}, {o}-only {t['b_only_correct']}, p={t['p']:.4f}")
     if a.json:
