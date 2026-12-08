@@ -36,6 +36,12 @@ def _status(err: Exception) -> Optional[int]:
     return status
 
 
+def _key_restricted(err: Exception) -> bool:
+    """Groq answers HTTP 400 `organization_restricted` when the key's account is suspended:
+    a dead key (like a 401), not a bad request, so it must not fail the call on every key."""
+    return "organization_restricted" in str(err)
+
+
 def _is_rate_limit(err: Exception) -> bool:
     """Best-effort detection of a rate-limit (429) error across SDKs."""
     status = _status(err)
@@ -299,11 +305,12 @@ class LLMRouter:
                 latency = (time.perf_counter() - started) * 1000
                 status = _status(e)
                 # A revoked / unauthorised key (401), or an account without access to this
-                # model (403), fails only on THAT key: park it and try the next one, instead
-                # of failing ~1/N of all calls (safety would fail closed on every one).
-                if status in (401, 403):
+                # model (403), or a suspended account (400 organization_restricted), fails
+                # only on THAT key: park it and try the next one, instead of failing ~1/N of
+                # all calls (safety would fail closed and the guardrail open on every one).
+                if status in (401, 403) or _key_restricted(e):
                     self._pool.mark_rate_limited(api_key, _AUTH_COOLDOWN_SECONDS,
-                                                 None if status == 401 else model)
+                                                 model if status == 403 else None)
                     trace.record_call(model, idx, latency, False, f"{status} → key parked")
                     continue
                 # A client error (bad model id, 400, 413 too large, auth) fails the same way
@@ -447,10 +454,14 @@ if __name__ == "__main__":
         async def ainvoke(self, messages):
             if self.key == "bad":
                 raise _Err(401)
+            if self.key == "restricted":  # Groq's suspended-account reply
+                e = _Err(400)
+                e.args = ("Error code: 400 - {'error': {'code': 'organization_restricted'}}",)
+                raise e
             return "ok"
 
     r = LLMRouter()
-    r._pool = GroqKeyPool(["bad", "good"], 60)
+    r._pool = GroqKeyPool(["bad", "restricted", "good"], 60)
     r._groq = lambda key, *a, **k: _Fake(key)
     assert asyncio.run(r._run("m", 0.0, 10, [])) == "ok"
     assert r._pool.candidates("other") == ["good"]
