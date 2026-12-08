@@ -1,5 +1,22 @@
 # Q1 Journal Effort — Handoff
 
+> **Latest (2026-12-09, branch `dev/q1-journal`, not merged, not pushed).** Target: JMIR Mental Health
+> (Original Paper). Journal source: `docs/journal/` (build: `python3 docs/journal/build.py --python <venv with
+> pypandoc_binary>` → `docs/journal/build/journal.{pdf,docx}`). Protocol and every rule change: 
+> `server/brain/eval/PROTOCOL.md` (read its 2026-12-09 addenda first).
+> - Dev (v2 dev, 150): baseline 88.5% → @fix1 94.0% [0.89, 0.97], under-triage 2/149, acute 32/32,
+>   benign spec 49/50. @fix2 (C-SSRS "thinking about how" = method) running/finished: check `full:dev@fix2`.
+> - Audit (independent agent): metrics correct, no leakage; v2 test RETIRED (a fix was informed by a test
+>   miss); acute v2 items are all explicit → v3 is half "veiled" (banned-word check); report exact CIs,
+>   best-constant baseline (Reddit: always suggest_professional = 0.784), errors-as-wrong.
+> - Runs are non-deterministic (same item flips level between runs): final test = repeated runs, mean ± SD.
+> - Next: v3 generation (`GEN_SET=v3 venv/bin/python -m brain.eval.gen_sets generate`, Gemini 20 req/day,
+>   resets midnight PT) → independent review (text vs gold, check veiled + no method names) → `split`, `hash`,
+>   commit → freeze build → v3 test (keyword, single, full ×repeats; ablations on a stratified subset) and Reddit
+>   test (keyword, full) → results.tex, abstract, principal findings, conclusions → fresh-eyes claim check →
+>   PDF + DOCX to ~/Downloads → merge --no-ff to main (no push).
+> - Authors must supply: ethics exemption letter ref, CRediT roles (visible bold notes in the PDF).
+
 > Last updated: 2026-11-09 · P0+P1 merged to `main` (merge commit daac4f2); branch `feat/p0-p1-handoff` kept
 > Spec: `docs/superpowers/specs/2026-11-08-q1-handoff-and-evaluation-design.md`
 > Plan (P0+P1): `docs/superpowers/plans/2026-11-08-p0-p1-handoff-and-eval-sets.md`
