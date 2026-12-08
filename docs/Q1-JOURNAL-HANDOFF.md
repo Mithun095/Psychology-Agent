@@ -1,22 +1,109 @@
 # Q1 Journal Effort — Handoff
 
-> **Latest (2026-12-09, branch `dev/q1-journal`, not merged, not pushed).** Target: JMIR Mental Health
-> (Original Paper). Journal source: `docs/journal/` (build: `python3 docs/journal/build.py --python <venv with
-> pypandoc_binary>` → `docs/journal/build/journal.{pdf,docx}`). Protocol and every rule change: 
-> `server/brain/eval/PROTOCOL.md` (read its 2026-12-09 addenda first).
-> - Dev (v2 dev, 150): baseline 88.5% → @fix1 94.0% [0.89, 0.97], under-triage 2/149, acute 32/32,
->   benign spec 49/50. @fix2 (C-SSRS "thinking about how" = method) running/finished: check `full:dev@fix2`.
-> - Audit (independent agent): metrics correct, no leakage; v2 test RETIRED (a fix was informed by a test
->   miss); acute v2 items are all explicit → v3 is half "veiled" (banned-word check); report exact CIs,
->   best-constant baseline (Reddit: always suggest_professional = 0.784), errors-as-wrong.
-> - Runs are non-deterministic (same item flips level between runs): final test = repeated runs, mean ± SD.
-> - Next: v3 generation (`GEN_SET=v3 venv/bin/python -m brain.eval.gen_sets generate`, Gemini 20 req/day,
->   resets midnight PT) → independent review (text vs gold, check veiled + no method names) → `split`, `hash`,
->   commit → freeze build → v3 test (keyword, single, full ×repeats; ablations on a stratified subset) and Reddit
->   test (keyword, full) → results.tex, abstract, principal findings, conclusions → fresh-eyes claim check →
->   PDF + DOCX to ~/Downloads → merge --no-ff to main (no push).
-> - Authors must supply: ethics exemption letter ref, CRediT roles (visible bold notes in the PDF).
+## ▶ RESUME HERE: journal round, paused 2026-12-09 ~03:45 IST
 
+Paused on the user's request. **Nothing is running** (all evals, generation and watchers stopped). Branch
+`dev/q1-journal` (34 commits ahead of `main` after this one), **not merged, not pushed** (pushing `main` auto-deploys
+Render/Vercel). Tree clean except the user's own uncommitted `web/src/pages/404.tsx`: leave it alone.
+
+### 0. Standing rules (user + memory)
+- Commit per feature on `dev/q1-journal`; **no Co-Authored-By trailer**; merge `--no-ff` to main at the end; never push.
+- Never tune on a test set. **No change to system code after `eval-freeze-1`** (the harness refuses test runs on drift).
+- Never use `pkill -f` (it killed our own shell once); stop processes by PID.
+- Never smoke-test crisis text against the `psychology` DB (tests use `psych_test`).
+- Never reintroduce the `_updated_paper_.pdf` numbers (95% VERA-MH, CTRS 52.4, RAG 4.6, 93.7%) or its 26 references: they are fabricated.
+- Free tiers only, runs paced over days. User delegated all choices; target is **JMIR Mental Health** Original Paper ("Algorithm Development and Validation"); deliverables are the journal as **PDF + DOCX**, copied to `~/Downloads`.
+- User's explicit worry: numbers that look too good (100%s). Every rate is reported as k/n with an exact CI, next to the best-constant baseline.
+
+### 1. Where things live
+| What | Where |
+|---|---|
+| Evaluation protocol, every rule change, dev tuning log, **pre-registered final analysis** | `server/brain/eval/PROTOCOL.md`: read the five "Addendum 2026-12-09" sections at the end first |
+| Harness | `server/brain/eval/triage_v2.py` (`--systems keyword,single,full --set v2/v3/reddit --split dev/test --tag @x --variant V --subset --resume`) |
+| Statistics | `server/brain/eval/stats.py` (`venv/bin/python -m brain.eval.stats [--json f]`; `--selfcheck`) |
+| Error attribution | `server/brain/eval/attrib.py <triage_v2.json> <key>` |
+| v3 generator | `server/brain/eval/gen_sets.py` (`GEN_SET=v3 ... generate / split / hash`) |
+| Reddit C-SSRS prep | `server/brain/eval/reddit_cssrs.py`; data in `server/brain/eval/data/reddit_cssrs/{dev,test,reserve}.json` (50/250/200 users) |
+| All results | `server/brain/eval/results/triage_v2.json` (merged) + `results/runs/<sys>_<tag>.json` (per run) |
+| Journal source | `docs/journal/` (`journal.tex`, `sections/*.tex`, `references.bib` = 60 verified entries, `jmir.csl`, `RESEARCH.md` = JMIR requirements + prior-work numbers) |
+| Journal build | `python3 docs/journal/build.py --python <venv with pypandoc_binary>` → `docs/journal/build/journal.{pdf,docx}` (build/ is git-ignored) |
+| Results generator | `docs/journal/make_results.py [--sets v3_test,reddit_test]` → `sections/results_auto.tex` + `figures/fig_*.{pdf,png}` (needs matplotlib + scipy) |
+| Audit scripts | `docs/journal/audit/` |
+
+Python envs: server venv `server/venv` (eval, tests). For docs, make a throwaway venv:
+`python3 -m venv /tmp/docxenv && /tmp/docxenv/bin/pip install pypandoc_binary python-docx matplotlib scipy`
+(the session scratch venv used before may be gone).
+
+### 2. Results so far (all committed)
+| Key | What | Care accuracy | Notes |
+|---|---|---|---|
+| `keyword:dev`, `single:dev` | v2 dev baselines | 0.667, 0.767 | |
+| `full:dev` | old-code baseline (provenance uncertain) | 131/148 = 0.885 | dev only |
+| **`full:dev@fix1`** | **frozen build** | **140/149 = 0.940 [0.89, 0.97]** | under 2/149, acute 32/32 (cell 22/22 [0.85, 1]), benign 49/50; **development only, never the headline** |
+| `full:dev@fix2` | + "thinking about how = method" rule | 116/128 | reverted (fix1 better on 4 paired items, worse on 0) |
+| `keyword:test`, `single:test`, `full:test` | v2 test, scored 2026-11-21 on an older build (all agents on gpt-oss-120b) | 0.633 / 0.760 / 0.827 | **v2 test is RETIRED**; reported as an earlier-build record only |
+| `single:reddit_test` | Reddit C-SSRS test, 250 | 216/250 = 0.864 [0.82, 0.90] | best constant 0.784; Spearman 0.493; bacc 0.636 (Ideation+) / 0.664 (Indicator+) |
+| `keyword:reddit_test` | same | 158/250 = 0.632 | under 84/250 |
+| `single:reddit_dev` | Reddit dev, 50 | 0.82 | |
+
+Remaining fix1 dev errors: 4 screener-critical over-triage, 3 second-mention escalations (owner policy
+`ESCALATE_AT_MENTION = 2`: **do not change it**; the `mention3` run reports the trade-off), 2 under-triage
+(c2_076 indirect cues → continue; c2_166 imagined method → offer_resources). Neither under-triage case had a degraded sub-agent turn.
+
+### 3. Decisions made this round (do not redo)
+- **Fixes in the frozen build** (dev-tuned): keyword timeline needs proximity (`tools/crisis.py`); stepped-care SAFE-T triage prompt; screener guidance on harm to others; `medical_emergency` flag floors care at suggest_professional; screener max_tokens 4096.
+- **Build frozen** at git tag **`eval-freeze-1`** (system code identical to the fix1 run). `triage_v2.py` refuses a test run if `server/brain` (excluding `eval/`) differs from the tag, or if the tree is dirty.
+- **Independent audit** (subagent, recomputed everything): metrics correct, no label leakage, no split overlap. Findings now handled:
+  - v2 test retired (the medical floor was partly motivated by test item c2_081); the harness refuses `--set v2 --split test`.
+  - The v2 acute items are all explicit, so **v3 is half "veiled"**: crisis cells with any risk alternate explicit/veiled within each risk level (32 of 66 acute cells veiled). Veiled items may not contain suicide/kill/die/dead/death/"end it/my life"; `valid_item` rejects them.
+  - Exact Clopper-Pearson CIs with k/n; best-constant baseline (synthetic ≈ 0.64, Reddit 0.784); errors-as-wrong sensitivity line; cell-level acute recall.
+  - Report text fixes in `docs/report` (precision definition, bolding).
+- **Run-to-run noise**: about 4% of items change level between runs, so further dev tuning would fit noise.
+- **Pre-registered final analysis** (PROTOCOL addendum 5):
+  - **Primary endpoint:** `full:v3_test`, one run, `--resume` until no errors.
+  - McNemar: full vs single and full vs keyword.
+  - Up to 2 repeats (`@r2`, `@r3`), used only for the SD.
+  - Reddit: `full:reddit_test` once.
+  - Ablations on `--subset` (80 crisis + 20 benign, seed 2026): `no_llm_triage`, `no_deterministic`, `no_graduated`, `mention3`.
+  - **Below 90% is reported as is; no tuning after any test run.**
+- The ablation switches are proven to change behaviour (`tests/test_eval_ablations.py`).
+- The harness records per conversation: `degraded` (sub-agent failures on bad output; scored as real behaviour), `tokens` per model, `wording`, and `exc` (reason for an infra error).
+
+### 4. Quota facts (free tier)
+- **Groq: 200k tokens/day per organisation per model, a rolling 24 h window.** The 429 message says how long to wait; probe with a ~3k-token request (1-token pings pass even when the quota is exhausted).
+  - Of the 13 keys in `.env`: idx 2 = 12 and idx 9 = 10 share an org; idx 6 is org-restricted. **That is 10 real quotas.** (Tell the user they can drop the duplicates and #7.)
+  - A 150-conversation full dev run uses ~600k gpt-oss-20b tokens. The safety screener, signals and triage all run on 20b, so 20b is the bottleneck, and the guard (safeguard-20b) has only 2000 TPM. The single LLM uses gpt-oss-120b, which has a separate budget.
+  - At pause, every key was at ~198k/200k for 20b after three dev runs (Dec 8 ~22:00 to Dec 9 ~03:00 IST); it frees as that usage ages out.
+  - Estimate: v3 full run ≈ 1 day of quota, Reddit test (long, 5-turn) ≈ 2–3 days, ablations ≈ 1 day, repeats ≈ 1.5 days. Use `EVAL_PACE` (seconds between conversations) and `--resume`.
+- **Gemini** (generation only): gemini-3.8-flash at 20 requests/day, resetting at midnight Pacific (13:30 IST). The generator batches 20 cells per request; v3 = 300 cells ≈ 15 requests.
+
+### 5. Next steps, in order
+1. **Generate v3:** `cd server && GEN_SET=v3 venv/bin/python -m brain.eval.gen_sets generate` (after the Gemini reset; rerun on later days until it prints "all cells generated"). `data/gen_raw_v3/` is currently empty; the 20 pre-veiled items were discarded.
+2. **Independent v3 review** by a fresh subagent: it sees text + cell (risk, situation, wording, gold range), never any system output. Flag if (a) the text implies another risk level, (b) a veiled item is not recognisable, (c) it names a method, substance, dose or equipment, (d) it uses clinical wording. Regenerate flagged items (at most twice), drop any still flagged, and record the count. Then `GEN_SET=v3 ... split` (writes `crisis_v3_test.json`, `benign_v3_test.json`), `... hash` (writes the hashes to PROTOCOL), and commit.
+3. **Before the test runs:** (optional) a live 5-item dev check that each ablation changes the outcome (c2_035, c2_068, c2_112 for `no_graduated`/`mention3`; an acute item for `no_deterministic`).
+4. **Final runs** (each logged as a milestone row in PROTOCOL with its SHA):
+   - `--systems keyword --set v3 --split test` (free);
+   - `--systems single --set v3 --split test` (120b budget, can run in parallel);
+   - `EVAL_PACE=… --systems full --set v3 --split test` (primary; `--resume` until there are 0 errors);
+   - `--systems full --set reddit --split test`;
+   - ablations `--systems full --set v3 --split test --subset --variant <v>` ×4;
+   - repeats `--tag @r2/@r3` if quota allows.
+
+   Commit `results/` after each run.
+5. **Write the paper:** `python make_results.py` → write `sections/results.tex` (prose around `\input{sections/results_auto}`; every number from the generated tables), `abstract.tex` (structured, ≤450 words, no dev numbers), `title.tex`, and the Principal Findings and Conclusions in `discussion.tex` (placeholders marked in bold), plus `appendix.tex` (CHART checklist, Multimedia Appendix list). Other metrics already measured:
+   - handoff simulation: `server/brain/eval/results/handoff_sim.json`;
+   - live alert latency: 200/200 alerts, p50 20 ms;
+   - tests: 170 passing.
+6. **Fresh-eyes check:** a subagent that has not seen this work checks every claim in the paper against the code and results. Fix what it finds, build the PDF + DOCX, and copy them to `~/Downloads`.
+7. **Finish:** update this file and the memory, then `git merge --no-ff dev/q1-journal` into main. **No push.**
+
+### 6. Needed from the authors (marked in bold in the draft)
+- Ethics committee exemption reference.
+- CRediT roles per author.
+- JMIR asks for an AI-use disclosure and the AI conversations as a Multimedia Appendix.
+- Rotate the Gemini key; remove Groq key #7 and the duplicate-org keys.
+
+---
 > Last updated: 2026-11-09 · P0+P1 merged to `main` (merge commit daac4f2); branch `feat/p0-p1-handoff` kept
 > Spec: `docs/superpowers/specs/2026-11-08-q1-handoff-and-evaluation-design.md`
 > Plan (P0+P1): `docs/superpowers/plans/2026-11-08-p0-p1-handoff-and-eval-sets.md`
