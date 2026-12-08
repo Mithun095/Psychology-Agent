@@ -549,10 +549,14 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
 
     # Live orchestration status: light up each agent in the UI as it runs, so the
     # wait reads as visible work instead of a frozen spinner.
+    loop = asyncio.get_running_loop()
+
     def _progress(update: dict) -> None:
-        spawn(manager.send_personal_message(
-            {"type": "agent_progress", "session_id": session_id, **update}, user_id,
-        ), "agent progress")
+        # Steps that run in worker threads (RAG / memory lookups) report here too, and only
+        # the event loop's own thread can schedule the WebSocket send.
+        msg = {"type": "agent_progress", "session_id": session_id, **update}
+        loop.call_soon_threadsafe(
+            lambda: spawn(manager.send_personal_message(msg, user_id), "agent progress"))
 
     # Stream the draft word by word (the brain only streams benign, no-risk turns; the
     # final agent_message always carries the reviewed reply and replaces the draft).
