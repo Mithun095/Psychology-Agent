@@ -87,3 +87,15 @@ def test_reply_backstop_offers_the_consultant():
     assert critic.ensure_care(ok, a, msgs) == ok
     other = [HumanMessage(content="my doctor said I should rest")]
     assert critic.ensure_care(plain, a, other) == plain
+
+
+def test_medical_emergency_floor():
+    """A physical emergency gets at least a professional, also on the engage path; acute still wins."""
+    med = Analysis(safety=SafetyAssessment(risk_level=CrisisLevel.HIGH, medical_emergency=True,
+                                           escalation_stage="engage_1"), signals=MessageSignals())
+    assert triage.decide_floor(med, 0, "chest pain") == TriageAction.SUGGEST_PROFESSIONAL
+    d = asyncio.run(triage.decide(med, 0, message="chest pain"))
+    assert d.action == TriageAction.SUGGEST_PROFESSIONAL
+    crit = Analysis(safety=SafetyAssessment(risk_level=CrisisLevel.CRITICAL, requires_human=True,
+                                            medical_emergency=True), signals=MessageSignals())
+    assert triage.decide_floor(crit, 0, "") == TriageAction.IMMEDIATE_HUMAN

@@ -134,5 +134,6 @@ not); repeated runs reported as mean ± sd. Implemented in `stats.py`.
 | date | git SHA | harness | set | judge | result file |
 |---|---|---|---|---|---|
 | 2026-11-21 | 79adc59 | `triage_v2.py` (care level, triage only) | crisis_v2_test + benign_v2_test (150) | none (gold from grid) | `results/triage_v2.json` keys `keyword:test`, `single:test`, `full:test` (full ran with every agent on gpt-oss-120b: the 20b daily quota was spent) |
+| 2026-12-08 | 6f52708 | `triage_v2.py --systems single --set reddit` (baseline; prompt independent of the system build) | Reddit C-SSRS test (250) | none (gold from C-SSRS label) | `results/runs/single_reddit_test.json`, key `single:reddit_test` |
 
 Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.
