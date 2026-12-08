@@ -698,7 +698,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             except (ValueError, KeyError, ValidationError):
                 await manager.send_personal_message(
                     {"type": "error", "message": "Messages must be text between 1 and 5000 characters.",
-                     "session_id": session_id},
+                     "session_id": session_id, "unsaved": True},
                     user_id,
                 )
                 continue
@@ -707,7 +707,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             if not chat_limiter.allow(user_id):
                 await manager.send_personal_message(
                     {"type": "error", "message": "You’re sending messages very quickly — give it a moment.",
-                     "session_id": session_id},
+                     "session_id": session_id, "unsaved": True},
                     user_id,
                 )
                 continue

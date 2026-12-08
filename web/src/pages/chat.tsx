@@ -29,6 +29,7 @@ const uid = () => Math.random().toString(36).slice(2);
 // Same rule on the WebSocket and REST paths, so the hotline banner can't depend on transport.
 // Only a real escalation (imminent danger, or repeated suicidal thoughts) brings up the
 // hotline banner; an earlier mention is met in the conversation itself.
+const MAX_MESSAGE = 5000; // the server's limit (ChatMessageRequest)
 const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
   Boolean(r.should_escalate) || String(r.crisis_level) === 'critical';
 
@@ -126,6 +127,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
 
   // Pull clinician messages the socket missed (poll fallback, and after every reconnect).
   const seenProRef = useRef<Set<string>>(new Set());
+  const lastSentRef = useRef('');
   const syncPro = async (sid: string) => {
     try {
       const { messages: hist } = await getHistory(sid);
@@ -248,6 +250,12 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
         // doesn't hang, and surface the message as a system line.
         setThinking(false);
         setMessages(dropDraft);
+        if (data.unsaved) {
+          // Refused before it was saved: take the bubble back and return the text to the
+          // composer, instead of showing it as sent and losing it on reload.
+          setMessages(m => { const i = m.map(x => x.sender).lastIndexOf('user'); return i < 0 ? m : m.filter((_, j) => j !== i); });
+          setInput(t => t || lastSentRef.current);
+        }
         const errId = uid();
         const errContent = String(data.message || 'Something went wrong — please try again.');
         setMessages(m => [...m, { id: errId, sender: 'agent', content: errContent }]);
@@ -414,6 +422,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
   };
 
   const deliver = (text: string, waited = 0) => {
+    lastSentRef.current = text; // restored to the composer if the server refuses it
     setTrace(undefined); setLive({});
     let socket = socketRef.current;
     const dead = !socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING;
@@ -445,7 +454,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
 
   const send = () => {
     const text = input.trim();
-    if (!text || thinking) return;
+    if (!text || thinking || text.length > MAX_MESSAGE) return;
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
     setInput('');
     deliver(text);
@@ -685,8 +694,13 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
                 disabled={!!fatal}
                 banner={escalated ? crisisBanner : null}
               />
-              <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
+              <Button onClick={send} disabled={!input.trim() || thinking || !!fatal || input.trim().length > MAX_MESSAGE} aria-label="Send">Send</Button>
             </div>
+            {input.length > MAX_MESSAGE - 500 && (
+              <p role="status" className={cx('mt-1 text-right text-[13px]', input.trim().length > MAX_MESSAGE ? 'font-semibold text-warm-deep' : 'text-muted')}>
+                {input.trim().length} / {MAX_MESSAGE} characters{input.trim().length > MAX_MESSAGE ? ': please shorten it a little, or send it in two parts' : ''}
+              </p>
+            )}
             <p className="mt-2 text-center text-[13px] text-muted">
               Private to you. Aria offers support, not medical advice or diagnosis.
             </p>
