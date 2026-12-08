@@ -123,6 +123,11 @@ async def create_anonymous_user(user_data: AnonymousUserCreate) -> Token:
     return Token(access_token=access_token, user=user_response)
 
 
+# Checked against when the username doesn't exist, so a miss costs the same bcrypt time as
+# a wrong password and response time doesn't reveal which names are registered.
+_NO_USER_HASH = get_password_hash("no-such-user")
+
+
 async def login_user(login_data: UserLogin) -> Token:
     """Login user with username and password"""
     users_collection = get_collection("users")
@@ -132,6 +137,7 @@ async def login_user(login_data: UserLogin) -> Token:
     user = (await users_collection.find_one({"username": login_data.username})
             or await users_collection.find_one({"username": login_data.username.lower()}))
     if not user:
+        await asyncio.to_thread(verify_password, login_data.password, _NO_USER_HASH)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password"
@@ -190,8 +196,9 @@ async def get_user_by_id(user_id: str) -> Optional[dict]:
 
 
 
-async def change_password(user_id: str, current_password: str, new_password: str) -> None:
-    """Change a password after checking the current one (bcrypt off the event loop)."""
+async def change_password(user_id: str, current_password: str, new_password: str) -> str:
+    """Change a password after checking the current one (bcrypt off the event loop).
+    Every older token stops working, so this returns a fresh one for the caller's device."""
     users_collection = get_collection("users")
     user = await users_collection.find_one({"_id": ObjectId(user_id)})
     if not user or not await asyncio.to_thread(verify_password, current_password, user.get("hashed_password", "")):
@@ -202,3 +209,4 @@ async def change_password(user_id: str, current_password: str, new_password: str
         {"_id": user["_id"]},
         {"$set": {"hashed_password": await asyncio.to_thread(get_password_hash, new_password),
                   "password_changed_at": datetime.utcnow()}})
+    return create_access_token(data={"user_id": user_id})

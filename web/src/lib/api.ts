@@ -603,9 +603,11 @@ export async function getCredentialFile(userId: string): Promise<Blob> {
 export function rejectProfessional(userId: string, reason: string) {
   return request(`/api/v1/admin/professionals/${encodeURIComponent(userId)}/reject`, { method: 'POST', body: { reason } });
 }
+/** Changing the password signs out every other device; this one keeps the fresh token. */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  await rawFetch('/api/v1/auth/change-password', {
+  const res = await rawFetch('/api/v1/auth/change-password', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
   });
+  setToken((await res.json()).access_token);
 }

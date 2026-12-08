@@ -7,6 +7,7 @@ Author: Vignesh (Backend Developer)
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from datetime import timezone
 from typing import Optional
 
 from app.utils.security import decode_access_token
@@ -29,6 +30,10 @@ async def _verify_token(token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     if not user.get("is_active", True):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
+    changed = user.get("password_changed_at")
+    if changed and payload.get("iat", 0) < int(changed.replace(tzinfo=timezone.utc).timestamp()):
+        # Issued before the latest password change: a stolen session ends with the change.
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired, please sign in again")
     user["id"] = str(user["_id"])
     return user
 

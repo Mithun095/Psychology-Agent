@@ -105,7 +105,8 @@ async def test_auth():
 
 
 
-@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/change-password")
 async def change_my_password(body: ChangePassword, current_user: dict = Depends(get_current_user)):
-    """Change your password (requires the current one)."""
-    await change_password(current_user["id"], body.current_password, body.new_password)
+    """Change your password (requires the current one). Signs out every other session and
+    returns a new token for this one."""
+    return {"access_token": await change_password(current_user["id"], body.current_password, body.new_password)}
