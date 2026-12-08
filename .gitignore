@@ -50,6 +50,7 @@ env/
 # ============================================
 node_modules/
 .next/
+.next-check/
 *.tsbuildinfo
 out/
 .nuxt/

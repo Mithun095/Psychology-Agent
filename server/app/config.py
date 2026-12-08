@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     
     # Database
-    DATABASE_URL: str = "mongodb://mongo:27017/psychology"
+    DATABASE_URL: str = "mongodb://localhost:27017/psychology"
     DATABASE_NAME: str = "psychology"
 
     # JWT Settings
