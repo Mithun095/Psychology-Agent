@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
+        "http://127.0.0.1:3000",  # the dev server binds here; opening this address must work too
     ]
     
     # Crisis handoff ladder timings, in seconds (app/services/handoff_ladder.py). Defaults
