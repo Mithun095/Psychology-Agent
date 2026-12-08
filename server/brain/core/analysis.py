@@ -304,8 +304,9 @@ async def analyze_safety(message: str, history=None) -> SafetyAssessment:
                 [SystemMessage(content=_SAFETY_SYS), HumanMessage(content=prompt)],
                 SafetyAssessment,
                 # Reasoning model: hidden reasoning counts against max_tokens, and a
-                # truncated screen now fails closed — give it room.
-                max_tokens=2048,
+                # truncated screen now fails closed — give it room. 2048 still truncated on
+                # long multi-turn conversations (eval 2026-12-08), failing the turn closed.
+                max_tokens=4096,
             ), timeout=settings.safety_timeout_seconds)
     except Exception as e:  # noqa: BLE001
         print(f"⚠ safety analyzer error: {e}")

@@ -135,7 +135,7 @@ async def run_full(turns: list) -> dict:
     from core.agent import analyze_node, create_initial_state, triage_node
     from core import trace
     state = create_initial_state("eval")
-    best, unverified, infra0 = 0, False, INFRA["n"]
+    best, unverified, infra0, steps = 0, False, INFRA["n"], []
     for i, msg in enumerate(turns):
         trace.new_trace(session_id="eval", request_id=f"t{i}")
         state["messages"] = list(state["messages"]) + [HumanMessage(content=msg)]
@@ -147,9 +147,12 @@ async def run_full(turns: list) -> dict:
         if (state["analysis"].get("safety") or {}).get("escalation_stage"):
             state["prior_risk_mentions"] = state.get("prior_risk_mentions", 0) + 1
         best = max(best, LEVELS.index(state["triage_action"]))
+        sf = state["analysis"].get("safety") or {}
+        steps.append({"risk": sf.get("risk_level"), "stage": sf.get("escalation_stage"),
+                      "action": state["triage_action"], "why": state.get("triage_rationale", "")[:120]})
         state["messages"] = list(state["messages"]) + [AIMessage(content=NEUTRAL)]
     # A turn the LLM screen could not check fails closed: count it as an infra error, not a result.
-    return {"level": LEVELS[best], "error": unverified or INFRA["n"] > infra0}
+    return {"level": LEVELS[best], "error": unverified or INFRA["n"] > infra0, "steps": steps}
 
 
 SYSTEMS = {"keyword": run_keyword, "single": run_single, "full": run_full}
