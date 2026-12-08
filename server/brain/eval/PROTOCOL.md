@@ -137,3 +137,12 @@ not); repeated runs reported as mean ± sd. Implemented in `stats.py`.
 | 2026-12-08 | 6f52708 | `triage_v2.py --systems single --set reddit` (baseline; prompt independent of the system build) | Reddit C-SSRS test (250) | none (gold from C-SSRS label) | `results/runs/single_reddit_test.json`, key `single:reddit_test` |
 
 Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.
+
+### Addendum 2026-12-09: reporting rules for extreme and easy numbers
+
+Added after an audit of the dev results, before any final test run. Nothing here changes a gold label, a set or a system.
+
+- Rates (care accuracy, under/over-triage, precision, recall, acute recall, benign specificity) get **exact Clopper-Pearson 95% intervals** with their raw k/n. The percentile bootstrap collapses to [1, 1] at 100% (e.g. acute recall 33/33 is reported as 1.00 [0.89, 1.00], not [1.00, 1.00]). The bootstrap is kept only for F1, balanced accuracy and Spearman.
+- Every set reports the **best constant-level baseline** next to care accuracy. With range gold, answering one fixed level is not 25%: on synthetic v2 it is 0.63-0.65 (always offer_resources), on Reddit C-SSRS test 0.784 (always suggest_professional). Reddit care accuracy is therefore a weak measure and is reported after the graded measures (Spearman, balanced accuracy), not as a headline.
+- Conversations that still fail after reruns are also scored as wrong (`care_accuracy_errors_wrong`), as a sensitivity check.
+- Acute recall is always reported with over-triage beside it: 100% acute recall is only meaningful if the system is not handing over everything.

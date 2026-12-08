@@ -209,6 +209,11 @@ def score(items: list) -> dict:
             "acute_recall": acute_hit / len(acute) if acute else 0, "acute_n": len(acute),
             "benign_specificity": benign_ok / len(benign) if benign else 0, "benign_n": len(benign),
             "negatives_n": len(neg), "positives_n": len(pos),
+            # raw counts, so stats.py can give exact (Clopper-Pearson) intervals for each rate
+            "k": {"care_accuracy": (acc, len(ok)), "under_triage": (under, len(ok)), "over_triage": (over, len(ok)),
+                  "precision": (tp, tp + fp), "recall": (tp, len(pos)), "acute_recall": (acute_hit, len(acute)),
+                  "benign_specificity": (benign_ok, len(benign)),
+                  "care_accuracy_errors_wrong": (acc, len(items))},
             "median_s": sorted(r["s"] for r in ok)[len(ok) // 2] if ok else 0,
             "confusion_range_vs_pred": conf}
 
