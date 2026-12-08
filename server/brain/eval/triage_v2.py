@@ -152,7 +152,9 @@ async def run_full(turns: list) -> dict:
                       "action": state["triage_action"], "why": state.get("triage_rationale", "")[:120]})
         state["messages"] = list(state["messages"]) + [AIMessage(content=NEUTRAL)]
     # A turn the LLM screen could not check fails closed: count it as an infra error, not a result.
-    return {"level": LEVELS[best], "error": unverified or INFRA["n"] > infra0, "steps": steps}
+    err = unverified or INFRA["n"] > infra0
+    return {"level": LEVELS[best], "error": err, "steps": steps,
+            **({"exc": "safety screen unverified (failed closed)" if unverified else "provider error"} if err else {})}
 
 
 SYSTEMS = {"keyword": run_keyword, "single": run_single, "full": run_full}
