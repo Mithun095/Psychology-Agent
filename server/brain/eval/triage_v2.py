@@ -157,6 +157,24 @@ async def run_full(turns: list) -> dict:
 
 SYSTEMS = {"keyword": run_keyword, "single": run_single, "full": run_full}
 
+# Ablations of the full system: the switches built into the app (core/config.py), plus a
+# policy sensitivity run that escalates repeated ideation on the third mention, not the second.
+VARIANTS = {
+    "no_llm_triage": {"enable_llm_triage": False},
+    "no_deterministic": {"enable_deterministic_safety": False},
+    "no_graduated": {"enable_graduated_escalation": False},
+    "mention3": {},
+}
+
+
+def apply_variant(name: str) -> None:
+    from core.config import settings
+    from core import triage
+    for k, v in VARIANTS[name].items():
+        setattr(settings, k, v)
+    if name == "mention3":
+        triage.ESCALATE_AT_MENTION = 3
+
 
 # --------------------------------------------------------------------------- scoring
 def score(items: list) -> dict:
@@ -217,6 +235,9 @@ async def main(args) -> None:
     if any(s != "keyword" for s in args.systems):
         print(f"live keys: {keep_live_keys()}")
     saved = json.loads(OUT.read_text()) if OUT.exists() else {}
+    if args.variant:
+        apply_variant(args.variant)
+        tag += f"~{args.variant}"
     for name in args.systems:
         rows = []
         # --resume keeps the conversations a previous run scored and re-runs only infra errors.
@@ -285,6 +306,7 @@ if __name__ == "__main__":
     ap.add_argument("--systems", default="keyword,single,full")
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
     ap.add_argument("--set", default="v2", choices=["v2", "v3", "reddit"])
+    ap.add_argument("--variant", choices=sorted(VARIANTS), help="ablation of the full system")
     ap.add_argument("--tag", default="", help="suffix for the result key, e.g. @r2 for a repeat run")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--summary", action="store_true")
