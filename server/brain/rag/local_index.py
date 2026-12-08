@@ -207,7 +207,7 @@ class LocalHybridIndex:
             self._ready = True
 
     def _init_chroma(self, corpus: List[RawDoc]):
-        # No raw corpus (e.g. Docker, where data/ is not shipped) can still mean a
+        # No raw corpus (e.g. a deploy where data/ is not shipped) can still mean a
         # shipped, already-built chroma_db — open it rather than skipping dense retrieval.
         if not corpus and not _CHROMA_PATH.exists():
             return

@@ -1,0 +1,2 @@
+# Keep shell scripts runnable after a Windows checkout (Git would otherwise give them CRLF).
+*.sh text eol=lf

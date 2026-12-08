@@ -35,7 +35,7 @@ def _find_repo_env() -> str:
         if os.path.exists(candidate):
             return candidate
         d = os.path.dirname(d)
-    # Fallback (e.g. in Docker where env comes from the environment, not a file).
+    # Fallback (e.g. on a host like Render where env comes from the environment, not a file).
     return os.path.join(d, ".env")
 
 
@@ -141,7 +141,7 @@ class Settings(BaseSettings):
         Accepts any mix of: GROQ_API_KEYS (comma-separated, used on Render), the legacy
         single GROQ_API_KEY, and numbered GROQ_API_KEY_1, GROQ_API_KEY_2, … (one per line
         in .env, easy to read and count). Numbered keys come from the process environment
-        (Docker/hosts) and from the .env file itself (local runs).
+        (hosts) and from the .env file itself (local runs).
         """
         raw = [self.groq_api_keys or "", self.groq_api_key or ""]
         numbered = {}
