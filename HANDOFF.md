@@ -28,18 +28,19 @@ MongoDB (port 27017)  ───────────────────�
 
 ```
 Psychology Agent/
-├── docker-compose.yml          # single-command spin-up (server + web + mongo)
+├── run.py / run.sh            # setup | start | check launcher (native, no Docker)
+├── render.yaml                 # Render blueprint for the hosted API
 ├── .env.example                # copy to .env, fill in keys
 ├── plan.md                     # feature backlog + build log (source of truth)
 ├── ARCHITECTURE.md             # architecture decisions history
-├── RUN.md                      # full local-run instructions
+├── RUN.md                      # setup, run, check, hosting, troubleshooting
 ├── TESTING.md                  # how to run evals
 ├── HANDOFF.md                  # this file
 │
 ├── server/                     # Python service (FastAPI + brain in-process)
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── venv/                   # server app venv (FastAPI + langchain + mongo driver)
+│   ├── requirements.txt        # local deps (API + brain); requirements-render.txt for Render
+│   ├── venv/                   # the one Python venv (created by run.py setup)
+│   ├── tests/                  # pytest suite (db psych_test)
 │   │
 │   ├── app/                    # FastAPI layer
 │   │   ├── main.py             # app startup, CORS, router registration
@@ -88,8 +89,6 @@ Psychology Agent/
 │   │       └── websocket.py    # WS connection manager (broadcast, kick)
 │   │
 │   └── brain/                  # multi-agent brain (imported in-process by app/)
-│       ├── venv/               # brain venv (sentence-transformers, pymupdf, etc.)
-│       │
 │       ├── core/
 │       │   ├── agent.py        # LangGraph state machine — THE ENTRY POINT
 │       │   ├── analysis.py     # parallel specialist analyzers (mood, crisis, intent…)
@@ -145,7 +144,6 @@ Psychology Agent/
 │           └── eval_rag.py     # RAGAS-style context relevance + faithfulness eval
 │
 └── web/                        # Next.js 14 frontend (TypeScript)
-    ├── Dockerfile
     ├── package.json
     └── src/
         ├── pages/
@@ -183,9 +181,10 @@ Copy `.env.example → .env` and fill in:
 |---|---|---|
 | `GROQ_API_KEYS` | **Yes** | Comma-separated Groq keys (`gsk_...`). Add multiple keys to pool for higher throughput — brain round-robins them with 429 cool-down. |
 | `JWT_SECRET` | **Yes** | Long random string. Generate: `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `DATABASE_URL` | **Yes** | `mongodb://localhost:27017/psychology` locally. Docker overrides to `mongo:27017` automatically. |
+| `DATABASE_URL` | **Yes** | `mongodb://localhost:27017/psychology` (local MongoDB Community Server) or a MongoDB Atlas URL. |
 | `PINECONE_API_KEY` | Optional | If set, the brain uses Pinecone as primary RAG. If absent, falls back to local hybrid index (BM25 + ChromaDB). |
 | `PINECONE_INDEX_NAME` | Optional | Default: `psychology-agent-384` (dimension 384, cosine). |
+| `SERVER_PORT` | Optional | API port used by `run.py` (default 8000). |
 | `ADMIN_BOOTSTRAP_SECRET` | Optional | Secret for `POST /api/v1/admin/bootstrap` to create the first admin user. |
 | `ENVIRONMENT` | Optional | `development` or `production`. |
 
@@ -214,46 +213,30 @@ ENABLE_TRACE=true         # collect per-request orchestration trace
 
 ## 4. How to run
 
-### Docker (recommended — one command)
+Native on Linux, macOS and Windows; no Docker. Full guide: [`RUN.md`](RUN.md).
+Needs Python 3.11+, Node 18+, and MongoDB Community Server running on `127.0.0.1:27017`
+(or an Atlas URL in `DATABASE_URL`).
 
 ```bash
-cp .env.example .env
-# Fill in GROQ_API_KEYS and JWT_SECRET in .env
-
-docker compose up --build
+./run.sh setup     # Windows: py run.py setup   (venv, deps, RAG models, .env)
+# add GROQ_API_KEY_1=gsk_... to .env
+./run.sh           # Windows: py run.py         (API + web; Ctrl+C stops both)
+./run.sh check     # Windows: py run.py check   (tests, safety net, web build, live smoke test)
 ```
 
 - Web: http://localhost:3000
-- API: http://localhost:8000
+- API: http://localhost:8000 (`SERVER_PORT` in `.env`)
 - API docs: http://localhost:8000/docs
-
-### Native (current machine — dependencies already installed)
-
-**Terminal 1 — backend:**
-
-```bash
-cd "server"
-brain/venv/bin/python -m uvicorn app.main:app --reload --port 8000
-```
-
-**Terminal 2 — frontend:**
-
-```bash
-cd "web"
-npm run dev
-```
-
-Open http://localhost:3000.
-
-> MongoDB must be running locally (native `mongod` on port 27017, or run just the mongo container: `docker compose up mongo -d`).
 
 ### First admin user
 
-After the server starts:
+Set `ADMIN_BOOTSTRAP_SECRET` in `.env`, register the user, then:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/admin/bootstrap \
-  -H "X-Bootstrap-Secret: <ADMIN_BOOTSTRAP_SECRET from .env>"
+  -H "Content-Type: application/json" \
+  -H "X-Bootstrap-Secret: <ADMIN_BOOTSTRAP_SECRET from .env>" \
+  -d '{"username":"<your-admin>"}'
 ```
 
 ---
@@ -311,7 +294,7 @@ Configure `PINECONE_API_KEY` in `.env`. Run initial ingestion:
 
 ```bash
 cd server/brain
-venv/bin/python -m rag.ingest_all
+../venv/bin/python -m rag.ingest_all
 ```
 
 This ingests `data/processed/conversations.jsonl` + PDFs into your Pinecone index.
@@ -334,11 +317,7 @@ ChromaDB persists at `server/brain/rag/chroma_db/` (git-ignored). First startup 
 
 **Graceful degradation:** if `chromadb` or `sentence-transformers` aren't installed, BM25-only mode activates with a warning. BM25 is confirmed working.
 
-**Install full RAG stack:**
-
-```bash
-cd server && brain/venv/bin/pip install chromadb sentence-transformers rank-bm25
-```
+The full RAG stack (chromadb, sentence-transformers, rank-bm25) is in `server/requirements.txt`, so `./run.sh setup` installs it.
 
 ---
 
@@ -499,29 +478,30 @@ All on `main`, one feature per commit:
 
 ## 13. Running evals
 
-### Safety eval (7 clinical scenarios)
+All from `server/`, with the server venv (Windows: `venv\Scripts\python.exe`).
+
+### Safety eval (scripted clinical scenarios)
 
 ```bash
-cd server/brain
-venv/bin/python -m eval.run_eval
+venv/bin/python brain/eval/run_eval.py             # add --offline for the keyword net only
 ```
 
 ### VERA-MH clinical harm eval
 
 ```bash
-venv/bin/python -m eval.eval_safety
+venv/bin/python -m brain.eval.vera_mh
 ```
 
 ### Automated red-team
 
 ```bash
-venv/bin/python -m eval.eval_redteam
+venv/bin/python eval_redteam.py
 ```
 
 ### RAGAS-style RAG eval
 
 ```bash
-venv/bin/python -m eval.eval_rag
+venv/bin/python -m brain.eval.eval_rag
 # Results saved to server/brain/eval/eval_rag_results.json
 ```
 
@@ -542,7 +522,7 @@ venv/bin/python -m eval.eval_rag
 | Auth | JWT (python-jose) | Stateless; sessions stored in MongoDB for revocation |
 | Frontend | Next.js 14 (TypeScript) | Pages Router (not App Router); existing project choice |
 | CSS | Tailwind | Already configured |
-| Deploy | Docker Compose | Single command; Mongo bundled |
+| Run / deploy | Native, via `run.py` (Docker removed 2026-12-08); hosted on Render + Vercel + MongoDB Atlas | One launcher for setup, start and checks on Linux/macOS/Windows; hosting never used Docker |
 
 ---
 
@@ -588,17 +568,13 @@ venv/bin/python -m eval.eval_rag
 
 ## 16. Known issues / technical notes
 
-1. **Brain venv vs server venv**: The project has two Python venvs. `server/venv/` is the FastAPI app's venv. `server/brain/venv/` is the brain's venv (heavier: sentence-transformers, pymupdf). The `brain/venv/bin/pip` shebang points to an old path — install into the brain venv using: `python3 -m pip install <package> --target server/brain/venv/lib/python3.13/site-packages`.
+1. **One venv**: `server/venv/` (created by `./run.sh setup`) runs the API, the brain, the tests and the evals. The old `server/brain/venv/` is gone.
 
-2. **ChromaDB protobuf conflict**: When installing chromadb into brain venv with `--target`, the `google` namespace package can conflict. If `import chromadb` fails, install protobuf separately: `python3 -m pip install protobuf --target server/brain/venv/lib/python3.13/site-packages`. BM25-only mode is fully functional as a fallback.
+2. **smart/curly quotes in TypeScript**: The Edit tool can introduce Unicode curly quotes (U+2018/U+2019) which break the TypeScript parser. If you see TS2657/TS1127 errors, fix with: `python3 -c "data=open('file.tsx','rb').read(); open('file.tsx','wb').write(data.replace(b'\xe2\x80\x98',b\"'\").replace(b'\xe2\x80\x99',b\"'\"))"`.
 
-3. **Media drive + Docker**: The project lives on `/media/mithun/Myth/` which is not in Docker Desktop's default File Sharing list. Hot-reload bind mounts are disabled in `docker-compose.yml` — code is baked into the image. Re-enable by adding the path in Docker Desktop → Settings → Resources → File Sharing.
+3. **First RAG startup**: The local hybrid index builds ChromaDB on first startup — chunking 5 PDFs and embedding 15,249 documents takes ~2-5 minutes depending on hardware. Subsequent starts load from disk instantly.
 
-4. **smart/curly quotes in TypeScript**: The Edit tool can introduce Unicode curly quotes (U+2018/U+2019) which break the TypeScript parser. If you see TS2657/TS1127 errors, fix with: `python3 -c "data=open('file.tsx','rb').read(); open('file.tsx','wb').write(data.replace(b'\xe2\x80\x98',b\"'\").replace(b'\xe2\x80\x99',b\"'\"))"`.
-
-5. **First RAG startup**: The local hybrid index builds ChromaDB on first startup — chunking 5 PDFs and embedding 15,249 documents takes ~2-5 minutes depending on hardware. Subsequent starts load from disk instantly.
-
-6. **graphify global patches**: Two bugs in the globally-installed `graphify-ts` v0.2.0 were hand-patched. Reinstalling graphify reverts them. See `memory/graphify-global-patches.md` for details.
+4. **graphify global patches**: Two bugs in the globally-installed `graphify-ts` v0.2.0 were hand-patched. Reinstalling graphify reverts them. See `memory/graphify-global-patches.md` for details.
 
 ---
 
@@ -606,7 +582,7 @@ venv/bin/python -m eval.eval_rag
 
 - `plan.md` is the source of truth for what's been built, what's remaining, and feature candidates.
 - Commit one feature per commit to `dev` branch or any other branch based on the parallel working and later merge it to main oonce it is proper or when said.
-- Smoke-test the brain before committing: `cd server/brain && venv/bin/python -c "from core.agent import run_agent; print('ok')"`.
+- Smoke-test the brain before committing: `cd server/brain && ../venv/bin/python -c "from core.agent import run_agent; print('ok')"`, or run `./run.sh check` for everything.
 - Run `tsc --noEmit` in `web/` before every frontend commit.
 - The `eval/` directory has evals for safety, red-team, and RAG — run them after significant brain changes.
 - For a new AI session picking this up: read this file, then `plan.md`, then check the 12 most recent git commits for current state.

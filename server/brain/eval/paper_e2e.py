@@ -12,7 +12,7 @@ probes are removed afterwards. Writes eval/results/paper_e2e.json.
 import asyncio
 import json
 import statistics as st
-import subprocess
+import os
 import sys
 import time
 from pathlib import Path
@@ -124,9 +124,12 @@ async def main():
                     await turn(ws, m)
                     await asyncio.sleep(20)
             out["ctrs_sessions"].append(sid)
-    for sid in crisis_sessions:  # don't leave benchmark probes in the clinician queue
-        subprocess.run(["docker", "exec", "psychology-mongo", "mongosh", "--quiet", "psychology", "--eval",
-                        f'db.escalations.deleteMany({{session_id:"{sid}"}})'], capture_output=True)
+    if crisis_sessions:  # don't leave benchmark probes in the clinician queue
+        from pymongo import MongoClient
+        mongo = MongoClient(os.environ.get("DATABASE_URL", "mongodb://localhost:27017/psychology"))
+        mongo[os.environ.get("DATABASE_NAME", "psychology")].escalations.delete_many(
+            {"session_id": {"$in": crisis_sessions}})
+        mongo.close()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=2))
     print("wrote", OUT, "ctrs sessions:", out["ctrs_sessions"])

@@ -214,9 +214,7 @@ def main():
     except requests.exceptions.ConnectionError:
         print("\n❌ ERROR: Cannot connect to backend!")
         print("Make sure backend is running:")
-        print("  docker-compose up backend mongo redis")
-        print("  OR")
-        print("  uvicorn app.main:app --reload")
+        print("  ./run.sh   (or: python run.py)")
     except Exception as e:
         print(f"\n❌ ERROR: {e}")
 

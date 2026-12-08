@@ -158,6 +158,6 @@ if __name__ == "__main__":
     ap.add_argument("--no-oncall", action="store_true")
     ap.add_argument("--setup", action="store_true")
     ap.add_argument("--veiled", action="store_true", help="veiled imminent message (LLM-screen path)")
-    ap.add_argument("--mongo", default="mongodb://localhost:27018/psychology")
+    ap.add_argument("--mongo", default="mongodb://localhost:27017/psychology")
     a = ap.parse_args()
     asyncio.run(setup(a.base, a.mongo) if a.setup else main(a))

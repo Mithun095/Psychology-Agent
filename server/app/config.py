@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     
     # Database
-    DATABASE_URL: str = "mongodb://mongo:27017/psychology"
+    DATABASE_URL: str = "mongodb://localhost:27017/psychology"
     DATABASE_NAME: str = "psychology"
 
     # JWT Settings
@@ -43,7 +43,6 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
-        "http://frontend:3000",
     ]
     
     # Crisis handoff ladder timings, in seconds (app/services/handoff_ladder.py). Defaults

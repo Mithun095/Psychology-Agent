@@ -50,6 +50,7 @@ env/
 # ============================================
 node_modules/
 .next/
+.next-check/
 *.tsbuildinfo
 out/
 .nuxt/
@@ -86,12 +87,6 @@ yarn-error.log*
 ehthumbs.db
 Thumbs.db
 desktop.ini
-
-# ============================================
-# DOCKER
-# ============================================
-docker-compose.override.yml
-.docker/
 
 # ============================================
 # DATA & MODELS (too large for git)
@@ -141,7 +136,6 @@ mongo-data/
 # ============================================
 # MISC
 # ============================================
-docker-working.txt
 .agent/
 *.pid
 .coverage

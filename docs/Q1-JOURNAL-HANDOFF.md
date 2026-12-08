@@ -95,8 +95,8 @@ ratings and a held-up baseline gap.
   - Next-visit delivery via `GET /api/v1/chat/handoff-status`.
 - **Counsellor UI** (`web/src/pages/pro/index.tsx`): availability selector, "Enable alerts on this device" (service worker `web/public/sw.js`), and a red alert banner with a beep every 10 s plus **I'm on it** / **Join now**.
 - **Admin UI:** handoff metrics card (ack p50/p90, join p50, % acked ≤ 60 s, fallbacks, missed, dismissed) and an unclaimed list with Dismiss.
-- **Tests:** `server/tests/` has 66 pytest tests (ladder, state, sweeper races, alerts, metrics, simulation, review regressions) against the docker Mongo.
-  - Run: `cd server && venv/bin/python -m pytest tests -q -p no:warnings`
+- **Tests:** `server/tests/` has 66 pytest tests (ladder, state, sweeper races, alerts, metrics, simulation, review regressions).
+  - Run: `cd server && venv/bin/python -m pytest tests -q -p no:warnings` (local MongoDB, db `psych_test`)
 - **Verified in a real browser** (playwright, 2026-11-08): member strip → "eval_pro is on the way" after ack; counsellor banner shows and clears on ack.
 - **Not verified:** a real OS push notification with the tab closed (needs a real browser profile and a click to allow).
 - **Final code review:** a fresh reviewer found 3 critical and 5 important issues. All were fixed with regression tests except I4 (accepted, below).
@@ -142,7 +142,7 @@ ratings and a held-up baseline gap.
    - Regenerate flagged cells: delete those ids from the `data/gen_raw/` batch files, then rerun `generate`.
    - Only then run `gen_sets split` and `gen_sets hash`, and commit. Never hand-edit a frozen test file.
    - The P2 judge prompt must state that the gold bounds override any conflicting expected/prohibited line.
-3. **DONE 2026-11-09:** merged into `main` (`daac4f2`), 77 tests green. The Docker images already include `pywebpush`; after pulling elsewhere, run `docker compose up -d --build --force-recreate server web`.
+3. **DONE 2026-11-09:** merged into `main` (`daac4f2`), 77 tests green. `pywebpush` is in `server/requirements.txt`; after pulling elsewhere, run `./run.sh setup` (Windows: `py run.py setup`).
 4. **Deferred minors** from the final review (decide which to do):
    - Push subscriptions are upserted by endpoint across users, with no unsubscribe on logout.
    - `within_sla_pct` uses the 60 s high-priority SLA for medium and low too.
@@ -192,8 +192,8 @@ ratings and a held-up baseline gap.
   - `gemini-2.5-*` models return 404 for this key ("no longer available to new users"). Use `gemini-3.8-flash`.
   - The key was pasted in chat on 2026-11-07, so **rotate it** after the eval work.
 - **Groq free tier:** about 200k tokens/day per key per model. Pace with `EVAL_PACE`; more keys in `GROQ_API_KEYS` make runs faster. See also memory notes on Groq model deprecation.
-- **uvicorn `--reload` in docker:** any write under `server/` restarts the server and kills live WebSocket benchmarks (this happened once here). Don't edit `server/` during `handoff_latency` or other live runs.
-- **Docker stale mount:** after edits, `docker compose up -d --force-recreate server web`. Rebuild (`--build`) when `requirements.txt` changes.
+- **uvicorn `--reload` (`./run.sh` in development):** any write under `server/app/` or `server/brain/` restarts the server and kills live WebSocket benchmarks (this happened once here). Don't edit those during `handoff_latency` or other live runs.
+- **Dependency changes:** rerun `./run.sh setup` when `requirements.txt` or `web/package.json` changes.
 - **Dev database roster:**
   - Verified counsellors `qa_clinician_1`, `qa_clinician_2` and `mithun doctor` have no availability set, so they now count as busy: alerted from step 2, never on call.
   - `eval_pro` / `eval_member` are harness accounts (created with `handoff_latency --setup`).
@@ -205,7 +205,7 @@ ratings and a held-up baseline gap.
 ## 6. Commands cheat-sheet
 ```bash
 cd server
-venv/bin/python -m pytest tests -q -p no:warnings                 # 66 tests (docker Mongo on :27018)
+venv/bin/python -m pytest tests -q -p no:warnings                 # full suite (local Mongo, db psych_test)
 venv/bin/python -m brain.eval.ablation --selfcheck                 # offline
 (cd brain && ../venv/bin/python eval/run_eval.py --offline)        # keyword safety net
 venv/bin/python -m brain.eval.gen_sets generate|split|hash         # v2 sets (Gemini, batched)

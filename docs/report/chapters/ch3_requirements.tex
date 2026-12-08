@@ -13,8 +13,8 @@ Agent orchestration & LangGraph for the multi-agent graph, LangChain Groq client
 Language models & Groq hosted models: openai/gpt-oss-20b, openai/gpt-oss-120b, openai/gpt-oss-safeguard-20b, qwen/qwen3.8-27b; whisper-large-v3-turbo for speech to text; canopylabs/orpheus-v1-english for expressive speech \\ \hline
 Retrieval & sentence-transformers (all-MiniLM-L6-v2), Pinecone vector index, ChromaDB, BM25, cross encoder reranker \\ \hline
 Web interface & Next.js 14, React 18, Tailwind CSS 3, WebSocket, Web Speech and MediaRecorder APIs, WebRTC for calls, Web Push \\ \hline
-Database & MongoDB 7 \\ \hline
-Deployment & Docker and Docker Compose; Render, Vercel and MongoDB Atlas for the hosted version \\ \hline
+Database & MongoDB 7 or later \\ \hline
+Deployment & Native on Linux, macOS and Windows through a launcher script (\texttt{run.py}) that sets up, starts and checks the system; Render, Vercel and MongoDB Atlas for the hosted version \\ \hline
 Tools & Visual Studio Code, Git, pytest, Playwright, LaTeX \\ \hline
 \end{longtable}
 
@@ -28,11 +28,11 @@ Tools & Visual Studio Code, Git, pytest, Playwright, LaTeX \\ \hline
 \textbf{Component} & \textbf{Specifications} \\ \hline\endhead
 CPU & Multi-core processor, Intel Core i5 or i7 (development used an Intel Core i7-11800H) \\ \hline
 GPU & Not required; all language models are served by a hosted inference platform \\ \hline
-RAM & 8 GB minimum, 16 GB recommended for running all containers together \\ \hline
-Storage & 10 GB of free SSD space for container images, the local index and the database \\ \hline
+RAM & 8 GB minimum, 16 GB recommended for running the server, web interface and database together \\ \hline
+Storage & 10 GB of free SSD space for the Python and Node dependencies, the local index and the database \\ \hline
 Network & Stable broadband connection for the inference platform and the vector index \\ \hline
 Client device & Any modern browser on a laptop or phone; a microphone for voice and a camera for video calls \\ \hline
-OS & Linux (Ubuntu preferred), Windows or macOS with Docker \\ \hline
+OS & Linux (Ubuntu preferred), Windows or macOS, with Python 3.11, Node.js 18 or later and MongoDB Community Server \\ \hline
 \end{longtable}
 
 \section{Problem Statement}\label{s:3.3}

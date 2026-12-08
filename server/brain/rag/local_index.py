@@ -207,7 +207,7 @@ class LocalHybridIndex:
             self._ready = True
 
     def _init_chroma(self, corpus: List[RawDoc]):
-        # No raw corpus (e.g. Docker, where data/ is not shipped) can still mean a
+        # No raw corpus (e.g. a deploy where data/ is not shipped) can still mean a
         # shipped, already-built chroma_db — open it rather than skipping dense retrieval.
         if not corpus and not _CHROMA_PATH.exists():
             return
@@ -227,10 +227,13 @@ class LocalHybridIndex:
             if col.count() == 0 and not corpus:
                 logger.warning("ChromaDB: no persisted index and no corpus to build one")
                 return
-            if col.count() == 0:
-                # First-time ingestion in batches of 200.
+            # Embed only what the index lacks: everything on the first build, the rest of a
+            # build that was interrupted (Ctrl+C / killed on first boot), or new corpus docs.
+            have = set(col.get(include=[])["ids"]) if corpus else set()
+            todo = [d for d in corpus if d.doc_id not in have]
+            if todo:
                 ids, texts, metas = [], [], []
-                for d in corpus:
+                for d in todo:
                     ids.append(d.doc_id)
                     texts.append(d.text[:2000])  # keep within embedding limit
                     metas.append({
@@ -246,7 +249,8 @@ class LocalHybridIndex:
                         documents=texts[i : i + 200],
                         metadatas=metas[i : i + 200],
                     )
-                logger.info("ChromaDB: ingested %d documents into '%s'", len(ids), _COLLECTION)
+                logger.info("ChromaDB: ingested %d documents into '%s' (%d total)", len(ids), _COLLECTION,
+                            col.count())
             else:
                 logger.info("ChromaDB: using persisted index (%d docs)", col.count())
 

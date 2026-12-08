@@ -106,7 +106,8 @@ async def list_escalations(status_filter: Optional[str] = None, professional_id:
     `closed` is history, not queue: only the hand-backs of `professional_id`, latest first."""
     if status_filter == STATUS_CLOSED:
         cursor = get_collection("escalations").find(
-            {"status": STATUS_CLOSED, "claimed_by": professional_id}).sort("closed_at", -1)
+            {"status": STATUS_CLOSED, "claimed_by": professional_id}).sort(
+            [("closed_at", -1), ("_id", -1)])  # _id breaks same-millisecond ties
         return [_clean(x) for x in await cursor.to_list(length=200)]
     query = {"status": status_filter} if status_filter else {"status": {"$in": [STATUS_OPEN, STATUS_CLAIMED]}}
     cursor = get_collection("escalations").find(query).sort("created_at", -1)

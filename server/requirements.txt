@@ -38,3 +38,6 @@ datasets>=2.14.0
 pandas>=2.0.0
 kaggle>=1.5.0
 pywebpush>=2.0
+
+# --- Tests (server/tests; run.py check) ------------------------------------
+pytest>=8.0

@@ -11,7 +11,7 @@ This is a major engineering **research project**, and its core contribution is t
 and critiquing) rather than a single LLM answering alone.
 
 > 📌 **This README is the overview.** Companion docs:
-> - **[RUN.md](RUN.md)** — how to run it (fresh clone *and* from this machine), setup, troubleshooting.
+> - **[RUN.md](RUN.md)** — how to set up, run and check it (Linux, macOS, Windows), hosting, troubleshooting.
 > - **[ARCHITECTURE.md](ARCHITECTURE.md)** — the full design: why, how, the orchestration, every component.
 > - **[TESTING.md](TESTING.md)** — per-phase manual test checklist.
 > - **[plan.md](plan.md)** — the running plan + dated decision log.
@@ -137,7 +137,7 @@ Groq API keys** (create them from multiple accounts) consumed **round-robin**:
 | **LLM** | **Groq only** (multi-key round-robin; heterogeneous thinking models) |
 | **RAG** | Pinecone + local `all-MiniLM-L6-v2` embeddings (384-dim) |
 | **Database** | MongoDB |
-| **Containerisation** | Docker + Docker Compose (server, web, mongo) |
+| **Run / deploy** | `run.py` launcher, native on Linux/macOS/Windows (no Docker); hosted on Render (API) + Vercel (web) + MongoDB Atlas |
 
 ---
 
@@ -161,10 +161,12 @@ psychology-agent/
 │   │   ├── rag/                  # embeddings, ingestion, retriever
 │   │   ├── eval/                 # agent safety/quality harness
 │   │   └── data/                 # PDFs/datasets (gitignored)
-│   ├── requirements.txt          # one merged deps file (API + brain)
-│   └── Dockerfile
+│   ├── tests/                    # pytest suite
+│   └── requirements.txt          # one merged deps file (API + brain)
 ├── web/                          # Next.js frontend (talks to the backend, never the brain directly)
-├── docker-compose.yml            # server · web · mongo
+├── space/                        # Hugging Face Gradio demo
+├── run.py · run.sh               # setup | start | check launcher (no Docker)
+├── render.yaml                   # Render blueprint for the hosted API
 ├── .env.example                  # placeholders only
 ├── README.md  plan.md  TESTING.md
 └── .github/workflows/ci.yml
@@ -174,58 +176,25 @@ psychology-agent/
 
 ## 🚀 Setup
 
+Full guide, prerequisites and troubleshooting: **[RUN.md](RUN.md)**.
+
 ### Prerequisites
-- Docker + Docker Compose **or** Python 3.11+ and Node 18+ for a native run.
+- Python 3.11+, Node 18+ (20 LTS recommended), MongoDB Community Server running locally
+  (or a MongoDB Atlas URL), Git.
 - At least one **Groq API key** (free at [console.groq.com](https://console.groq.com));
   add more to dodge rate limits.
 
-### 1. Configure environment
+### Set up, run, check
 ```bash
-cp .env.example .env
+./run.sh setup     # Windows PowerShell: py run.py setup
+# add your Groq key(s) to .env: GROQ_API_KEY_1=gsk_...
+./run.sh           # Windows: py run.py   → web http://localhost:3000, API http://localhost:8000 (/docs)
+./run.sh check     # Windows: py run.py check   → PASS/FAIL per step, incl. tests and a live smoke test
 ```
-Edit `.env`:
-```env
-# Groq ONLY — comma-separated pool (add up to ~10 keys)
-GROQ_API_KEYS=gsk_key1,gsk_key2,gsk_key3
+`setup` creates `server/venv`, installs the Python and web dependencies, downloads the
+RAG models and creates `.env` (with a random `JWT_SECRET`). Optional settings (Pinecone,
+per-role model overrides, `SERVER_PORT`) are documented in `.env.example`.
 
-# Optional model overrides (defaults live in code):
-#   GROQ_FAST_MODEL=llama-3.1-8b-instant
-#   GROQ_REASONING_MODEL=openai/gpt-oss-120b
-#   GROQ_TRIAGE_MODEL=openai/gpt-oss-20b
-#   GROQ_CRITIC_MODEL=qwen/qwen3.8-27b
-#   GROQ_GUARD_MODEL=openai/gpt-oss-safeguard-20b
-#   ENABLE_CRITIC=true   ENABLE_LLM_TRIAGE=true   ENABLE_TRACE=true
-
-# RAG (optional)
-PINECONE_API_KEY=...
-PINECONE_INDEX_NAME=psychology-agent-384
-
-# Infra
-DATABASE_URL=mongodb://localhost:27017/psychology   # docker uses mongo:27017
-JWT_SECRET=change-me-to-a-long-random-string         # python3 -c "import secrets;print(secrets.token_urlsafe(48))"
-ENVIRONMENT=development
-```
-
-### 2a. Run with Docker (recommended)
-```bash
-docker compose up --build
-```
-| Service | URL |
-|---------|-----|
-| Web (frontend) | http://localhost:3000 |
-| Backend API | http://localhost:8000 |
-| API docs (Swagger) | http://localhost:8000/docs |
-| MongoDB | localhost:27017 |
-
-### 2b. Run natively (dev)
-```bash
-# Backend = API + brain in one process (one requirements file installs both)
-cd server && pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-
-# Web
-cd web && npm install && npm run dev
-```
 The product path is always **web → backend (authed) → brain (in-process)** — there
 is no separate agent service.
 
@@ -279,7 +248,7 @@ and the live `orchestration` trace.
 ### Quick test
 ```bash
 # Exercise the brain + agents directly (safety/quality scenarios):
-cd server/brain && python eval/run_eval.py        # full run needs a Groq key
+server/venv/bin/python server/brain/eval/run_eval.py   # full run needs a Groq key
 # …or just open the web app at http://localhost:3000 and start talking.
 ```
 
@@ -306,7 +275,7 @@ The **AgentOrchestra** panel is the signature: it shows the crew of thinking age
 collaborating on each reply in real time — the research thesis made visible.
 
 ```bash
-cd web && npm install && npm run dev   # http://localhost:3000
+./run.sh   # web http://localhost:3000
 ```
 
 ## 🗺️ Roadmap

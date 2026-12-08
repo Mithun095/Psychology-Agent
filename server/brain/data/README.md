@@ -23,28 +23,30 @@ data/
 └── scripts/
     ├── download_data.py    # Download datasets
     ├── preprocess.py       # Clean and format
-    └── generate_embeddings.py
+    └── expand_and_index.py # Rebuild the local index and upsert to Pinecone
 ```
 
 ## Usage
 
+Use the server venv created by `./run.sh setup` (Windows: `server\venv\Scripts\python.exe`).
+Commands below run from `server/`.
+
 ### 1. Download Data
 
 ```bash
-cd scripts
-python download_data.py
+venv/bin/python brain/data/scripts/download_data.py
 ```
 
 ### 2. Preprocess
 
 ```bash
-python preprocess.py
+venv/bin/python brain/data/scripts/preprocess.py
 ```
 
-### 3. Generate Embeddings
+### 3. Expand and index (local Chroma + BM25 index, then Pinecone)
 
 ```bash
-python generate_embeddings.py
+cd brain && ../venv/bin/python -m data.scripts.expand_and_index
 ```
 
 ## Data Format
