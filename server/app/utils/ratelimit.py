@@ -50,6 +50,10 @@ speak_limiter = SlidingWindowLimiter(max_events=90, window_seconds=60.0)
 # Password guessing: keyed by "ip:username", so a stranger can't lock a member out of
 # their account from elsewhere, and one network can't hammer one account.
 login_limiter = SlidingWindowLimiter(max_events=10, window_seconds=900.0)
+# The client IP can be spoofed (see client_ip), so one account also gets a cap across all
+# addresses. Set well above the per-IP cap: a stranger can only lock a member out by
+# hammering their name non-stop, and the member is back in 15 minutes after it stops.
+login_account_limiter = SlidingWindowLimiter(max_events=30, window_seconds=900.0)
 
 
 def client_ip(request) -> str:

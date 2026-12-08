@@ -20,7 +20,7 @@ from app.services.auth import (
     login_user,
     change_password,
 )
-from app.utils.ratelimit import signup_limiter, login_limiter, client_ip
+from app.utils.ratelimit import signup_limiter, login_limiter, login_account_limiter, client_ip
 from app.utils.security import issue_ws_ticket
 from app.api.deps import get_current_user
 
@@ -81,7 +81,8 @@ async def login(login_data: UserLogin, request: Request):
     Returns JWT access token
     """
     # Before the (expensive) bcrypt check, so guessing can't also burn the CPU.
-    if not login_limiter.allow(f"{client_ip(request)}:{login_data.username.lower()}"):
+    name = login_data.username.strip().lower()
+    if not (login_limiter.allow(f"{client_ip(request)}:{name}") and login_account_limiter.allow(name)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many sign-in attempts — please wait a few minutes and try again.",

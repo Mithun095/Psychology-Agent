@@ -70,6 +70,20 @@ async def test_login_is_throttled_per_ip_and_username(db, monkeypatch):
         assert r.status_code == 401
 
 
+async def test_login_cap_per_account_survives_a_spoofed_ip(db, monkeypatch):
+    from app.api.v1 import auth
+    monkeypatch.setattr(auth, "login_limiter", ratelimit.SlidingWindowLimiter(3, 60))
+    monkeypatch.setattr(auth, "login_account_limiter", ratelimit.SlidingWindowLimiter(5, 60))
+    app = FastAPI()
+    app.include_router(auth.router, prefix="/auth")
+    codes = []
+    for i in range(6):  # a fresh (spoofed) address for every guess
+        transport = httpx.ASGITransport(app=app, client=(f"10.9.8.{i}", 1234))
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            codes.append((await c.post("/auth/login", json={"username": "Target", "password": "x"})).status_code)
+    assert codes == [401] * 5 + [429]
+
+
 class _FakeWS:
     def __init__(self):
         self.closed = None
