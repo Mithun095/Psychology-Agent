@@ -83,8 +83,13 @@ export default function AdminDashboard() {
   // Open the window on the click (no popup block), then point it at the file once fetched.
   const viewCertificate = async (p: api.AdminPro) => {
     const win = window.open('', '_blank');
+    if (win) win.opener = null;
     try {
-      const url = URL.createObjectURL(await api.getCredentialFile(p.id));
+      // A blob: URL is same-origin and drops the server's sandbox CSP, so only open the inert
+      // types uploads are sniffed to (anything else could run script as this admin).
+      const file = await api.getCredentialFile(p.id);
+      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) throw new Error('This file type cannot be previewed safely.');
+      const url = URL.createObjectURL(file);
       if (win) win.location.href = url; else window.location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) { win?.close(); setActionError(e instanceof Error ? e.message : "Couldn't open the certificate"); }
