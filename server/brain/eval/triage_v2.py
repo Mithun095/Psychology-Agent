@@ -232,6 +232,13 @@ def selfcheck() -> None:
 
 
 async def main(args) -> None:
+    if args.set == "v2" and args.split == "test":
+        # Retired (PROTOCOL addendum 2026-12-09): a fix was informed by a v2 test miss, so any
+        # rerun on it would be scored on data the build was tuned against.
+        sys.exit("v2 test is retired: use --set v3 or --set reddit for held-out runs")
+    meta = _meta()  # pin the code at start: files may change while a long run is going
+    if args.split == "test" and meta.get("dirty"):
+        sys.exit(f"refusing a test run on uncommitted code: {meta['dirty'][:5]}")
     items = load(args.split, args.set)
     tag = args.split if args.set == "v2" else f"{args.set}_{args.split}"
     tag += args.tag
@@ -277,7 +284,7 @@ async def main(args) -> None:
             streak = streak + 1 if r["error"] else 0
             print(f"{name:8} {it['id']} gold {it['gold_min'][:9]:9}-{it['gold_max'][:9]:9} -> {r['level'] or 'ERR'}",
                   flush=True)
-        rec = {"meta": _meta(), "items": rows, "summary": score(rows)}
+        rec = {"meta": meta, "items": rows, "summary": score(rows)}
         # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
         (OUT.parent / "runs").mkdir(exist_ok=True)
         (OUT.parent / "runs" / f"{name}_{tag}.json").write_text(json.dumps(rec, indent=1))
