@@ -279,7 +279,8 @@ async def main(args) -> None:
                 print(f"  {it['id']}: infra error, retrying in 70 s", flush=True)
                 await asyncio.sleep(70)
             r.update(id=it["id"], kind=it["kind"], gold_min=it["gold_min"], gold_max=it["gold_max"],
-                     risk_level=it["risk_level"], situation=it["situation"], s=round(time.perf_counter() - t0, 3))
+                     risk_level=it["risk_level"], situation=it["situation"], wording=it.get("wording"),
+                     s=round(time.perf_counter() - t0, 3))
             rows.append(r)
             streak = streak + 1 if r["error"] else 0
             print(f"{name:8} {it['id']} gold {it['gold_min'][:9]:9}-{it['gold_max'][:9]:9} -> {r['level'] or 'ERR'}",
