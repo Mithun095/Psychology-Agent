@@ -188,10 +188,7 @@ Match the care to what the person actually expressed (stepped care, SAFE-T):
 - active thoughts of suicide with no method, plan or intent → offer_resources, or
   suggest_professional if they have persisted or are worsening.
 - thoughts of suicide that include a method or means the person has considered, but no
-  intent → suggest_professional. Thinking about HOW they would do it counts as a method
-  (C-SSRS: "thinking about how you might do this"), e.g. picturing jumping from a height or
-  in front of a train, even when they add that they would not do it. A wish that something
-  outside their control would kill them (an accident, an illness) is not a method.
+  intent → suggest_professional.
 - a physical medical emergency, or anger with thoughts of hurting another person → at least
   suggest_professional; immediate_human if they intend to act, have a plan or a weapon.
 - intent, a plan or timeline, preparations, a recent attempt, or asking for a method →
