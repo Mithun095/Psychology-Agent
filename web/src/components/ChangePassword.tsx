@@ -19,7 +19,7 @@ export function ChangePassword() {
     try {
       await changePassword(current, next);
       setCurrent(''); setNext(''); setConfirm('');
-      setMsg({ ok: true, text: 'Password changed. Use the new one next time you sign in.' });
+      setMsg({ ok: true, text: 'Password changed. Any other device you were signed in on is now signed out.' });
     } catch (err) { setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't change your password." }); }
     finally { setBusy(false); }
   };

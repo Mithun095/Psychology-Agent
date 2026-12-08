@@ -68,3 +68,20 @@ async def test_change_password(db):
     from app.utils.security import verify_password
     doc = await db["users"].find_one({"_id": ObjectId(uid)})
     assert verify_password("a-much-better-passphrase", doc["hashed_password"])
+
+
+async def test_password_change_signs_out_older_tokens(db):
+    import time
+    from jose import jwt
+    from app.config import settings
+    from app.api.deps import _verify_token
+    uid = str((await db["users"].insert_one({"username": "cp2", "role": "user",
+                                              "hashed_password": get_password_hash("old-sample-pass-1")})).inserted_id)
+    old = jwt.encode({"user_id": uid, "iat": int(time.time()) - 60, "exp": int(time.time()) + 3600},
+                     settings.JWT_SECRET, algorithm=settings.ALGORITHM)  # e.g. a stolen session
+    assert (await _verify_token(old))["id"] == uid
+    fresh = await auth_svc.change_password(uid, "old-sample-pass-1", "a-much-better-passphrase")
+    with pytest.raises(HTTPException) as e:
+        await _verify_token(old)
+    assert e.value.status_code == 401
+    assert (await _verify_token(fresh))["id"] == uid  # the device that changed it stays in

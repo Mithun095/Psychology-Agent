@@ -29,6 +29,7 @@ const uid = () => Math.random().toString(36).slice(2);
 // Same rule on the WebSocket and REST paths, so the hotline banner can't depend on transport.
 // Only a real escalation (imminent danger, or repeated suicidal thoughts) brings up the
 // hotline banner; an earlier mention is met in the conversation itself.
+const MAX_MESSAGE = 5000; // the server's limit (ChatMessageRequest)
 const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
   Boolean(r.should_escalate) || String(r.crisis_level) === 'critical';
 
@@ -38,6 +39,8 @@ const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
 export default function ChatPage() {
   const router = useRouter();
   const [fresh, setFresh] = useState(0);
+  // Set by "New chat": the next view must not jump back into a live handoff chat.
+  const [explicitNew, setExplicitNew] = useState(false);
   // Render on the server and on the first client pass alike (no early `return null`, which
   // broke hydration); the view just waits for the router before opening a conversation.
   const sessionParam = router.isReady && typeof router.query.session === 'string' ? router.query.session : undefined;
@@ -46,14 +49,15 @@ export default function ChatPage() {
       key={`${sessionParam || 'new'}:${fresh}`}
       ready={router.isReady}
       sessionParam={sessionParam}
-      onNewChat={() => { if (sessionParam) router.push('/chat'); else setFresh(n => n + 1); }}
+      explicitNew={explicitNew}
+      onNewChat={() => { setExplicitNew(true); if (sessionParam) router.push('/chat'); else setFresh(n => n + 1); }}
       onOpenChat={id => router.push(`/chat?session=${encodeURIComponent(id)}`)}
     />
   );
 }
 
-function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
-  { ready: boolean; sessionParam?: string; onNewChat: () => void; onOpenChat: (id: string) => void }) {
+function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
+  { ready: boolean; sessionParam?: string; explicitNew: boolean; onNewChat: () => void; onOpenChat: (id: string) => void }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -96,6 +100,8 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
+  // The live handoff belongs to another chat (the member pressed "New chat"): point them back.
+  const handoffElsewhere = handoff?.session_id && handoff.session_id !== sessionRef.current ? handoff : null;
   // Voice call with the counsellor holding this chat (the member is the "polite" side).
   const call = useCall(true);
   const callRef = useRef(call);
@@ -123,6 +129,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
 
   // Pull clinician messages the socket missed (poll fallback, and after every reconnect).
   const seenProRef = useRef<Set<string>>(new Set());
+  const lastSentRef = useRef('');
   const syncPro = async (sid: string) => {
     try {
       const { messages: hist } = await getHistory(sid);
@@ -182,9 +189,13 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
     socket.onmessage = (ev) => {
       let data: Record<string, unknown>;
       try { data = JSON.parse(ev.data); } catch { return; }
-      // The server fans out to every socket this user has open; ignore other tabs' sessions.
-      if (data.session_id && data.session_id !== sessionRef.current) return;
       const type = data.type as string;
+      // The server fans out to every socket this user has open; ignore other tabs' sessions,
+      // except that a counsellor moving on the member's crisis chat must reach every tab.
+      if (data.session_id && data.session_id !== sessionRef.current) {
+        if (['handoff_status', 'control', 'professional_message'].includes(type)) refreshHandoff();
+        return;
+      }
       if (type === 'connection') {
         // (Re)connected: restore handoff state the socket may have missed while down.
         const hc = Boolean(data.human_controlled);
@@ -245,6 +256,12 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
         // doesn't hang, and surface the message as a system line.
         setThinking(false);
         setMessages(dropDraft);
+        if (data.unsaved) {
+          // Refused before it was saved: take the bubble back and return the text to the
+          // composer, instead of showing it as sent and losing it on reload.
+          setMessages(m => { const i = m.map(x => x.sender).lastIndexOf('user'); return i < 0 ? m : m.filter((_, j) => j !== i); });
+          setInput(t => t || lastSentRef.current);
+        }
         const errId = uid();
         const errContent = String(data.message || 'Something went wrong — please try again.');
         setMessages(m => [...m, { id: errId, sender: 'agent', content: errContent }]);
@@ -296,19 +313,27 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
       }
       if (cancelled) return;
       try {
+        // A live crisis handoff (counsellor alerted, on the way or joined) wins over the newest
+        // chat: a member who closed the tab lands back where the counsellor will find them.
+        // "New chat" opts out, or the member could never leave that chat.
+        const live = resumed || explicitNew ? null : await getHandoffStatus().catch(() => null);
         const [last] = resumed ? [] : await listSessions(1);
-        if (last && !last.human_controlled && last.message_count === 0) {
-          sid = last.session_id; // an unused chat from a previous visit: reuse it, don't pile up empties
-        } else if (last?.human_controlled) {
-          const { messages: hist } = await getHistory(last.session_id);
+        const target = live?.session_id || (!explicitNew && last?.human_controlled ? last.session_id : '');
+        if (target) {
+          const { session, messages: hist } = await getHistory(target);
           if (cancelled) return;
-          sid = last.session_id;
+          sid = target;
           hist.filter(h => h.sender_type === 'professional').forEach(h => seenProRef.current.add(h.id));
-          setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content })));
-          setHumanControlled(true);
-          if (last.crisis_detected || last.escalated_to_professional) setEscalated(true); // keep the hotline banner
+          setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content, serverId: h.id })));
+          setHumanControlled(Boolean(session?.human_controlled));
+          if (live || session?.crisis_detected || session?.escalated_to_professional) setEscalated(true); // keep the hotline banner
+          const first = hist.find(h => h.sender_type === 'user');
+          setContinuing({ title: session?.title || first?.content.slice(0, 60) || 'Earlier chat',
+                          when: chatWhen(session?.created_at || hist[0]?.created_at) });
           setGreetingLoading(false);
           resumed = true;
+        } else if (last && !last.human_controlled && last.message_count === 0) {
+          sid = last.session_id; // an unused chat from a previous visit: reuse it, don't pile up empties
         }
       } catch { /* fall through to a new session */ }
       if (cancelled) return;
@@ -403,6 +428,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
   };
 
   const deliver = (text: string, waited = 0) => {
+    lastSentRef.current = text; // restored to the composer if the server refuses it
     setTrace(undefined); setLive({});
     let socket = socketRef.current;
     const dead = !socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING;
@@ -434,7 +460,7 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
 
   const send = () => {
     const text = input.trim();
-    if (!text || thinking) return;
+    if (!text || thinking || text.length > MAX_MESSAGE) return;
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
     setInput('');
     deliver(text);
@@ -560,6 +586,20 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
       )}
       <CallBar call={call} peer="Your counsellor" />
       <CallVideo call={call} peer="Your counsellor" className="shrink-0" />
+      {handoffElsewhere && handoffElsewhere.state !== 'fallback' && (
+        <Banner tone="warm" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {handoffElsewhere.state === 'joined'
+                ? <>{handoffElsewhere.counsellor_name || 'A counsellor'} has joined your earlier chat and is with you there.</>
+                : handoffElsewhere.state === 'acknowledged'
+                  ? <>{handoffElsewhere.counsellor_name || 'A counsellor'} is on the way to your earlier chat.</>
+                  : <>A counsellor has been alerted and will join your earlier chat.</>}
+            </span>
+            <Button size="sm" onClick={() => onOpenChat(handoffElsewhere.session_id!)}>Go to that chat</Button>
+          </div>
+        </Banner>
+      )}
       {handoff && !humanControlled && handoff.state !== 'joined' && (
         handoff.state === 'fallback' ? (
           <Banner tone="signal" className="mb-3">
@@ -577,8 +617,9 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
               })}
             </ul>
             <a className="mt-2 inline-block underline" href="/safety-plan">Open my safety plan</a>
+            {handoffElsewhere && <button className="ml-4 mt-2 inline-block font-semibold underline" onClick={() => onOpenChat(handoffElsewhere.session_id!)}>Go to your earlier chat</button>}
           </Banner>
-        ) : (
+        ) : !handoffElsewhere && (
           <Banner tone="warm" className="mb-3">
             {handoff.state === 'acknowledged'
               ? <>{handoff.counsellor_name || 'A counsellor'} is on the way. I&apos;m staying with you until they join.</>
@@ -674,8 +715,13 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
                 disabled={!!fatal}
                 banner={escalated ? crisisBanner : null}
               />
-              <Button onClick={send} disabled={!input.trim() || thinking || !!fatal} aria-label="Send">Send</Button>
+              <Button onClick={send} disabled={!input.trim() || thinking || !!fatal || input.trim().length > MAX_MESSAGE} aria-label="Send">Send</Button>
             </div>
+            {input.length > MAX_MESSAGE - 500 && (
+              <p role="status" className={cx('mt-1 text-right text-[13px]', input.trim().length > MAX_MESSAGE ? 'font-semibold text-warm-deep' : 'text-muted')}>
+                {input.trim().length} / {MAX_MESSAGE} characters{input.trim().length > MAX_MESSAGE ? ': please shorten it a little, or send it in two parts' : ''}
+              </p>
+            )}
             <p className="mt-2 text-center text-[13px] text-muted">
               Private to you. Aria offers support, not medical advice or diagnosis.
             </p>

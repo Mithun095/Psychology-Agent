@@ -360,6 +360,7 @@ class LLMRouter:
         temperature: float = 0.0,
         max_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        retry_max_tokens: Optional[int] = None,
     ):
         """Structured (Pydantic) output via JSON + lenient parsing.
 
@@ -367,7 +368,8 @@ class LLMRouter:
         we ask for JSON, parse leniently, and let the schema's validators/defaults
         coerce. Defaults to the fast model — meant for analyzers/classification.
         Empty / truncated / unparseable output gets one stricter, larger retry and
-        then RAISES — never a silent all-defaults result.
+        then RAISES — never a silent all-defaults result. `retry_max_tokens` caps that
+        retry for a model whose per-request token limit a doubled budget would exceed.
         """
         model = model or settings.groq_fast_model
         max_tokens = max_tokens or settings.max_tokens
@@ -402,7 +404,7 @@ class LLMRouter:
                     "Your previous reply could not be parsed. Respond with ONLY a single "
                     "valid JSON object — no prose, no code fences, no explanation."
                 ))]
-                max_tokens = max(2 * max_tokens, 2048)
+                max_tokens = retry_max_tokens or max(2 * max_tokens, 2048)
         # Callers decide their own safe fallback (fail-closed for safety).
         raise ValueError(f"structured output unusable ({name}): {last_err}") from last_err
 

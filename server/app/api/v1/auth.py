@@ -20,7 +20,7 @@ from app.services.auth import (
     login_user,
     change_password,
 )
-from app.utils.ratelimit import signup_limiter, login_limiter, client_ip
+from app.utils.ratelimit import signup_limiter, login_limiter, login_account_limiter, client_ip
 from app.utils.security import issue_ws_ticket
 from app.api.deps import get_current_user
 
@@ -48,7 +48,7 @@ async def register(user_data: UserRegister, request: Request):
     Register a new user
     
     - **username**: Unique username (3-50 characters)
-    - **password**: Password (minimum 6 characters)
+    - **password**: Password (minimum 8 characters)
     - **email**: Optional email address
     - **is_anonymous**: Whether this is an anonymous account
     """
@@ -81,7 +81,8 @@ async def login(login_data: UserLogin, request: Request):
     Returns JWT access token
     """
     # Before the (expensive) bcrypt check, so guessing can't also burn the CPU.
-    if not login_limiter.allow(f"{client_ip(request)}:{login_data.username.lower()}"):
+    name = login_data.username.strip().lower()
+    if not (login_limiter.allow(f"{client_ip(request)}:{name}") and login_account_limiter.allow(name)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many sign-in attempts — please wait a few minutes and try again.",
@@ -104,7 +105,8 @@ async def test_auth():
 
 
 
-@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/change-password")
 async def change_my_password(body: ChangePassword, current_user: dict = Depends(get_current_user)):
-    """Change your password (requires the current one)."""
-    await change_password(current_user["id"], body.current_password, body.new_password)
+    """Change your password (requires the current one). Signs out every other session and
+    returns a new token for this one."""
+    return {"access_token": await change_password(current_user["id"], body.current_password, body.new_password)}

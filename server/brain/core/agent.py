@@ -51,6 +51,14 @@ from core.analysis import is_plain_greeting, SafetyAssessment, MessageSignals  #
 from tools.crisis import detect_crisis  # noqa: E402
 
 
+def risk_cue(text: str) -> bool:
+    """A medium-or-worse crisis keyword or a context hint ("unbearable", "have a plan").
+    LOW words ("anxious", "exhausted", "can't sleep") are everyday stress: they still reach
+    the safety screen, but must not trigger the post-risk check-in or turn off streaming."""
+    c = detect_crisis(text)
+    return c.level not in (CrisisLevel.NONE, CrisisLevel.LOW) or bool(c.hints)
+
+
 # ============================================================================
 # STATE
 # ============================================================================
@@ -485,8 +493,7 @@ async def run_agent(
     # crisis net (a "hi" right after a disclosure still gets the full screen).
     recent_user = [m.content for m in state["messages"] if isinstance(m, HumanMessage)][-3:]
     # Risk earlier in this conversation, or recent suicidal-ideation turns on the profile.
-    state["recent_risk"] = state.get("prior_risk_mentions", 0) > 0 or any(
-        detect_crisis(m).keywords_found or detect_crisis(m).hints for m in recent_user)
+    state["recent_risk"] = state.get("prior_risk_mentions", 0) > 0 or any(map(risk_cue, recent_user))
     state["fast_greeting"] = is_plain_greeting(message) and not state["recent_risk"]
     state["prefetch"] = {} if state["fast_greeting"] else start_retrieval(message, state.get("user_id"))
 
