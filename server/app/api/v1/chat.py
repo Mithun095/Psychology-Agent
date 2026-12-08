@@ -109,6 +109,13 @@ async def _audit_and_score(
         except Exception as e:
             print(f"⚠ CTRS scoring skipped: {e}")
 
+    # The chat (or the whole account) may have been deleted while the judges ran, which
+    # takes seconds. Its own cleanup already passed, so remove what we just wrote.
+    if not await get_session(session_id):
+        from app.utils.database import get_collection
+        for name in ("ctrs_scores", "safety_violations"):
+            await get_collection(name).delete_many({"session_id": session_id})
+
 
 def _flags_crisis(result: dict) -> bool:
     """Should this turn mark the session crisis-detected?
