@@ -24,18 +24,18 @@ There is no separate agent service — the brain is a package imported by the ba
 ## Before you push — verify
 
 ```bash
-# Web typecheck + build
-cd web && npm run build
+# Everything: config, MongoDB, pytest, offline safety net, web type check + build,
+# and a live smoke test (needs MongoDB and a Groq key). Windows: py run.py check
+./run.sh check
 
-# Agent safety net (offline; no Groq key needed)
-cd server/brain && python eval/run_eval.py --offline
-
-# Full agent eval (needs a Groq key in .env)
-cd server/brain && python eval/run_eval.py        # expect 7/7
-
-# Backend imports cleanly
-cd server && python -c "import app.main"
+# Or piece by piece (Linux/macOS paths; Windows: server\venv\Scripts\python.exe)
+(cd server && venv/bin/python -m pytest tests -q)                 # API tests (db psych_test)
+server/venv/bin/python server/brain/eval/run_eval.py --offline   # safety net, no Groq key
+server/venv/bin/python server/brain/eval/run_eval.py             # full agent eval, needs a Groq key
+(cd web && npm run build)                                         # web typecheck + build
 ```
+
+First-time setup: `./run.sh setup` (see [`RUN.md`](RUN.md)).
 
 CI runs the web build and the offline eval on every push to `main`/`rebuild`.
 

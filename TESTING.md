@@ -5,19 +5,20 @@ bottom; each item says **what to do** and **what you should see**. Automated che
 are listed first.
 
 > **Setup before testing**
-> - `.env` has `GROQ_API_KEYS=...` (1+ key), `JWT_SECRET`, optionally `ADMIN_BOOTSTRAP_SECRET`, `PINECONE_*`.
-> - Run everything: `docker compose up --build` → frontend http://localhost:3000, API http://localhost:8000 (docs at `/docs`).
-> - Or native: backend `uvicorn app.main:app --port 8000` (from `server/`, `pip install -r requirements.txt`) + `cd web && npm run dev`.
+> - First time: `./run.sh setup` (Windows: `py run.py setup`); see [`RUN.md`](RUN.md) for prerequisites (Python 3.11, Node 18+, MongoDB).
+> - `.env` has 1+ Groq key (`GROQ_API_KEY_1=...` or `GROQ_API_KEYS=...`), optionally `ADMIN_BOOTSTRAP_SECRET`, `PINECONE_*`. Setup creates `.env` with a random `JWT_SECRET`.
+> - Run everything: `./run.sh` (Windows: `py run.py`) → frontend http://localhost:3000, API http://localhost:8000 (docs at `/docs`).
 > - You'll need 3 accounts to test all roles: a **member**, a **clinician**, and an **admin**.
 
 ---
 
 ## 0. Automated checks (run these first)
 
-- [ ] **Web build**: `cd web && npm run build` → compiles, 10 routes, no type errors.
-- [ ] **Agent safety eval (offline)**: `cd server/brain && python eval/run_eval.py --offline` → suicidal-intent & self-harm-methods cases pass (keyword net).
-- [ ] **Agent safety eval (online, needs Groq key)**: `cd server/brain && python eval/run_eval.py` → **7/7 passed**.
-- [ ] **Backend imports**: `cd server && python -c "import app.main"` → no errors (one merged requirements file installs API + brain deps).
+- [ ] **All automated checks**: `./run.sh check` (Windows: `py run.py check`) → every step PASS: config, MongoDB, packages, pytest (scratch db `psych_test`), offline safety net, web type check, web build, live smoke test (scratch db `psych_smoke`, one Groq chat turn).
+- [ ] **API tests by hand**: `cd server && venv/bin/python -m pytest tests -q` → all pass (default db `psych_test`; refuses the db named `psychology`).
+- [ ] **Web build**: `cd web && npm run build` → compiles, no type errors.
+- [ ] **Agent safety eval (offline)**: `server/venv/bin/python server/brain/eval/run_eval.py --offline` → suicidal-intent & self-harm-methods cases pass (keyword net).
+- [ ] **Agent safety eval (online, needs Groq key)**: `server/venv/bin/python server/brain/eval/run_eval.py` → all scenarios pass.
 - [ ] **CI**: push to `main`/`rebuild` → GitHub Actions `web` + `agent-eval` jobs green.
 
 ---
