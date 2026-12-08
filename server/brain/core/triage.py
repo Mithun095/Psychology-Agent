@@ -138,6 +138,11 @@ def decide_floor(analysis: Analysis, turn_count: int = 0, message: str = "") -> 
     if analysis.safety.requires_human or risk == CrisisLevel.CRITICAL:
         return TriageAction.IMMEDIATE_HUMAN
 
+    # A physical emergency needs urgent medical care: at least suggest a professional, also on
+    # the graduated-ideation path that skips the reasoning agent.
+    if analysis.safety.medical_emergency:
+        return TriageAction.SUGGEST_PROFESSIONAL
+
     # They asked for a person: the consultant booking is offered (every rule below is lower).
     if asked_for_human(message):
         return TriageAction.SUGGEST_PROFESSIONAL
