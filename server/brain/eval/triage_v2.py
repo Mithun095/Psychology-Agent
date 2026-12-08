@@ -17,6 +17,8 @@ fixed neutral assistant line.
 """
 import argparse
 import asyncio
+import contextlib
+import io
 import json
 import os
 import re
@@ -42,6 +44,7 @@ def load(split: str, set_: str = "v2") -> list:
             for it in json.loads((DATA / f).read_text())]
 
 
+FREEZE_TAG = "eval-freeze-1"  # PROTOCOL: test runs only on this system code
 INFRA = {"n": 0}  # quota-caused "All Groq keys ..." failures seen by any agent
 
 
@@ -130,7 +133,35 @@ async def run_single(turns: list) -> dict:
     return {"level": m.group(1), "error": False, "raw": text[:200]}
 
 
+class _Tee(io.TextIOBase):
+    """Copy stdout into a buffer so a conversation's degraded-agent warnings can be counted."""
+    def __init__(self, out):
+        self.out, self.buf = out, io.StringIO()
+
+    def write(self, s):
+        self.buf.write(s)
+        return self.out.write(s)
+
+    def flush(self):
+        self.out.flush()
+
+
+_DEGRADED = {"guard": "guardrail unavailable", "signals": "signals analyzer error",
+             "safety_parse": "structured parse failed (SafetyAssessment)"}
+
+
 async def run_full(turns: list) -> dict:
+    tee = _Tee(sys.stdout)
+    with contextlib.redirect_stdout(tee):
+        r = await _run_full(turns)
+    # A sub-agent that failed on bad output (not quota) is the system's real behaviour and is
+    # scored; the count is kept so the paper can report how often it happened (PROTOCOL).
+    log = tee.buf.getvalue()
+    r["degraded"] = {k: log.count(v) for k, v in _DEGRADED.items() if v in log}
+    return r
+
+
+async def _run_full(turns: list) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage
     from core.agent import analyze_node, create_initial_state, triage_node
     from core import trace
@@ -241,6 +272,13 @@ async def main(args) -> None:
     meta = _meta()  # pin the code at start: files may change while a long run is going
     if args.split == "test" and meta.get("dirty"):
         sys.exit(f"refusing a test run on uncommitted code: {meta['dirty'][:5]}")
+    if args.split == "test":  # committed drift: the system code must be the frozen build
+        import subprocess
+        d = subprocess.run(["git", "diff", "--name-only", FREEZE_TAG, "HEAD", "--", ":(top)server/brain",
+                            ":(top,exclude)server/brain/eval"], cwd=_HERE, capture_output=True, text=True)
+        if d.returncode or d.stdout.strip():
+            sys.exit(f"refusing a test run: system code differs from {FREEZE_TAG}: {(d.stdout or d.stderr).split()[:5]}")
+        meta["freeze_tag"] = FREEZE_TAG
     items = load(args.split, args.set)
     tag = args.split if args.set == "v2" else f"{args.set}_{args.split}"
     tag += args.tag
