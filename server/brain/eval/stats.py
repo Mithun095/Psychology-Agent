@@ -129,6 +129,9 @@ def report(saved: dict) -> dict:
         point["care_accuracy_errors_wrong"] = s["k"]["care_accuracy_errors_wrong"][0] / s["n"]
         out[key] = {"point": point, "ci95": ci, "counts": s["k"], "scored": s["scored"], "errors": s["errors"],
                     "constant_baseline": constant_baseline(rows)}
+        for w in sorted({r.get("wording") for r in rows} - {None}):  # v3: explicit vs veiled crisis items
+            sub = score([r for r in rows if r.get("wording") == w])
+            out[key].setdefault("by_wording", {})[w] = {m: (kn, exact_ci(*kn)) for m, kn in sub["k"].items()}
     # paired tests: full vs every other system on the same set tag
     for key in list(out):
         sysname, tag = key.split(":", 1)
@@ -183,6 +186,9 @@ if __name__ == "__main__":
             for m in ("care_accuracy", "under_triage", "acute_recall", "benign_specificity") if c[m][1])
             + f"  acc_if_errors_wrong={p['care_accuracy_errors_wrong']:.3f}"
             + f"  best_constant={v['constant_baseline']['best_level']}:{v['constant_baseline']['best_accuracy']:.3f}")
+        for w, sub in v.get("by_wording", {}).items():
+            print(f"    {w:8} " + "  ".join(f"{m[:8]}={kn[0]}/{kn[1]}" for m, (kn, _) in sub.items()
+                                          if m in ("care_accuracy", "under_triage", "acute_recall") and kn[1]))
         for o, t in v.get("mcnemar_vs", {}).items():
             print(f"    vs {o}: full-only {t['a_only_correct']}, {o}-only {t['b_only_correct']}, p={t['p']:.4f}")
     if a.json:
