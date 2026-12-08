@@ -38,6 +38,8 @@ const isCrisis = (r: { should_escalate?: boolean; crisis_level?: string }) =>
 export default function ChatPage() {
   const router = useRouter();
   const [fresh, setFresh] = useState(0);
+  // Set by "New chat": the next view must not jump back into a live handoff chat.
+  const [explicitNew, setExplicitNew] = useState(false);
   // Render on the server and on the first client pass alike (no early `return null`, which
   // broke hydration); the view just waits for the router before opening a conversation.
   const sessionParam = router.isReady && typeof router.query.session === 'string' ? router.query.session : undefined;
@@ -46,14 +48,15 @@ export default function ChatPage() {
       key={`${sessionParam || 'new'}:${fresh}`}
       ready={router.isReady}
       sessionParam={sessionParam}
-      onNewChat={() => { if (sessionParam) router.push('/chat'); else setFresh(n => n + 1); }}
+      explicitNew={explicitNew}
+      onNewChat={() => { setExplicitNew(true); if (sessionParam) router.push('/chat'); else setFresh(n => n + 1); }}
       onOpenChat={id => router.push(`/chat?session=${encodeURIComponent(id)}`)}
     />
   );
 }
 
-function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
-  { ready: boolean; sessionParam?: string; onNewChat: () => void; onOpenChat: (id: string) => void }) {
+function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
+  { ready: boolean; sessionParam?: string; explicitNew: boolean; onNewChat: () => void; onOpenChat: (id: string) => void }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -296,19 +299,27 @@ function ChatView({ ready, sessionParam, onNewChat, onOpenChat }:
       }
       if (cancelled) return;
       try {
+        // A live crisis handoff (counsellor alerted, on the way or joined) wins over the newest
+        // chat: a member who closed the tab lands back where the counsellor will find them.
+        // "New chat" opts out, or the member could never leave that chat.
+        const live = resumed || explicitNew ? null : await getHandoffStatus().catch(() => null);
         const [last] = resumed ? [] : await listSessions(1);
-        if (last && !last.human_controlled && last.message_count === 0) {
-          sid = last.session_id; // an unused chat from a previous visit: reuse it, don't pile up empties
-        } else if (last?.human_controlled) {
-          const { messages: hist } = await getHistory(last.session_id);
+        const target = live?.session_id || (!explicitNew && last?.human_controlled ? last.session_id : '');
+        if (target) {
+          const { session, messages: hist } = await getHistory(target);
           if (cancelled) return;
-          sid = last.session_id;
+          sid = target;
           hist.filter(h => h.sender_type === 'professional').forEach(h => seenProRef.current.add(h.id));
-          setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content })));
-          setHumanControlled(true);
-          if (last.crisis_detected || last.escalated_to_professional) setEscalated(true); // keep the hotline banner
+          setMessages(hist.map(h => ({ id: h.id, sender: h.sender_type, content: h.content, serverId: h.id })));
+          setHumanControlled(Boolean(session?.human_controlled));
+          if (live || session?.crisis_detected || session?.escalated_to_professional) setEscalated(true); // keep the hotline banner
+          const first = hist.find(h => h.sender_type === 'user');
+          setContinuing({ title: session?.title || first?.content.slice(0, 60) || 'Earlier chat',
+                          when: chatWhen(session?.created_at || hist[0]?.created_at) });
           setGreetingLoading(false);
           resumed = true;
+        } else if (last && !last.human_controlled && last.message_count === 0) {
+          sid = last.session_id; // an unused chat from a previous visit: reuse it, don't pile up empties
         }
       } catch { /* fall through to a new session */ }
       if (cancelled) return;
