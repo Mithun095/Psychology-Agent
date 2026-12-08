@@ -107,13 +107,24 @@ _REDIRECTS = {
 }
 
 
+# Groq's free tier gives the guard model 2,000 tokens per minute and rejects (413) any
+# single request above that, counting max_tokens too. The system prompt is ~550 tokens and
+# a verdict ~300 (reasoning included), so the conversation part must stay small, or long
+# chats fail open on every turn. The keyword floor below always sees the full message.
+_GUARD_MAX_TOKENS = 768  # verdicts with reasoning ran to ~600; the retry gets the same budget
+_HISTORY_CLIP = 200
+_MESSAGE_HEAD, _MESSAGE_TAIL = 600, 300
+
+
 def _user_prompt(message: str, history: Optional[Sequence[BaseMessage]], limit: int = 4) -> str:
     lines = []
     if history:
         for m in history[-limit:]:
             role = "User" if isinstance(m, HumanMessage) else "Assistant"
-            lines.append(f"{role}: {clip(m.content)}")
+            lines.append(f"{role}: {clip(m.content, _HISTORY_CLIP)}")
     ctx = ("Recent conversation:\n" + "\n".join(lines) + "\n\n") if lines else ""
+    if len(message) > _MESSAGE_HEAD + _MESSAGE_TAIL:  # keep both ends: a request often comes last
+        message = f"{message[:_MESSAGE_HEAD]} … {message[-_MESSAGE_TAIL:]}"
     return ctx + f"Latest user message:\n{message}"
 
 
@@ -146,6 +157,8 @@ async def screen(message: str, history=None) -> GuardrailVerdict:
                  HumanMessage(content=_user_prompt(message, history))],
                 GuardrailVerdict,
                 model=settings.groq_guard_model,
+                max_tokens=_GUARD_MAX_TOKENS,
+                retry_max_tokens=_GUARD_MAX_TOKENS,
             ), timeout=settings.guard_timeout_seconds)
     except Exception as e:  # noqa: BLE001
         # Non-blocking on purpose: refusing a distressed user because a classifier hiccuped
@@ -224,3 +237,9 @@ if __name__ == "__main__":
         print(f"OK: keyword floor caught {len(_inject)} injections, passed {len(_feelings)} feelings")
 
     asyncio.run(_demo())
+
+    # The guard's request must fit Groq's 2,000-token-per-minute cap however long the chat.
+    _long = [HumanMessage(content="x" * 5000)] * 4
+    assert len(_user_prompt("y" * 5000, _long)) < 2000, len(_user_prompt("y" * 5000, _long))
+    assert _user_prompt("short", None).endswith("short")
+    print("OK: guard prompt stays inside the token budget")
