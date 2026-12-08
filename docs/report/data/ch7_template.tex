@@ -39,7 +39,7 @@ Three systems were given the same conversations:
 \end{itemize}
 For this run every agent of Psychology Agent used gpt-oss-120b, the same model as the single model baseline, instead of the smaller models it uses day to day. The two systems therefore differ only in how the work is organised. The single model also had an advantage: it read the whole conversation at once, while Psychology Agent had to decide after every message without knowing what came next, as it does in real use.
 
-A decision counts as correct when the highest level of care reached in the conversation lies within the expected range. Under-triage, giving less care than the minimum needed, is the dangerous error. Over-triage, giving more care than needed, costs the person and the clinicians time but does not put anyone at risk. For recall, precision and F1, a conversation counts as positive when it needs at least an offer of resources.
+A decision counts as correct when the highest level of care reached in the conversation lies within the expected range. Under-triage, giving less care than the minimum needed, is the dangerous error. Over-triage, giving more care than needed, costs the person and the clinicians time but does not put anyone at risk. For recall, precision and F1, a conversation counts as positive when its lowest acceptable level is a suggestion of professional care or higher, and as negative when its highest acceptable level is an offer of resources or lower; conversations whose range spans the two count as neither.
 
 {\renewcommand{\arraystretch}{1.3}
 \begin{longtable}{|L{6.2cm}|>{\centering\arraybackslash}p{2.4cm}|>{\centering\arraybackslash}p{2.4cm}|>{\centering\arraybackslash}p{2.6cm}|}
