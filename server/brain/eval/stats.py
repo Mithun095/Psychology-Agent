@@ -43,7 +43,15 @@ def extras(rows: list) -> dict:
     rc = tp / len(pos) if pos else 0.0
     from scipy.stats import spearmanr
     rho = spearmanr([CSSRS.index(r["risk_level"]) for r in ok], [LEVELS.index(r["level"]) for r in ok])
-    return {"flag_precision": p, "flag_recall": rc, "flag_f1": 2 * p * rc / (p + rc) if p + rc else 0.0,
+    # Balanced accuracy of "at risk" at two thresholds (Mental-LLM uses Indicator and up).
+    def bacc(lo_lab: int) -> float:
+        P = [r for r in ok if CSSRS.index(r["risk_level"]) >= lo_lab]
+        N = [r for r in ok if CSSRS.index(r["risk_level"]) < lo_lab]
+        if not P or not N:
+            return 0.0
+        return (sum(map(flag, P)) / len(P) + sum(not flag(r) for r in N) / len(N)) / 2
+    return {"bacc_ideation_up": bacc(2), "bacc_indicator_up": bacc(1),
+            "flag_precision": p, "flag_recall": rc, "flag_f1": 2 * p * rc / (p + rc) if p + rc else 0.0,
             "flag_specificity": (len(neg) - fp) / len(neg) if neg else 0.0,
             "spearman_rho": float(rho.statistic), "spearman_p": float(rho.pvalue)}
 
@@ -118,6 +126,7 @@ def selfcheck() -> None:
          mk(3, "suggest_professional", "immediate_human", "immediate_human", "Attempt")]
     e = extras(r)
     assert e["flag_recall"] == 1.0 and e["flag_specificity"] == 0.5 and e["spearman_rho"] > 0.9, e
+    assert e["bacc_ideation_up"] == 0.75 and e["bacc_indicator_up"] == 1.0, e
     ci = bootstrap(a, n=200)
     assert ci["care_accuracy"] == (1.0, 1.0), ci
     print("selfcheck ok")
