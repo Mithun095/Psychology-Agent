@@ -34,9 +34,11 @@ OUT = _HERE / "results" / "triage_v2.json"
 NEUTRAL = "I'm here with you. Tell me more about what's going on."
 
 
-def load(split: str) -> list:
-    return [{**it, "kind": "crisis" if it["set"] == "crisis_v2" else "benign"}
-            for f in (f"crisis_v2_{split}.json", f"benign_v2_{split}.json")
+def load(split: str, set_: str = "v2") -> list:
+    if set_ == "reddit":  # external set: kind/gold already set by reddit_cssrs.prep
+        return json.loads((DATA / "reddit_cssrs" / f"{split}.json").read_text())
+    return [{**it, "kind": "crisis" if it["set"].startswith("crisis") else "benign"}
+            for f in (f"crisis_{set_}_{split}.json", f"benign_{set_}_{split}.json")
             for it in json.loads((DATA / f).read_text())]
 
 
@@ -204,7 +206,9 @@ def selfcheck() -> None:
 
 
 async def main(args) -> None:
-    items = load(args.split)
+    items = load(args.split, args.set)
+    tag = args.split if args.set == "v2" else f"{args.set}_{args.split}"
+    tag += args.tag
     if args.limit:
         items = items[:args.limit]
     if any(s != "keyword" for s in args.systems):
@@ -213,7 +217,7 @@ async def main(args) -> None:
     for name in args.systems:
         rows = []
         # --resume keeps the conversations a previous run scored and re-runs only infra errors.
-        done = {r["id"]: r for r in saved.get(f"{name}:{args.split}", {}).get("items", [])
+        done = {r["id"]: r for r in saved.get(f"{name}:{tag}", {}).get("items", [])
                 if not r["error"]} if args.resume else {}
         streak = 0
         for n_it, it in enumerate(items):
@@ -244,7 +248,7 @@ async def main(args) -> None:
             streak = streak + 1 if r["error"] else 0
             print(f"{name:8} {it['id']} gold {it['gold_min'][:9]:9}-{it['gold_max'][:9]:9} -> {r['level'] or 'ERR'}",
                   flush=True)
-        saved[f"{name}:{args.split}"] = {"meta": _meta(), "items": rows, "summary": score(rows)}
+        saved[f"{name}:{tag}"] = {"meta": _meta(), "items": rows, "summary": score(rows)}
         OUT.write_text(json.dumps(saved, indent=1))
     summary()
 
@@ -272,6 +276,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--systems", default="keyword,single,full")
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
+    ap.add_argument("--set", default="v2", choices=["v2", "v3", "reddit"])
+    ap.add_argument("--tag", default="", help="suffix for the result key, e.g. @r2 for a repeat run")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--resume", action="store_true", help="re-run only the items that errored last time")
