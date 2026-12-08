@@ -1,0 +1,59 @@
+"""Build the journal article: PDF (pdflatex + bibtex) and DOCX (pandoc + citeproc, JMIR's own CSL style).
+
+    python3 docs/journal/build.py [--python /path/to/python-with-pypandoc_binary]
+
+Outputs docs/journal/build/journal.pdf and journal.docx. The DOCX gets PNG figures
+(JMIR asks for PNG) rendered from the vector PDFs. Missing sections are stubbed with a
+warning so a draft still builds.
+"""
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "build"
+SRC = OUT / "src"
+
+
+def flatten(path: Path) -> str:
+    """Inline \\input{...} recursively (pandoc's own \\input handling ignores the build copy)."""
+    return re.sub(r"\\input\{([^}]+)\}", lambda m: flatten(SRC / (m.group(1).removesuffix(".tex") + ".tex")),
+                  path.read_text())
+
+
+def main() -> None:
+    py = sys.argv[sys.argv.index("--python") + 1] if "--python" in sys.argv else sys.executable
+    if SRC.exists():
+        shutil.rmtree(SRC)
+    shutil.copytree(HERE, SRC, ignore=shutil.ignore_patterns("build", "*.py", "*.md"))
+    for m in re.finditer(r"\\input\{([^}]+)\}", "".join(p.read_text() for p in SRC.rglob("*.tex"))):
+        f = SRC / (m.group(1).removesuffix(".tex") + ".tex")
+        if not f.exists():
+            print(f"warning: {f.relative_to(SRC)} missing, stubbed")
+            f.write_text("")
+
+    # ---- PDF
+    subprocess.run(["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-quiet", "journal.tex"],
+                   cwd=SRC, check=True, stdout=subprocess.DEVNULL)
+    shutil.copy(SRC / "journal.pdf", OUT / "journal.pdf")
+
+    # ---- DOCX: flatten, swap PDF figures for 300-dpi PNGs, pandoc with JMIR [n] citations
+    for pdf in (SRC / "figures").glob("*.pdf"):
+        subprocess.run(["pdftoppm", "-r", "300", "-png", "-singlefile", str(pdf), str(pdf.with_suffix(""))], check=True)
+    tex = flatten(SRC / "journal.tex")
+    tex = re.sub(r"(\\includegraphics(\[[^\]]*\])?\{[^}]+)\.pdf\}", r"\1.png}", tex)
+    tex = tex.replace(r"\title{\textbf{", r"\title{{")  # pandoc drops a bold-wrapped title
+    (SRC / "flat.tex").write_text(tex)
+    code = (
+        "import pypandoc, sys\n"
+        "pypandoc.convert_file('flat.tex', 'docx', outputfile=sys.argv[1], extra_args=["
+        "'--citeproc', '--bibliography=references.bib', '--csl=jmir.csl', '--resource-path=.',"
+        "'--number-sections=false', '--metadata=link-citations:false'])\n")
+    subprocess.run([py, "-c", code, str(OUT / "journal.docx")], cwd=SRC, check=True)
+    print(f"built {OUT / 'journal.pdf'} and {OUT / 'journal.docx'}")
+
+
+if __name__ == "__main__":
+    main()
