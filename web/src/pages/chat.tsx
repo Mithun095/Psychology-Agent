@@ -100,6 +100,8 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
 
   const socketRef = useRef<WebSocket | null>(null);
   const sessionRef = useRef<string | null>(null);
+  // The live handoff belongs to another chat (the member pressed "New chat"): point them back.
+  const handoffElsewhere = handoff?.session_id && handoff.session_id !== sessionRef.current ? handoff : null;
   // Voice call with the counsellor holding this chat (the member is the "polite" side).
   const call = useCall(true);
   const callRef = useRef(call);
@@ -187,9 +189,13 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
     socket.onmessage = (ev) => {
       let data: Record<string, unknown>;
       try { data = JSON.parse(ev.data); } catch { return; }
-      // The server fans out to every socket this user has open; ignore other tabs' sessions.
-      if (data.session_id && data.session_id !== sessionRef.current) return;
       const type = data.type as string;
+      // The server fans out to every socket this user has open; ignore other tabs' sessions,
+      // except that a counsellor moving on the member's crisis chat must reach every tab.
+      if (data.session_id && data.session_id !== sessionRef.current) {
+        if (['handoff_status', 'control', 'professional_message'].includes(type)) refreshHandoff();
+        return;
+      }
       if (type === 'connection') {
         // (Re)connected: restore handoff state the socket may have missed while down.
         const hc = Boolean(data.human_controlled);
@@ -580,6 +586,20 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
       )}
       <CallBar call={call} peer="Your counsellor" />
       <CallVideo call={call} peer="Your counsellor" className="shrink-0" />
+      {handoffElsewhere && handoffElsewhere.state !== 'fallback' && (
+        <Banner tone="warm" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {handoffElsewhere.state === 'joined'
+                ? <>{handoffElsewhere.counsellor_name || 'A counsellor'} has joined your earlier chat and is with you there.</>
+                : handoffElsewhere.state === 'acknowledged'
+                  ? <>{handoffElsewhere.counsellor_name || 'A counsellor'} is on the way to your earlier chat.</>
+                  : <>A counsellor has been alerted and will join your earlier chat.</>}
+            </span>
+            <Button size="sm" onClick={() => onOpenChat(handoffElsewhere.session_id!)}>Go to that chat</Button>
+          </div>
+        </Banner>
+      )}
       {handoff && !humanControlled && handoff.state !== 'joined' && (
         handoff.state === 'fallback' ? (
           <Banner tone="signal" className="mb-3">
@@ -597,8 +617,9 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
               })}
             </ul>
             <a className="mt-2 inline-block underline" href="/safety-plan">Open my safety plan</a>
+            {handoffElsewhere && <button className="ml-4 mt-2 inline-block font-semibold underline" onClick={() => onOpenChat(handoffElsewhere.session_id!)}>Go to your earlier chat</button>}
           </Banner>
-        ) : (
+        ) : !handoffElsewhere && (
           <Banner tone="warm" className="mb-3">
             {handoff.state === 'acknowledged'
               ? <>{handoff.counsellor_name || 'A counsellor'} is on the way. I&apos;m staying with you until they join.</>
