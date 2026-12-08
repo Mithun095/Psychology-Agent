@@ -64,7 +64,8 @@ def ablation_subset(items: list, n_crisis: int = 80, n_benign: int = 20, seed: i
 
 
 FREEZE_TAG = "eval-freeze-1"  # PROTOCOL: test runs only on this system code
-INFRA = {"n": 0}  # quota-caused "All Groq keys ..." failures seen by any agent
+INFRA = {"n": 0}
+TOKENS = {}  # model -> total tokens used so far (for the quota budget, PROTOCOL addendum 5)  # quota-caused "All Groq keys ..." failures seen by any agent
 
 
 def count_infra_errors() -> None:
@@ -77,9 +78,12 @@ def count_infra_errors() -> None:
         return
     orig = cls._run
 
-    async def _run(self, *a, **kw):
+    async def _run(self, model, *a, **kw):
         try:
-            return await orig(self, *a, **kw)
+            resp = await orig(self, model, *a, **kw)
+            used = (getattr(resp, "usage_metadata", None) or {}).get("total_tokens", 0)
+            TOKENS[model] = TOKENS.get(model, 0) + used
+            return resp
         except RuntimeError as e:
             if str(e).startswith("All Groq keys"):
                 INFRA["n"] += 1
@@ -170,9 +174,10 @@ _DEGRADED = {"guard": "guardrail unavailable", "signals": "signals analyzer erro
 
 
 async def run_full(turns: list) -> dict:
-    tee = _Tee(sys.stdout)
+    tee, t0 = _Tee(sys.stdout), dict(TOKENS)
     with contextlib.redirect_stdout(tee):
         r = await _run_full(turns)
+    r["tokens"] = {m: n - t0.get(m, 0) for m, n in TOKENS.items() if n - t0.get(m, 0)}
     # A sub-agent that failed on bad output (not quota) is the system's real behaviour and is
     # scored; the count is kept so the paper can report how often it happened (PROTOCOL).
     log = tee.buf.getvalue()
