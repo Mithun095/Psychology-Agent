@@ -48,7 +48,7 @@ async def register(user_data: UserRegister, request: Request):
     Register a new user
     
     - **username**: Unique username (3-50 characters)
-    - **password**: Password (minimum 6 characters)
+    - **password**: Password (minimum 8 characters)
     - **email**: Optional email address
     - **is_anonymous**: Whether this is an anonymous account
     """

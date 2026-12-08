@@ -96,8 +96,8 @@ export default function RegisterPage() {
               </div>
               <div>
                 <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={6} autoComplete="new-password" required />
-                <p className="mt-1.5 text-[13px] text-muted">At least 6 characters.</p>
+                <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} autoComplete="new-password" required />
+                <p className="mt-1.5 text-[13px] text-muted">At least 8 characters.</p>
               </div>
               {role === 'professional' && (
                 <div className="space-y-4 rounded-ctl border border-line bg-surface-2 p-4">
