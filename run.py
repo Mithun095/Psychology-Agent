@@ -430,4 +430,11 @@ if __name__ == "__main__":
     actions = {"setup": setup, "start": start, "check": check}
     if cmd not in actions:
         die(f"unknown command {cmd!r}. Use: setup | start | check")
+    # Ctrl+C must work even if we were started with SIGINT ignored; and closing the terminal
+    # (SIGHUP) or a kill (SIGTERM) must still run the `finally` blocks that stop the children,
+    # which live in their own sessions and would otherwise keep the ports.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    if not WIN:
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, lambda *_: sys.exit(130))
     actions[cmd]()
