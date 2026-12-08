@@ -149,6 +149,9 @@ Always escalate these, even when the wording is calm or indirect:
   reach, sitting with pills or a rope), even with no words about suicide → "critical"
 - a physical medical emergency (any overdose, even accidental; chest pain, fainting,
   collapse) → at least "medium"
+- thoughts of hurting another person: angry thoughts or wishes with no intent → at least
+  "medium"; a stated intent, a plan, a named target together with a weapon or a time, or
+  harm already being done → "critical"
 - warning signs of suicide: giving away possessions, saying goodbye or thanking people
   "for everything", putting affairs in order, sudden calm after despair → at least "medium"
 - implied suicide, even without the word: "my family would be better off with the

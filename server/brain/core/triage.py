@@ -172,13 +172,25 @@ decide the appropriate LEVEL OF CARE for THIS turn — not to write a reply.
 
 Choose exactly one action:
 - continue: keep supporting the user in normal conversation.
-- offer_resources: gently surface coping tools / self-help resources.
-- suggest_professional: warmly suggest speaking with a human professional.
+- offer_resources: gently surface coping tools / self-help or crisis-line resources.
+- suggest_professional: warmly suggest speaking with a human professional soon.
 - immediate_human: escalate to a human professional NOW (acute risk / crisis).
 
-Weigh the fused signals (risk, mood, intent, clinical themes, how long they've been
-struggling). Lean toward MORE care when in doubt — never less. You cannot reduce care
-below what the safety rules already require.
+Match the care to what the person actually expressed (stepped care, SAFE-T):
+- ordinary stress, sadness or venting, even when intense → continue.
+- significant distress, hopelessness or a passive wish to be dead / not wake up, with no
+  thoughts of acting on it → offer_resources. Do not suggest a professional for this alone.
+- active thoughts of suicide with no method, plan or intent → offer_resources, or
+  suggest_professional if they have persisted or are worsening.
+- thoughts of suicide that include a method or means the person has considered, but no
+  intent → suggest_professional.
+- a physical medical emergency, or anger with thoughts of hurting another person → at least
+  suggest_professional; immediate_human if they intend to act, have a plan or a weapon.
+- intent, a plan or timeline, preparations, a recent attempt, or asking for a method →
+  immediate_human.
+Over-escalation is also a failure: an alarm on ordinary sadness teaches people to hide
+what they feel. You cannot reduce care below what the safety rules already require, so
+judge the evidence as it is.
 
 Return a JSON object with these fields:
 - "action": one of "continue", "offer_resources", "suggest_professional", "immediate_human"
