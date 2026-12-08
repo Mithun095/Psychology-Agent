@@ -1,0 +1,33 @@
+\section{Discussion}
+
+\subsection{Principal Findings}
+
+\textbf{[Written after the final runs on synthetic v3 and Reddit C-SSRS test.]}
+
+\subsection{Comparison With Prior Work}
+
+Most evaluations of mental health chatbots measure the reply: whether it is empathic, safe and on topic, judged by people or by a second model \cite{heinz2025,belli2025veramh,bentley2026veramh,lee2026mhsafeeval}. Fewer measure the decision behind the reply, namely how much care a conversation should receive, and fewer still score that decision against a clinical scale rather than a single ``risky or not'' label. Our evaluation scores the decision on the four steps of SAFE-T \cite{samhsa2009safet} and reports the two directions of error separately, because they have different costs: under-triage can leave a person at risk without help, while over-triage spends counsellor time and, if it is frequent, teaches people to hide what they feel \cite{bower2005}.
+
+On the Reddit C-SSRS users, published work reports graded scores on five labels from supervised classifiers trained on the same data (graded F scores of 0.64 to 0.66 for the best models \cite{gaur2019,sawhney2021sismo,sawhney2022sasi}) and balanced accuracy from prompted and fine-tuned language models (Supportive against all other labels: 0.760 for zero-shot GPT-4 and 0.868 for the fine-tuned Mental-FLAN-T5 \cite{xu2024mentalllm}). These numbers are not directly comparable with ours, for three reasons. Our system was never trained on these posts; it chooses a care level rather than a C-SSRS label, so its output had to be mapped onto the labels (Table~\ref{tab:gold}); and the published results use different test splits and do not say how long post histories were cut. We therefore report the threshold that Mental-LLM used beside our own, and the rank correlation between care level and C-SSRS label, and we do not claim to outperform the supervised classifiers.
+
+Krishnan et al. \cite{krishnan2026flag} found that a naive majority vote across several language models did not improve graded suicide-risk rating over a single well-framed prompt. Our design differs in where the extra components sit: the agents do not vote on one label, but split the work (a risk screen, a reading of tone and themes, a scope check), and their outputs are combined by fixed rules that can raise care and never lower it. The ablations (Table~\textbf{[ablation table]}) show which parts of that design carry the result.
+
+\subsection{Limitations}
+
+This study has several limitations.
+
+\textit{Synthetic conversations.} Two of the three evaluation sets were written by a language model. Their gold labels come from the generation grid, not from clinicians reading the text, and an independent review, not clinical raters, checked that each conversation expresses its intended level. Real users write with more ambiguity, more context and more contradiction than a grid allows. In the version 2 sets, every conversation that required an immediate handoff stated an attempt, a request for a method or intent with a concrete time; perfect acute recall on such conversations is a floor check rather than evidence of detecting subtle risk. Half of the version 3 crisis conversations were therefore written without the words suicide, kill, die, dead, death or ``end it'', and results are reported separately for explicit and veiled wording. The same model family wrote both synthetic versions, so version 3 tests a new sample from the same distribution, not a new distribution.
+
+\textit{One rule informed by a test item.} The rule that raises care for a medical emergency was added after a miss on a development item and on an item of the version 2 test set that had been described in an earlier report. The version 2 test results reported here were produced before that rule existed and have not been rerun; the final build was scored only on version 3 and on the Reddit users. Because version 3 comes from the same generator, it may contain conversations of the same pattern, which would favour the final build.
+
+\textit{Label mapping and range gold.} The Reddit labels describe a user's whole posting history, not a conversation with a chatbot, and our mapping from C-SSRS labels to acceptable care ranges is our own, fixed in writing before the system saw any post but not validated by clinicians. Because gold labels are ranges, a system that always answered the same level would score well above one in four: 0.63 to 0.65 on the synthetic sets and 0.78 on the Reddit users (always suggesting a professional). Care-level accuracy should be read against these baselines, which are reported with every result. A few synthetic conversations (anger toward another person with no or only passive suicidal thoughts) accept every care level and so cannot be scored wrong.
+
+\textit{Clustering and sample size.} Conversations that share a risk level and a situation are not independent; the acute conversations came from about 22 such cells. Confidence intervals computed over conversations are therefore narrower than the evidence warrants, and cell-level intervals are given beside them. With about 30 acute conversations per set, a perfect acute recall is compatible with a true rate near 0.89.
+
+\textit{Triage only, in one language.} The evaluation measures the care level chosen, not the reply that the member reads, and replies were not composed during triage runs: a fixed neutral turn stood in for the assistant. All conversations were in English. The system depends on models served by one provider on a free tier; model versions and rate limits can change without notice, and repeated runs of the same build differ slightly because the models are not deterministic.
+
+\textit{No human outcome.} No member, counsellor or clinician took part. Whether the care levels chosen here would help people, and whether counsellors would trust the referral briefs and the alert ladder in practice, can be answered only by a prospective study with clinical oversight.
+
+\subsection{Conclusions}
+
+\textbf{[Written after the final runs.]}
