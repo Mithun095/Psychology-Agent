@@ -6,7 +6,7 @@
   python run.py check   verify everything: config, MongoDB, tests, safety net,
                         web types + build, and a live API/web/chat smoke test
 
-./run.sh <command> does the same from bash (Linux, macOS, Git Bash on Windows).
+./run.sh <command> does the same from bash (Linux, macOS). On Windows use PowerShell: py run.py <command>.
 Needs Python 3.11+, Node 18+ and a MongoDB (local service, or an Atlas URL in .env).
 Standard library only, so it runs before the venv exists.
 """
@@ -23,18 +23,18 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent
 SERVER, WEB = ROOT / "server", ROOT / "web"
 WIN = os.name == "nt"
 VENV = SERVER / "venv"
 VPY = VENV / ("Scripts/python.exe" if WIN else "bin/python")
-NPM = shutil.which("npm")  # npm.cmd on Windows
+NPM = shutil.which("npm.cmd" if WIN else "npm")  # Windows also ships an extensionless sh script
+RUN = "py run.py" if WIN else "./run.sh"  # how the user runs us, for hints
 WEB_PORT = 3000
 MODELS = ["all-MiniLM-L6-v2", "cross-encoder/ms-marco-MiniLM-L-6-v2"]  # brain/rag embeddings + reranker
 # Children print emoji; on Windows a piped stdout is cp1252 and would crash on them.
-CHILD_ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+CHILD_ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -65,13 +65,10 @@ def api_port(env):
     return int(env.get("SERVER_PORT") or 8000)
 
 
-def db_url(env, name=None):
-    """DATABASE_URL from .env (local Mongo by default), optionally pointed at another database."""
-    url = env.get("DATABASE_URL") or "mongodb://localhost:27017/psychology"
-    if not name:
-        return url
-    parts = urlsplit(url)
-    return urlunsplit((parts.scheme, parts.netloc, "/" + name, parts.query, ""))
+def db_url(env):
+    """DATABASE_URL from .env (local Mongo by default). The app picks the database by
+    DATABASE_NAME, so scratch runs change only that (the URL path sets authSource)."""
+    return env.get("DATABASE_URL") or "mongodb://localhost:27017/psychology"
 
 
 def groq_key_count(env):
@@ -109,28 +106,38 @@ def mongo_ping(url):
 MONGO_HINT = """MongoDB is not reachable at DATABASE_URL in .env.
   Windows: install "MongoDB Community Server" (MSI, keep "Install as a Service" ticked).
   Ubuntu:  sudo apt install mongodb-org   (MongoDB's apt repo), then: sudo systemctl enable --now mongod
-  macOS:   brew install mongodb-community && brew services start mongodb-community
+  macOS:   brew tap mongodb/brew && brew install mongodb-community && brew services start mongodb-community
   Or put a MongoDB Atlas connection string in DATABASE_URL."""
 
 
-def spawn(cmd, cwd, env):
+def spawn(cmd, cwd, env, own_console=False):
     # Own process group, so Ctrl+C reaches only run.py and we stop whole trees ourselves
     # (uvicorn --reload and next dev both start child processes).
-    extra = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WIN else {"start_new_session": True}
+    # own_console (Windows): uvicorn --reload restarts its worker with a console-wide Ctrl+C,
+    # which would also hit run.py; a separate console window keeps it to the API.
+    if WIN:
+        flag = subprocess.CREATE_NEW_CONSOLE if own_console else subprocess.CREATE_NEW_PROCESS_GROUP
+        extra = {"creationflags": flag}
+    else:
+        extra = {"start_new_session": True}
     return subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=env, **extra)
 
 
 def stop(proc):
     if proc is None or proc.poll() is not None:
         return
-    if WIN:
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
-        return
     try:
-        os.killpg(proc.pid, signal.SIGTERM)
-        proc.wait(timeout=10)
+        if WIN:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=10)  # taskkill returns before the processes are gone
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
+        if not WIN:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
     except ProcessLookupError:
         pass
 
@@ -166,13 +173,13 @@ def wait_http(url, timeout, proc):
 
 def need_installed():
     if not VPY.exists():
-        die("server/venv is missing. Run: python run.py setup")
+        die(f"server/venv is missing. Run: {RUN} setup")
     if not NPM:
         die("npm not found. Install Node.js 18+ (https://nodejs.org).")
     if not (WEB / "node_modules").exists():
-        die("web/node_modules is missing. Run: python run.py setup")
+        die(f"web/node_modules is missing. Run: {RUN} setup")
     if not (ROOT / ".env").exists():
-        die(".env is missing. Run: python run.py setup (it creates one from .env.example)")
+        die(f".env is missing. Run: {RUN} setup (it creates one from .env.example)")
 
 
 # ----------------------------------------------------------------------------- setup
@@ -205,6 +212,9 @@ def setup():
         env_file.write_text(text, encoding="utf-8")
         say("Created .env from .env.example (with a random JWT_SECRET). Put your Groq key(s) in it.")
 
+    if VENV.exists() and not VPY.exists():  # e.g. a Linux venv in a folder copied to Windows
+        say("server/venv was made on another OS; recreating it ...")
+        shutil.rmtree(VENV)
     if not VPY.exists():
         py = find_python()
         say(f"Creating server/venv with {' '.join(py)} ...")
@@ -227,16 +237,22 @@ def setup():
     if run([VPY, "-c", code]).returncode:
         say("WARNING: model download failed; they download on first use instead.")
 
+    # node_modules holds per-OS binaries (Next's SWC) and shims; one from another OS is rebuilt.
+    marker = WEB / "node_modules" / ".run-platform"
+    if marker.exists() and marker.read_text().strip() != sys.platform:
+        say("web/node_modules was installed on another OS; reinstalling ...")
+        shutil.rmtree(WEB / "node_modules")
     say("Installing web dependencies (npm install) ...")
     if run([NPM, "install", "--no-audit", "--no-fund"], cwd=WEB).returncode:
         die("npm install failed")
+    marker.write_text(sys.platform)
 
     env = read_env()
     if not groq_key_count(env):
         say("NEXT: add a Groq key to .env (GROQ_API_KEY_1=gsk_...; free at https://console.groq.com).")
     err = mongo_ping(db_url(env))
     say("MongoDB: reachable." if err is None else MONGO_HINT)
-    say("Setup done. Start with: python run.py   (or ./run.sh)")
+    say(f"Setup done. Start with: {RUN}   (verify everything: {RUN} check)")
 
 
 # ----------------------------------------------------------------------------- start
@@ -260,9 +276,11 @@ def start():
 
     api = web = None
     try:
-        api = spawn(api_cmd, SERVER, CHILD_ENV)
-        web = spawn([NPM, "run", "dev", "--", "-p", WEB_PORT], WEB, web_env)
+        api = spawn(api_cmd, SERVER, CHILD_ENV, own_console="--reload" in api_cmd)
+        web = spawn([NPM, "run", "dev", "--", "-p", WEB_PORT, "-H", "127.0.0.1"], WEB, web_env)
         say(f"Starting API on :{port} and web on :{WEB_PORT} (first boot builds the RAG index, ~1-3 min) ...")
+        if WIN and "--reload" in api_cmd:
+            say("The API's log opens in its own window (needed for --reload on Windows).")
         if not wait_http(f"http://127.0.0.1:{port}/health", 360, api):
             die("the API did not come up (see its output above)")
         say(f"API health: {http(f'http://127.0.0.1:{port}/health')[1]}")
@@ -275,6 +293,7 @@ def start():
     except KeyboardInterrupt:
         say("Stopping ...")
     finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)  # a second Ctrl+C must not orphan them
         stop(web)
         stop(api)
 
@@ -312,8 +331,9 @@ def check():
     def tools():
         py = run([VPY, "--version"], capture=True)
         node = run([shutil.which("node") or "node", "--version"], capture=True)
-        major = int(node.stdout.strip().lstrip("v").split(".")[0])
-        return major >= 18, f"{py.stdout.strip()}, Node {node.stdout.strip()}"
+        version = tuple(int(x) for x in node.stdout.strip().lstrip("v").split(".")[:2])
+        ok = version >= (18, 17)  # Next 14's minimum
+        return ok, f"{py.stdout.strip()}, Node {node.stdout.strip()}" + ("" if ok else " (need Node 18.17+)")
 
     def config():
         n = groq_key_count(env)
@@ -334,10 +354,10 @@ def check():
                 "'fitz','torch','sentence_transformers','chromadb','pinecone']; "
                 "missing=[x for x in m if not u.find_spec(x)]; print('missing: '+', '.join(missing) if missing else 'all present')")
         r = run([VPY, "-c", code], capture=True)
-        return r.returncode == 0 and "missing" not in r.stdout, r.stdout.strip() + " (run: python run.py setup)" * ("missing" in r.stdout)
+        return r.returncode == 0 and "missing" not in r.stdout, r.stdout.strip() + f" (run: {RUN} setup)" * ("missing" in r.stdout)
 
     def pytest():
-        test_env = {**CHILD_ENV, "DATABASE_URL": db_url(env, "psych_test"), "DATABASE_NAME": "psych_test"}
+        test_env = {**CHILD_ENV, "DATABASE_URL": db_url(env), "DATABASE_NAME": "psych_test"}
         r = run([VPY, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider", "-W", "ignore"],
                 cwd=SERVER, env=test_env, capture=True)
         return r.returncode == 0, last_line(r) if r.returncode == 0 else tail(r)
@@ -361,14 +381,14 @@ def check():
 
     def live():
         """Boot the API on a scratch database and a production web build; hit both; one benign chat turn."""
-        api_env = {**CHILD_ENV, "DATABASE_URL": db_url(env, "psych_smoke"), "DATABASE_NAME": "psych_smoke"}
+        api_env = {**CHILD_ENV, "DATABASE_URL": db_url(env), "DATABASE_NAME": "psych_smoke"}
         api = web = None
         base = f"http://127.0.0.1:{smoke['api']}"
         try:
             api = spawn([VPY, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", smoke["api"]],
                         SERVER, api_env)
-            web = spawn([NPM, "run", "start", "--", "-p", smoke["web"]], WEB, build_env) \
-                if (WEB / ".next-check").exists() else None
+            web = spawn([NPM, "run", "start", "--", "-p", smoke["web"], "-H", "127.0.0.1"], WEB, build_env) \
+                if smoke["build_ok"] else None
             if not wait_http(f"{base}/health", 360, api):
                 return False, "API did not answer /health"
             health = json.loads(http(f"{base}/health")[1])
@@ -403,19 +423,21 @@ def check():
             stop(api)
             code = "import sys; from pymongo import MongoClient; MongoClient(sys.argv[1]).drop_database('psych_smoke')"
             run([VPY, "-c", code, db_url(env)], capture=True)
-            shutil.rmtree(WEB / ".next-check", ignore_errors=True)
 
-    step("Tools", tools)
-    step("Config (.env)", config)
-    mongo_ok = step("MongoDB", mongo)
-    step("Python packages", imports)
-    if mongo_ok:
-        step("API test suite (pytest, scratch db psych_test)", pytest)
-    step("Crisis safety net (offline eval)", safety_eval)
-    step("Web type check", typecheck)
-    step("Web production build", web_build)
-    if mongo_ok:
-        step("Live smoke test (scratch db psych_smoke)", live)
+    try:
+        step("Tools", tools)
+        step("Config (.env)", config)
+        mongo_ok = step("MongoDB", mongo)
+        step("Python packages", imports)
+        if mongo_ok:
+            step("API test suite (pytest, scratch db psych_test)", pytest)
+        step("Crisis safety net (offline eval)", safety_eval)
+        step("Web type check", typecheck)
+        smoke["build_ok"] = step("Web production build", web_build)
+        if mongo_ok:
+            step("Live smoke test (scratch db psych_smoke)", live)
+    finally:
+        shutil.rmtree(WEB / ".next-check", ignore_errors=True)
 
     print()
     for ok, name, detail, secs in RESULTS:
@@ -433,6 +455,8 @@ if __name__ == "__main__":
     # Ctrl+C must work even if we were started with SIGINT ignored; and closing the terminal
     # (SIGHUP) or a kill (SIGTERM) must still run the `finally` blocks that stop the children,
     # which live in their own sessions and would otherwise keep the ports.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     signal.signal(signal.SIGINT, signal.default_int_handler)
     if not WIN:
         for sig in (signal.SIGTERM, signal.SIGHUP):

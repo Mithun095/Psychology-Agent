@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ./run.sh [setup|start|check]  -- a wrapper around run.py (see there).
-# Works in bash on Linux and macOS, and in Git Bash on Windows.
+# Works in bash on Linux and macOS. On Windows use PowerShell: py run.py <command>
+# (in Git Bash, Ctrl+C may not reach run.py, leaving the servers running).
 cd "$(dirname "$0")" || exit 1
 for py in python3 python py; do
   # Skip the Windows Store "python3" stub, which exists but cannot run anything.

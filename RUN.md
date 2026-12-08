@@ -8,7 +8,7 @@ bash wrapper around it. If this file and `run.py` ever disagree, `run.py` is rig
 
 ## 0. TL;DR
 
-**Linux / macOS** (or Git Bash on Windows):
+**Linux / macOS:**
 ```bash
 ./run.sh setup     # first time: venv, Python + web deps, RAG models, .env
 # put a Groq key in .env (GROQ_API_KEY_1=gsk_...)
@@ -129,10 +129,15 @@ This checks that MongoDB answers and the ports are free, then starts:
 | Process | Command it runs | URL |
 |---------|-----------------|-----|
 | API (+ in-process brain) | `uvicorn app.main:app --host 127.0.0.1 --port $SERVER_PORT` (`--reload` in development) | http://localhost:8000 (docs at `/docs`) |
-| Web | `next dev` on port 3000 | http://localhost:3000 |
+| Web | `next dev -p 3000 -H 127.0.0.1` | http://localhost:3000 |
 
 It waits until both answer, prints `Ready.`, and **Ctrl+C stops both**. The first start
-builds the local RAG index, which takes **1–3 minutes**; later starts are quick.
+builds the local RAG index, which takes **1–3 minutes**; later starts are quick (an
+interrupted first build is finished on the next start). Both listen on 127.0.0.1 only.
+
+On **Windows** the API's log opens in its own window: uvicorn's `--reload` restarts its
+worker with a console-wide Ctrl+C, which would otherwise stop everything. Use PowerShell,
+not Git Bash (where Ctrl+C may not reach `run.py`).
 
 To run the two pieces by hand instead (two terminals, Linux/macOS paths):
 ```bash
@@ -238,6 +243,7 @@ Hosting never used Docker and is unchanged:
 | **`MongoDB is not reachable`** | Start the service: Windows `services.msc` → "MongoDB Server" → Start; Ubuntu `sudo systemctl start mongod`; macOS `brew services start mongodb-community`. Or fix `DATABASE_URL`. |
 | **First start is slow** | The first boot builds the local RAG index: 1–3 min. Later starts are quick. |
 | **`server/venv is missing` / `web/node_modules is missing`** | Run `./run.sh setup` (Windows: `py run.py setup`). |
+| **Folder copied from Linux/macOS to Windows (or back)** | Just run setup again: it notices a `server/venv` or `web/node_modules` made on another OS and rebuilds it. |
 | **`Python 3.11+ not found`** | Install Python 3.11 from python.org (on Windows the `py` launcher finds it). |
 | **Chat says "Connecting…" forever** | The API isn't reachable. Is it up (`/health`)? If you started the web app by hand, is `NEXT_PUBLIC_API_URL` right? |
 | **Replies error / "All Groq keys…"** | Bad or rate-limited key. Check the keys in `.env`; add more; the **admin → System** panel shows `Groq keys: N/N available`. |
