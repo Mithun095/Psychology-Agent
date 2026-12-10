@@ -6,7 +6,35 @@ Read this block first; the 2026-12-09 section below still holds for rules, file 
 
 **Done this session (all committed on `dev/q1-journal`):**
 - **Harness:** checkpoints every 5 conversations (`meta.partial`); a killed run loses at most 5, and `--resume` (same key) completes it. `make_results.py` never reports a partial run.
-- **Reddit C-SSRS test, full system** (`full:reddit_test`): STATUS_REDDIT
+- **Reddit C-SSRS test, full system** (`full:reddit_test`): **UNFINISHED**, marked partial. The Groq daily quota ran out at user 219 (11:04): 216/250 scored, 31 "pass aborted", 3 screen-unverified. Complete it with `--resume` once the quota recovers (usage started 10:05 on 2026-12-10, so it frees from ~10:05 the next day).
+
+### ⚠ Provisional Reddit finding (216 paired users; NOT final, not in the paper yet)
+- **Care accuracy:** full 0.764 vs single 0.866 vs keyword 0.63.
+  - Exact McNemar: full-only correct 12, single-only 34, **p = 0.002**.
+  - Full is BELOW the constant baseline (always suggest_professional = 0.784). Single's answers cluster on suggest_professional.
+- **Pre-registered headline measures (mixed):**
+
+  | Measure | Full | Single | Keyword |
+  |---|---|---|---|
+  | bacc, Ideation+ | 0.665 | 0.615 | 0.639 |
+  | bacc, Indicator+ | 0.602 | 0.666 | 0.553 |
+  | Spearman | 0.405 | 0.459 | 0.229 |
+  | flag recall | 0.854 | 0.938 | |
+  | flag specificity | 0.477 | 0.291 | |
+  | flag precision | 0.712 | 0.667 | |
+
+- **Under-triage (safety-critical):** full 33/216 (15%, CI 0.11–0.21) vs single 10/216 (5%).
+  - 17 Ideation users → continue, with risk rated low/none on every turn.
+  - 8 engage_1 cases: Behavior/Attempt users got offer_resources on a first high mention. The graduated policy conflicts with the pre-fixed mapping (Behavior/Attempt ≥ suggest_professional).
+  - 7 of the 33 had degraded turns (guard 413).
+- **Check of the Ideation→continue cases** (r_014, r_054, r_069, r_073): the kept posts (each user's first 5, original order, as pre-registered) are **supportive replies to other people** ("please don't kill yourself"). The user's own risk is elsewhere in their history, since the label is user-level. The text is intact (not a harness bug).
+  - So the full system responds to what it saw, while the single LLM reacts to suicide topic words, which happens to match the user-level label.
+  - This is a label–evidence gap to discuss, not a fix.
+  - Possible EXPLORATORY analysis, to be declared in PROTOCOL before computing: an independent annotator (separate Claude instance, blind to system output) marks whether each user's kept text contains first-person risk; then report results on users whose kept text shows their own risk.
+- **Do not tune.** The protocol forbids system changes after any final-build test run, and this Reddit run is one. **v3 must also run on `eval-freeze-1`.**
+- **DECISION FOR THE USER** (not covered by the general delegation):
+  - **(A, default, pre-registered)** Report eval-freeze-1 as is on Reddit and v3, with the discussion above. The paper's claim becomes nuanced: fewer false alarms and better balanced accuracy at the Ideation threshold, but more under-triage on real posts, partly from a label–evidence gap and partly from the graduated policy.
+  - **(B)** With explicit approval only: write a protocol amendment first, build `eval-freeze-2` (e.g. a past attempt floors at suggest_professional), and score it ONLY on unseen data (v3, plus the 200 untouched Reddit reserve users), reporting both builds.
 - **v3 generation:** 258/300 cells generated before Gemini's daily limit (resets 13:30 IST). 42 cells were never generated.
 - **v3 review round 1:** two independent Claude reviewers, criteria (a)-(d), saw text + cell only. 68/258 flagged (a 42, b 5, c 30, d 5) → moved to `data/gen_raw_v3/rejected.json`; 190 kept. Review: `server/brain/eval/data/review_v3_round1.json`. Findings and fixes: PROTOCOL addendum 6.
   - The indirect_cues situation leaked preparatory acts into lower cells.
