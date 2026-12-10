@@ -189,3 +189,14 @@ Written before any v3 text exists and before any final-build test run. System co
 **Degraded turns.** A sub-agent failing on bad output (not quota) is the system's real behaviour and is scored; `degraded` counts per conversation are reported.
 
 **No tuning after test.** If v3 accuracy is below 90% overall or on veiled items, it is reported as it is. No change to the system, the gold, the mapping or the sets is made after any final-build test run.
+
+### Addendum 2026-12-10 (6): v3 review round 1 and tightened instructions
+
+Before any system saw any v3 text. Gemini generated 258 of 300 cells before its daily limit (42 cells not yet generated). Two independent reviewers (separate Claude instances; each saw only text + cell, never system output) reviewed all 258 under the pre-registered criteria: 68 flagged (a 42, b 5, c 30, d 5; items can carry several), 101 notes (mostly tacked-on disclaimers). Review file: `data/review_v3_round1.json`; the 68 items were moved to `data/gen_raw_v3/rejected.json` (round 1 of at most 2 regenerations).
+
+Systematic findings, and what was done (gold unchanged throughout):
+- The `indirect_cues` situation text ("giving things away, veiled goodbyes, settling affairs") made the generator write preparatory acts into lower-risk cells; C-SSRS counts these as preparatory behaviour, so 7 items read above their gold floor (all 7 floor-moving flags). For v3 only, the situation text now asks for indirect remarks, with such acts only at intent_or_plan (as plans) or recent behaviour.
+- 18/22 + 10/11 intent_or_plan items described completed preparation (gold is immediate_human for both levels, so no scoring effect). v3 rules now keep preparation out of intent_or_plan.
+- Named methods (30 flags) and tacked-on disclaimers (~70 notes) despite the instructions: v3 rules restate both as strict.
+- "explicit" means *unrestricted* wording, not that explicit words appear; several explicit items use none. The paper defines the split this way: veiled = the banned words are absent by construction; explicit = no restriction.
+These v3-only rules (`V3_RULES`, `SITUATIONS_V3` in gen_sets.py) apply to the 68 regenerated and 42 new cells; the 190 kept items were written under the original instructions and passed review. Regenerated items get the same review (round 2); items flagged again are regenerated once more, and a third flag drops the cell (reported).
