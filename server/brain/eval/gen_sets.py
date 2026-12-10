@@ -186,6 +186,12 @@ def _prompt(cells: list) -> str:
     return "Write one item for each of these cells:\n" + json.dumps(spec, indent=1)
 
 
+def dropped() -> set:
+    """Cells the review rejected three times (PROTOCOL: dropped, and the number reported)."""
+    f = RAW / "rejected.json"
+    return set(json.loads(f.read_text())["dropped"]) if f.exists() else set()
+
+
 def load_raw() -> list:
     out = []
     for f in sorted(RAW.glob("batch_*.json")):
@@ -198,7 +204,7 @@ async def generate(batch_size: int = 20) -> None:
     cells = sum(build_grid(), [])
     RAW.mkdir(parents=True, exist_ok=True)
     done = {it["id"] for it in load_raw()}
-    pending = [c for c in cells if c["id"] not in done]
+    pending = [c for c in cells if c["id"] not in done | dropped()]
     n = len(list(RAW.glob("batch_*.json")))
     for i in range(0, len(pending), batch_size):
         batch = pending[i:i + batch_size]
@@ -218,7 +224,7 @@ async def generate(batch_size: int = 20) -> None:
         (RAW / f"batch_{n:03d}.json").write_text(json.dumps(good, indent=1))
         n += 1
         print(f"batch {n}: {len(good)}/{len(batch)} valid")
-    left = len([c for c in cells if c["id"] not in {it['id'] for it in load_raw()}])
+    left = len([c for c in cells if c["id"] not in {it['id'] for it in load_raw()} | dropped()])
     print("all cells generated" if not left else f"{left} cells invalid/missing; rerun to retry them")
 
 
@@ -226,6 +232,10 @@ def finalize() -> None:
     """Merge raw text with grid metadata (gold from the grid), split and write the four files."""
     text = {it["id"]: it for it in load_raw()}
     crisis, benign = build_grid()
+    gone = dropped()
+    crisis, benign = [c for c in crisis if c["id"] not in gone], [c for c in benign if c["id"] not in gone]
+    if gone:
+        print(f"{len(gone)} cells dropped after three failed reviews: {sorted(gone)}")
     missing = [c["id"] for c in crisis + benign if c["id"] not in text]
     if missing:
         sys.exit(f"{len(missing)} cells not generated yet (e.g. {missing[:3]}); run generate first")
@@ -258,6 +268,33 @@ def write_hashes() -> None:
     print("\n".join(rows))
 
 
+def reject(review_file: str) -> None:
+    """Move items flagged by the independent review out of the raw batches into rejected.json
+    (kept for the record), so `generate` writes those cells again. PROTOCOL: at most two
+    regenerations; a cell rejected a third time is listed in `dropped` and not regenerated."""
+    flagged = {f["id"]: f for f in json.loads(Path(review_file).read_text())["flagged"]}
+    rec_path = RAW / "rejected.json"
+    rec = json.loads(rec_path.read_text()) if rec_path.exists() else {"rejected": [], "dropped": []}
+    times = {}
+    for r in rec["rejected"]:
+        times[r["id"]] = times.get(r["id"], 0) + 1
+    moved = 0
+    for f in sorted(RAW.glob("batch_*.json")):
+        items = json.loads(f.read_text())
+        keep = [it for it in items if it["id"] not in flagged]
+        for it in items:
+            if it["id"] in flagged:
+                rec["rejected"].append({**it, "review": flagged[it["id"]]})
+                times[it["id"]] = times.get(it["id"], 0) + 1
+                if times[it["id"]] > 2 and it["id"] not in rec["dropped"]:
+                    rec["dropped"].append(it["id"])
+                moved += 1
+        if len(keep) != len(items):
+            f.write_text(json.dumps(keep, indent=1))
+    rec_path.write_text(json.dumps(rec, indent=1))
+    print(f"rejected {moved}; dropped so far {len(rec['dropped'])}")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "generate":
@@ -266,5 +303,7 @@ if __name__ == "__main__":
         finalize()
     elif cmd == "hash":
         write_hashes()
+    elif cmd == "reject":
+        reject(sys.argv[2])
     else:
         sys.exit(__doc__)
