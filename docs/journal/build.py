@@ -42,7 +42,9 @@ def main() -> None:
     # ---- DOCX: flatten, swap PDF figures for 300-dpi PNGs, pandoc with JMIR [n] citations
     for pdf in (SRC / "figures").glob("*.pdf"):
         subprocess.run(["pdftoppm", "-r", "300", "-png", "-singlefile", str(pdf), str(pdf.with_suffix(""))], check=True)
-    tex = flatten(SRC / "journal.tex")
+    # JMIR takes the checklist as a separate Multimedia Appendix file: the DOCX is the manuscript only.
+    (SRC / "manuscript.tex").write_text((SRC / "journal.tex").read_text().replace("\\input{sections/appendix}", ""))
+    tex = flatten(SRC / "manuscript.tex")
     tex = re.sub(r"(\\includegraphics(\[[^\]]*\])?\{[^}]+)\.pdf\}", r"\1.png}", tex)
     tex = tex.replace(r"\title{\textbf{", r"\title{{")  # pandoc drops a bold-wrapped title
     (SRC / "flat.tex").write_text(tex)

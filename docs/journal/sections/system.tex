@@ -21,12 +21,12 @@ Psychology Agent is a web application in which members chat with a companion and
 Component & Model & Role \\
 \midrule
 Keyword safety net & none (rules) & Matches compiled phrases and patterns for suicide, self-harm, method seeking and timelines in microseconds; its level can be raised by later stages but never lowered \\
-Safety screener & gpt-oss-20b & Rates the risk of the latest message in context on a five-level scale \\
+Safety screener & gpt-oss-20b \cite{openai2025gptoss} & Rates the risk of the latest message in context on a five-level scale \\
 Signals analyser & gpt-oss-20b & Extracts mood, valence, sarcasm, clinical themes, intent and a one-line summary \\
-Scope guardrail & gpt-oss-safeguard-20b & Screens for jailbreaks, method seeking and harm to others without refusing distress \\
+Scope guardrail & gpt-oss-safeguard-20b \cite{openai2025gptosssafeguard} & Screens for jailbreaks, method seeking and harm to others without refusing distress \\
 Triage agent & gpt-oss-20b & Proposes a care level with a rationale for medium or higher risk \\
 Composer & gpt-oss-120b (gpt-oss-20b for clearly benign turns) & Writes the reply, grounded in retrieved counselling material \\
-Reply critic & qwen3.8-27b & Reviews every composed reply and may return one revision \\
+Reply critic & qwen3.8-27b \cite{qwen2026qwen38card} & Reviews every composed reply and may return one revision \\
 Referral brief & gpt-oss-120b & Writes a four-part, clinician-facing summary for each escalation \\
 \bottomrule
 \end{tabularx}
