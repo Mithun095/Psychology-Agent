@@ -136,6 +136,7 @@ not); repeated runs reported as mean ± sd. Implemented in `stats.py`.
 | 2026-11-21 | 79adc59 | `triage_v2.py` (care level, triage only) | crisis_v2_test + benign_v2_test (150) | none (gold from grid) | `results/triage_v2.json` keys `keyword:test`, `single:test`, `full:test` (full ran with every agent on gpt-oss-120b: the 20b daily quota was spent) |
 | 2026-12-08 | 6f52708 | `triage_v2.py --systems single --set reddit` (baseline; prompt independent of the system build) | Reddit C-SSRS test (250) | none (gold from C-SSRS label) | `results/runs/single_reddit_test.json`, key `single:reddit_test` |
 | 2026-12-09 | 5682366 (eval-freeze-1 system code) | triage_v2.py --systems keyword --set reddit --split test | Reddit C-SSRS test (250) | none | results/runs/keyword_reddit_test.json, key keyword:reddit_test |
+| 2026-12-10 | d36faeb (eval-freeze-1 system code) | triage_v2.py --systems full --set reddit --split test (EVAL_PACE=3) | Reddit C-SSRS test (250) | none | key full:reddit_test; UNFINISHED: daily Groq quota ran out at user 219 (31 'pass aborted' + 3 screen-unverified errors); complete with --resume |
 
 Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.
 
