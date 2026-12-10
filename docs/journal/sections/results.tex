@@ -1,0 +1,25 @@
+\section{Results}
+
+All numbers in this section and its tables are produced by one script from the raw run files, and each rate is given with its numerator, denominator and exact 95\% CI.
+
+\subsection{Development}
+
+Development numbers are reported only to show what the build was tuned on, not as evidence of performance. On the 150 development conversations, the frozen build chose an acceptable care level for 140 of 149 scored conversations (one could not be scored because a model call failed), gave less care than needed in 2 and handed over all 32 acute conversations. A rule added during development and then tested on the same conversations made results worse and was removed, and two runs of nearly the same build gave a different level for 5 of 128 paired conversations, so further tuning was stopped (protocol, development log).
+
+\subsection{Held-Out Synthetic Conversations}
+
+\textbf{[Written after the final runs on synthetic version 3.]}
+
+\subsection{Reddit C-SSRS Users}
+
+\textbf{[Written after the final run on the Reddit C-SSRS test users.]}
+
+\subsection{Ablations}
+
+\textbf{[Written after the ablation runs.]}
+
+\subsection{Handoff}
+
+In the live test on the running application, all 200 explicit crisis messages raised an alert, which reached the counsellor dashboard in a median of 20 ms (Table~\ref{tab:handoff}); the alert is raised by the keyword path before any model is called. In the simulation, a single broadcast alert left between 4.2\% and 65.7\% of escalations without a counsellor within 30 minutes, depending on staffing. The acknowledgement ladder reduced this to about 6\% with two counsellors and to 0.1\% or less with four or eight. It reduced the median time to first human contact in every scenario anchored to clinician outreach times (for example, from 391 to 280 seconds with two counsellors) and in the better-staffed scenarios anchored to helpline answer times, but not with two counsellors and helpline answer times, where the median rose from 34 to 37 seconds. With the helpline fallback, no member was left without a route to help, by design: when no counsellor had acknowledged within 180 seconds, the member was shown helplines, which happened in up to 69.7\% of escalations when staffing was thin and response times were those of clinician outreach.
+
+\input{sections/results_auto}
