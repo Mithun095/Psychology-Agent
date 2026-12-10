@@ -1,5 +1,45 @@
 # Q1 Journal Effort — Handoff
 
+## ▶ RESUME HERE (latest): session 2026-12-10, 10:05 to 12:30 IST
+
+Read this block first; the 2026-12-09 section below still holds for rules, file map and quota facts.
+
+**Done this session (all committed on `dev/q1-journal`):**
+- **Harness:** checkpoints every 5 conversations (`meta.partial`); a killed run loses at most 5, and `--resume` (same key) completes it. `make_results.py` never reports a partial run.
+- **Reddit C-SSRS test, full system** (`full:reddit_test`): STATUS_REDDIT
+- **v3 generation:** 258/300 cells generated before Gemini's daily limit (resets 13:30 IST). 42 cells were never generated.
+- **v3 review round 1:** two independent Claude reviewers, criteria (a)-(d), saw text + cell only. 68/258 flagged (a 42, b 5, c 30, d 5) → moved to `data/gen_raw_v3/rejected.json`; 190 kept. Review: `server/brain/eval/data/review_v3_round1.json`. Findings and fixes: PROTOCOL addendum 6.
+  - The indirect_cues situation leaked preparatory acts into lower cells.
+  - intent_or_plan items included preparation.
+  - Named methods; disclaimers.
+  - Fix: v3-only stricter instructions (`V3_RULES`, `SITUATIONS_V3`); gold unchanged.
+- **Journal:**
+  - title (now says LLM);
+  - structured abstract (Background/Objective/Methods; Results and Conclusions pending);
+  - CHART checklist appendix from the published statement (JAMA Netw Open 2025, doi 10.1001/jamanetworkopen.2025.30220);
+  - Methods filled for CHART gaps (exact CIs, sample-size rationale, build id `eval-freeze-1`, fresh state per conversation, no PPI, models used as released, December 2026 in Nitte, India);
+  - verified model citations + release dates (`openai2025gptoss`, `openai2025gptosssafeguard`, `qwen2026qwen38card`, `google2026gemini38flash`);
+  - v2 review claim corrected (the last 40 v2 items had no second review);
+  - the handoff table is generated from `results/handoff_*.json`;
+  - the DOCX leaves out the checklist appendix (JMIR wants it as a separate Multimedia Appendix);
+  - the PDF and DOCX both build.
+- **Left in the draft as bold markers:**
+  - CHART 11c (implications for practice and policy), which goes in Conclusions;
+  - ethics reference;
+  - CRediT roles;
+  - Results;
+  - Principal Findings;
+  - Conclusions;
+  - ablation table reference in Discussion.
+
+**Next session, in order:**
+1. If `full:reddit_test` is partial: `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set reddit --split test --resume` (repeat until 0 errors). Then log it in PROTOCOL milestones and commit `results/`.
+2. After 13:30 IST, generate: `GEN_SET=v3 venv/bin/python -m brain.eval.gen_sets generate` (110 cells ≈ 6 Gemini requests).
+3. Review round 2: `GEN_SET=v3 venv/bin/python brain/eval/review_packet.py <dir> --only-new`, then two fresh subagents with `server/brain/eval/REVIEW_V3_PROMPT.md`. Merge into `data/review_v3_round2.json` (include `reviewed_ids`), then run `gen_sets reject`. Regenerate and review once more if needed; a third flag drops the cell.
+4. `GEN_SET=v3 ... split`, then `... hash`, then commit (v3 frozen). Note in the paper: 190 items written under the original instructions, the rest under V3_RULES; explicit means unrestricted wording.
+5. Final v3 runs per PROTOCOL addendum 5: keyword, single (120b), full primary (resume to 0 errors), ablations `--subset --variant`, repeats if quota allows.
+6. `python docs/journal/make_results.py` → write results.tex, Results and Conclusions of the abstract, Principal Findings, Conclusions (incl. CHART 11c), then a fresh-eyes claim check, build, and copy the PDF + DOCX to ~/Downloads. Then merge `--no-ff` to main (no push).
+
 ## ▶ RESUME HERE: journal round, paused 2026-12-09 ~03:45 IST
 
 Paused on the user's request. **Nothing is running** (all evals, generation and watchers stopped). Branch
