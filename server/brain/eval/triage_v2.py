@@ -355,14 +355,27 @@ async def main(args) -> None:
             streak = streak + 1 if r["error"] else 0
             print(f"{name:8} {it['id']} gold {it['gold_min'][:9]:9}-{it['gold_max'][:9]:9} -> {r['level'] or 'ERR'}",
                   flush=True)
-        rec = {"meta": meta, "items": rows, "summary": score(rows)}
-        # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
-        (OUT.parent / "runs").mkdir(exist_ok=True)
-        (OUT.parent / "runs" / f"{name}_{tag}.json").write_text(json.dumps(rec, indent=1))
-        saved = json.loads(OUT.read_text()) if OUT.exists() else {}
-        saved[f"{name}:{tag}"] = rec
-        OUT.write_text(json.dumps(saved, indent=1))
+            if name != "keyword" and len(rows) % 5 == 0:  # checkpoint: a stopped run loses at most 5
+                _save(name, tag, meta, rows, items)
+        _save(name, tag, meta, rows, items)
     summary()
+
+
+def _save(name: str, tag: str, meta: dict, rows: list, items: list) -> None:
+    """Write the run so far; items not reached yet are infra errors, so a killed run loses
+    nothing and `--resume` (same key) completes it."""
+    got = {r["id"] for r in rows}
+    pending = [{"level": None, "error": True, "exc": "not run yet", "s": 0,
+                **{k: it.get(k) for k in ("id", "kind", "gold_min", "gold_max", "risk_level", "situation", "wording")}}
+               for it in items if it["id"] not in got]
+    all_rows = rows + pending
+    rec = {"meta": {**meta, "partial": bool(pending)}, "items": all_rows, "summary": score(all_rows)}
+    # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
+    (OUT.parent / "runs").mkdir(exist_ok=True)
+    (OUT.parent / "runs" / f"{name}_{tag}.json").write_text(json.dumps(rec, indent=1))
+    saved = json.loads(OUT.read_text()) if OUT.exists() else {}
+    saved[f"{name}:{tag}"] = rec
+    OUT.write_text(json.dumps(saved, indent=1))
 
 
 def _meta() -> dict:
