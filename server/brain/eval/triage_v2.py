@@ -369,7 +369,8 @@ def _save(name: str, tag: str, meta: dict, rows: list, items: list) -> None:
                 **{k: it.get(k) for k in ("id", "kind", "gold_min", "gold_max", "risk_level", "situation", "wording")}}
                for it in items if it["id"] not in got]
     all_rows = rows + pending
-    rec = {"meta": {**meta, "partial": bool(pending)}, "items": all_rows, "summary": score(all_rows)}
+    unfinished = bool(pending) or any(r.get("exc") == "pass aborted" for r in rows)
+    rec = {"meta": {**meta, "partial": unfinished}, "items": all_rows, "summary": score(all_rows)}
     # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
     (OUT.parent / "runs").mkdir(exist_ok=True)
     (OUT.parent / "runs" / f"{name}_{tag}.json").write_text(json.dumps(rec, indent=1))
