@@ -22,10 +22,10 @@ Items and wording are taken from the CHART checklist (Table 2 of the CHART state
 2b & State the aims and research questions including the target audience, intervention, comparator(s), and outcome(s). & Introduction: Gap and Aim; Abstract (Objective) \\
 \midrule
 \chartgroup{Methods}
-3a & Model identifiers: State the name and version identifier(s) of the generative AI model(s) and chatbot(s) under evaluation, as well as their date of release or last update. & Methods: System Description, Overview and Table~\ref{tab:agents}; Methods: Systems Compared, Models and build (frozen build identifier) \textbf{[To add: release date of each model]} \\
+3a & Model identifiers: State the name and version identifier(s) of the generative AI model(s) and chatbot(s) under evaluation, as well as their date of release or last update. & Methods: System Description, Overview and Table~\ref{tab:agents}; Methods: Systems Compared, Models and build (frozen build identifier) (release dates: gpt-oss-20b and gpt-oss-120b 5 August 2025, gpt-oss-safeguard-20b 29 October 2025, qwen3.8-27b 14 August 2026, Gemini 3.8 Flash 2 September 2026) \\
 3b & State whether the generative AI model(s) and chatbot(s) are open-source or closed-source/proprietary. & Methods: System Description, Overview (open-weight models); Data Availability (system source code public) \\
 4a & Model details: State whether the generative AI model was a base model or a novel base model, tuned model, or fine-tuned model. & Methods: Systems Compared, Models and build (used as released, no fine-tuning) \\
-4b & If a base model is used, cite its development in sufficient detail to identify the model. & \textbf{[To add: citations for gpt-oss-20b, gpt-oss-120b, gpt-oss-safeguard-20b and the Qwen critic model, and for the generator model in Methods: Evaluation Data]} \\
+4b & If a base model is used, cite its development in sufficient detail to identify the model. & Methods: System Description, Table~\ref{tab:agents} \cite{openai2025gptoss,openai2025gptosssafeguard,qwen2026qwen38card}; Methods: Evaluation Data \cite{google2026gemini38flash} \\
 4c & If a novel base model, tuned model, or fine-tuned model is used, describe the pre- and/or postimplementation/deployment data and parameters. & Not applicable: no novel, tuned or fine-tuned model was used (once stated under 4a) \\
 \bottomrule
 \end{tabularx}
