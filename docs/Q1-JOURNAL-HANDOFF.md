@@ -1,5 +1,17 @@
 # Q1 Journal Effort — Handoff
 
+## ▶ RESUME HERE (newest): session 2026-12-11, 12:50 to 13:30 IST
+
+**Decisions taken this session** (the user delegated all choices):
+- **Option A:** report eval-freeze-1 as is (PROTOCOL addendum 7). No second build. v3 also runs on eval-freeze-1.
+- **Exploratory label–evidence analysis:** declared in addendum 7 before computing.
+  - A blind annotator (two Claude instances, kept text only) marked first-person risk per Reddit test user: yes 128, no 108, unclear 14. Saved in `server/brain/eval/data/reddit_cssrs/annot_first_person.json`.
+  - Script: `server/brain/eval/label_evidence.py`.
+  - Provisional result (216 users): with first-person evidence, single 101/111 vs full 90/111 correct; under-triage 4 vs 13. Without it: single 75/94, full 68/94; under-triage 6 vs 17.
+  - So the label–evidence gap explains only part of the difference; full under-triages even when the evidence is there. Report this honestly.
+
+**Done:** all 300 v3 cells generated (110 under V3_RULES, committed); review round 2 STATUS_R2; Reddit resume STATUS_RD; Conclusions implications paragraph written (CHART 11c cleared).
+
 ## ▶ RESUME HERE (latest): session 2026-12-10, 10:05 to 12:30 IST
 
 Read this block first; the 2026-12-09 section below still holds for rules, file map and quota facts.
