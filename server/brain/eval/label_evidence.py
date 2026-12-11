@@ -43,3 +43,17 @@ else:
             x = grp[s]
             if x["n"]:
                 print(f"   {s:7} acc {x['correct']}/{x['n']}={x['correct']/x['n']:.3f}  under {x['under']}/{x['n']}={x['under']/x['n']:.3f}")
+
+# Under-triaged users of the full system: which mechanism, by annotator evidence.
+RISK = ["none", "low", "medium", "high", "critical"]
+full = rows.get("full", {})
+under = [r for r in full.values() if L.index(r["level"]) < L.index(r["gold_min"])]
+print(f"\nfull system under-triaged {len(under)}; mechanism x first-person evidence:")
+mech = {}
+for r in under:
+    top = max((st.get("risk") or "none" for st in r["steps"]), key=lambda x: RISK.index(x) if x in RISK else 0)
+    graduated = top in ("high", "critical") or any(st.get("stage") == "engage_1" for st in r["steps"])
+    key = ("graduated policy (high risk seen once)" if graduated else f"screener never above {top}", ann.get(r["id"]))
+    mech[key] = mech.get(key, 0) + 1
+for k, v in sorted(mech.items()):
+    print(f"   {v:3}  {k[0]:40} evidence={k[1]}")
