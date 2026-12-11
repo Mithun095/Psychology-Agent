@@ -23,8 +23,8 @@ Read this block first. The 2026-12-10 and 2026-12-09 blocks below still hold for
 - 299 conversations (199 crisis + 100 benign), 66 acute, 32 of them veiled.
 - Final runs on eval-freeze-1:
   - `keyword:v3_test` done: acc 0.585, acute recall 7/66.
-  - `single:v3_test` STATUS_SINGLE.
-  - `full:v3_test` not started.
+  - `single:v3_test` **complete**: 0.776, under 0.017, acute 63/66, benign spec 0.94, 0 errors.
+  - `full:v3_test` **started**: 70/299 scored, 0 errors, checkpointed and partial.
 
 **Journal state:**
 - Results has Development, Reddit (final + exploratory) and Handoff written; v3 and Ablations are pending.
@@ -34,8 +34,8 @@ Read this block first. The 2026-12-10 and 2026-12-09 blocks below still hold for
 - The build is clean (23 pages, no undefined refs). The docs venv is in the scratchpad and gets wiped: `python3 -m venv docxenv && docxenv/bin/pip install matplotlib scipy pypandoc_binary`.
 
 **Next session, in order** (Groq 20b quota: today's use started ~12:50 IST, so the rolling window frees from ~12:50 the next day; 120b is a separate bucket):
-1. `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems single --set v3 --split test --resume`, until 0 errors.
-2. `EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set v3 --split test` (then `--resume` until 0 errors; about 600k 20b tokens, so it may take 2 days of quota).
+1. (single:v3 is done.)
+2. `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set v3 --split test --resume`. It continues from 70/299; repeat `--resume` until 0 errors. The remaining 229 need ~1M 20b tokens, so it may take 1–2 days of quota.
 3. Ablations: `--systems full --set v3 --split test --subset --variant <v>` for each variant in `VARIANTS`. Repeats `@r2`/`@r3` only if quota allows.
 4. Log every run as a PROTOCOL milestone row and commit `results/`.
 5. `docs/journal/make_results.py`, then write:
