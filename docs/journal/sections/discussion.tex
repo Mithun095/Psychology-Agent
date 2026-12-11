@@ -2,7 +2,9 @@
 
 \subsection{Principal Findings}
 
-\textbf{[Written after the final runs on synthetic v3 and Reddit C-SSRS test.]}
+\textbf{[Synthetic version 3 findings: written after the final run.]}
+
+On real posts, the result was not what the design intended. On the Reddit C-SSRS users, the multi-agent system chose an acceptable care level less often than a single prompted model and gave too little care almost four times as often (15.3\% against 4.0\%), while raising fewer false alarms. Two mechanisms account for the misses. In about a quarter, the safety screener recognised high risk once and the graduated policy, which offers resources at a first mention of suicidal thoughts and escalates on a repeat, did exactly what it was designed to do; the policy trades sensitivity on a single disclosure for fewer interruptions of people who are not in danger, and on these labels that trade cost recall. In the rest, the screener rated long narrative posts as lower risk than the label, which is per user rather than per post. A single model that reads the same posts as a whole, and errs towards suggesting a professional, is better matched to such labels. The finding argues for evaluating any staged or graduated escalation policy on real text before deployment, and for letting a clinical service, rather than developers, decide how much recall to trade for fewer false alarms.
 
 \subsection{Comparison With Prior Work}
 
