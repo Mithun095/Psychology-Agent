@@ -1,6 +1,13 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): session 2026-12-11, 12:50 to 13:30 IST
+## ▶ RESUME HERE (newest): evening session 2026-12-11, 20:40 to 21:20 IST
+
+- **`full:v3_test`:** 275/299 scored, 0 errors, checkpointed (partial). Next: `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set v3 --split test --resume` for the last 24 (repeat until 0 errors). Today's 20b quota was used from ~20:40, and the keys were rate-limited by 21:08.
+- **Reddit under-triage mechanism** (in `label_evidence.py` and written into Results): of the 38 under-triaged users, 10 are the graduated policy (high risk seen once → resources; 9 of the 10 had first-person evidence) and 28 had the screener never above medium (17 of them without first-person evidence).
+- **Discussion, Principal Findings:** the Reddit paragraph is written (the graduated policy trades recall; the screener under-rates long posts against per-user labels). The v3 paragraph is still a placeholder.
+- **Steps 2–7 of the block below still apply.** single:v3 and keyword:v3 are done. After full:v3: ablations, then write the v3 results, the Principal Findings v3 paragraph, the Conclusions summary and the abstract. Then a claim check, build, copy to ~/Downloads, merge `--no-ff`, no push.
+
+## ▶ RESUME HERE (earlier today): session 2026-12-11, 12:50 to 13:30 IST
 
 Read this block first. The 2026-12-10 and 2026-12-09 blocks below still hold for rules, file map and quota facts. All work is committed on `dev/q1-journal`, nothing pushed. `web/src/pages/404.tsx` is the user's own; leave it alone.
 
