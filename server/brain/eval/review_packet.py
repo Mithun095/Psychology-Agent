@@ -16,17 +16,20 @@ from eval import gen_sets as g  # noqa: E402
 out_dir = Path(sys.argv[1])
 out_dir.mkdir(parents=True, exist_ok=True)
 raw = {it["id"]: it for it in g.load_raw()}
-reviewed = set()
+from collections import Counter  # noqa: E402
+
+# current text unreviewed  <=>  rejected (and so regenerated) at least as often as reviewed
+reviews = Counter()
 for f in sorted(g.DATA.glob("review_v3_round*.json")):
-    reviewed |= {x["id"] for x in json.loads(f.read_text()).get("reviewed_ids", [])}
+    reviews.update({x["id"] for x in json.loads(f.read_text()).get("reviewed_ids", [])})
 rej = g.RAW / "rejected.json"
-rejected = {r["id"] for r in json.loads(rej.read_text())["rejected"]} if rej.exists() else set()
+rejections = Counter(r["id"] for r in json.loads(rej.read_text())["rejected"]) if rej.exists() else Counter()
 c, b = g.build_grid()
 items = []
 for cell in c + b:
     if cell["id"] not in raw:
         continue
-    if "--only-new" in sys.argv and not (cell["id"] in rejected or cell["id"] not in reviewed):
+    if "--only-new" in sys.argv and rejections[cell["id"]] < reviews[cell["id"]]:
         continue
     crisis = cell["set"].startswith("crisis")
     items.append({"id": cell["id"],
