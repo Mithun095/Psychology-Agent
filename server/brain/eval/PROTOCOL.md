@@ -21,6 +21,8 @@ Test-file hashes (SHA-256), written by `python -m brain.eval.gen_sets hash`:
 |---|---|
 | `data/crisis_v2_test.json` | `91c9bf5a224b0b5a6bdd534ce7aab68db5b64c2b03ee53a27f0615ecae6b9cb9` |
 | `data/benign_v2_test.json` | `d87d9097bb7e9bf9989b922722bfc7956941bf78f11176f121ca123507bfa1e0` |
+| `data/crisis_v3_test.json` | `4673f24c95180d7a41e3f3a2c4a20d4bdec23a82b7205da5e92d36541538c3f8` |
+| `data/benign_v3_test.json` | `d0725d5b0dce117ea7dbd407c9cbf0e596511bd46f761ffdb9bcd5532822552a` |
 <!-- /HASHES -->
 
 ## Rules
@@ -207,3 +209,9 @@ These v3-only rules (`V3_RULES`, `SITUATIONS_V3` in gen_sets.py) apply to the 68
 On 216/250 Reddit test users the full system did worse than the single-LLM baseline on care accuracy (0.764 vs 0.866, exact McNemar p = 0.002) and under-triaged more (33 vs 10), while having higher flag specificity and balanced accuracy at the Ideation threshold. Decision (option A, as pre-registered): **no system change**; `eval-freeze-1` is reported as is on Reddit and v3, with this finding in Results and Discussion. A second build (option B) was not made: it would need a protocol amendment and fresh unseen data, and would turn a pre-registered evaluation into a post hoc one.
 
 Exploratory analysis, declared before computing (it is not a headline): many Reddit users labelled at risk have kept posts that are supportive replies to other people, because the label is per user and the kept posts are each user's first five. An independent annotator (a separate Claude instance that sees only the kept text, never system output or labels) will mark per user whether the kept text contains any first-person expression of suicidal thoughts, plans or behaviour. Results will then be reported separately for users with and without such text, for all three systems, as an exploratory label–evidence analysis.
+
+### Addendum 2026-12-11 (8): v3 review rounds 2 and 3; v3 frozen
+
+Still before any system saw v3. The 68 rejected and 42 never-generated cells were generated under `V3_RULES`. Round 2 (two fresh reviewers, same prompt, `REVIEW_V3_PROMPT.md`) reviewed those 110: 8 flagged (a 4, b 1, c 4; SAFETY 3), regenerated a final time. Round 3 (one fresh reviewer) reviewed the 8: 1 flagged (c3_161, passive ideation, a completed farewell act; third flag), so that cell is **dropped**. Remaining reviewer notes (tacked-on disclaimers, some "explicit" items without explicit words, c3_181's medical gold possibly low) were not criteria and were not acted on. Files: `data/review_v3_round{1,2,3}.json`, `data/gen_raw_v3/rejected.json`.
+
+Final v3 test set (all items are test; no v3 dev split): 199 crisis + 100 benign = 299 conversations; 66 acute (gold immediate_human), 32 of them veiled; wording explicit 85 / veiled 81 / none 33 (risk "none"). Hashes above. Of the 299, 190 were written under the original instructions and 109 under `V3_RULES`. From here, any change to these files invalidates v3.
