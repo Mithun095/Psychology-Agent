@@ -2,17 +2,52 @@
 
 ## ▶ RESUME HERE (newest): session 2026-12-11, 12:50 to 13:30 IST
 
-**Decisions taken this session** (the user delegated all choices):
-- **Option A:** report eval-freeze-1 as is (PROTOCOL addendum 7). No second build. v3 also runs on eval-freeze-1.
-- **Exploratory label–evidence analysis:** declared in addendum 7 before computing.
-  - A blind annotator (two Claude instances, kept text only) marked first-person risk per Reddit test user: yes 128, no 108, unclear 14. Saved in `server/brain/eval/data/reddit_cssrs/annot_first_person.json`.
-  - Script: `server/brain/eval/label_evidence.py`.
-  - Provisional result (216 users): with first-person evidence, single 101/111 vs full 90/111 correct; under-triage 4 vs 13. Without it: single 75/94, full 68/94; under-triage 6 vs 17.
-  - So the label–evidence gap explains only part of the difference; full under-triages even when the evidence is there. Report this honestly.
+Read this block first. The 2026-12-10 and 2026-12-09 blocks below still hold for rules, file map and quota facts. All work is committed on `dev/q1-journal`, nothing pushed. `web/src/pages/404.tsx` is the user's own; leave it alone.
 
-**Done:** all 300 v3 cells generated (110 under V3_RULES, committed); review round 2 STATUS_R2; Reddit resume STATUS_RD; Conclusions implications paragraph written (CHART 11c cleared).
+**Decisions taken** (the user delegated all choices):
+- **Option A:** report `eval-freeze-1` as is (PROTOCOL addendum 7). No second build. v3 also runs on eval-freeze-1.
+- **Exploratory label–evidence analysis:** declared in addendum 7 before computing. Two blind Claude annotators saw the kept text only and marked first-person risk per Reddit test user: yes 127 / no 108 / unclear 14 (of 249 scored). Data: `server/brain/eval/data/reddit_cssrs/annot_first_person.json`. Script: `server/brain/eval/label_evidence.py`.
 
-## ▶ RESUME HERE (latest): session 2026-12-10, 10:05 to 12:30 IST
+**Reddit C-SSRS test: FINAL** (results written into `results.tex`):
+- **Full system:** 191/249 correct (0.767, CI 0.710–0.818); under-triage 38/249 (15.3%). 1 user failed closed (r_421), so errors-as-wrong gives 191/250.
+- **Single model:** 216/250 (0.864); under-triage 10/250.
+- **Keyword:** 158/250 (0.632); under-triage 84.
+- **Constant baseline:** 0.784.
+- **Paired tests:** full vs single 16 vs 40, P = .002 (full worse); full vs keyword 45 vs 12, P < .001.
+- **Graded measures:** full has the best bacc at the Ideation threshold (0.663) and better flag specificity than single (0.471 vs 0.327), but lower Spearman (0.40 vs 0.49) and lower flag recall.
+- **Guardrail-skipped turns:** 59 users had one (44 of them correct).
+- **Exploratory split:** with first-person evidence, full 101/127 vs single 117/127; without, 80/108 vs 85/108. The gap remains either way, so the label–evidence gap is NOT the main explanation. The likely cause is the graduated policy plus screener under-rating on long narrative posts (see the 12-10 block). Say this honestly in the Discussion.
+
+**v3 test set: FROZEN** (PROTOCOL addenda 6 and 8, hashes in PROTOCOL):
+- Three review rounds: 68/258 flagged, then 8/110, then 1/8. c3_161 was dropped after a third flag.
+- 299 conversations (199 crisis + 100 benign), 66 acute, 32 of them veiled.
+- Final runs on eval-freeze-1:
+  - `keyword:v3_test` done: acc 0.585, acute recall 7/66.
+  - `single:v3_test` STATUS_SINGLE.
+  - `full:v3_test` not started.
+
+**Journal state:**
+- Results has Development, Reddit (final + exploratory) and Handoff written; v3 and Ablations are pending.
+- Limitations has the label–evidence point.
+- Conclusions has the implications paragraph (CHART 11c cleared); its first-paragraph summary is pending.
+- Abstract Results/Conclusions and Principal Findings are pending.
+- The build is clean (23 pages, no undefined refs). The docs venv is in the scratchpad and gets wiped: `python3 -m venv docxenv && docxenv/bin/pip install matplotlib scipy pypandoc_binary`.
+
+**Next session, in order** (Groq 20b quota: today's use started ~12:50 IST, so the rolling window frees from ~12:50 the next day; 120b is a separate bucket):
+1. `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems single --set v3 --split test --resume`, until 0 errors.
+2. `EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set v3 --split test` (then `--resume` until 0 errors; about 600k 20b tokens, so it may take 2 days of quota).
+3. Ablations: `--systems full --set v3 --split test --subset --variant <v>` for each variant in `VARIANTS`. Repeats `@r2`/`@r3` only if quota allows.
+4. Log every run as a PROTOCOL milestone row and commit `results/`.
+5. `docs/journal/make_results.py`, then write:
+   - Results (v3, wording split, ablations);
+   - Principal Findings (lead with the Reddit under-triage finding and the v3 veiled/explicit contrast);
+   - Conclusions summary;
+   - abstract Results + Conclusions;
+   - replace `Table~\textbf{[ablation table]}` in discussion.tex with `Table~\ref{tab:ablation}`.
+6. Fresh-eyes claim check by a subagent (every number against `results/`), build, copy the PDF + DOCX to ~/Downloads, merge `--no-ff` to main, no push.
+7. The authors still supply: ethics reference (methods.tex, appendix 12c), CRediT roles (backmatter.tex), AI-use disclosure.
+
+## ▶ RESUME HERE (older): session 2026-12-10, 10:05 to 12:30 IST
 
 Read this block first; the 2026-12-09 section below still holds for rules, file map and quota facts.
 
