@@ -139,6 +139,8 @@ not); repeated runs reported as mean ± sd. Implemented in `stats.py`.
 | 2026-12-08 | 6f52708 | `triage_v2.py --systems single --set reddit` (baseline; prompt independent of the system build) | Reddit C-SSRS test (250) | none (gold from C-SSRS label) | `results/runs/single_reddit_test.json`, key `single:reddit_test` |
 | 2026-12-09 | 5682366 (eval-freeze-1 system code) | triage_v2.py --systems keyword --set reddit --split test | Reddit C-SSRS test (250) | none | results/runs/keyword_reddit_test.json, key keyword:reddit_test |
 | 2026-12-10 | d36faeb (eval-freeze-1 system code) | triage_v2.py --systems full --set reddit --split test (EVAL_PACE=3) | Reddit C-SSRS test (250) | none | key full:reddit_test; UNFINISHED: daily Groq quota ran out at user 219 (31 'pass aborted' + 3 screen-unverified errors); complete with --resume |
+| 2026-12-11 | 18e7d8a (eval-freeze-1 system code) | triage_v2.py --systems keyword --set v3 --split test | v3 test (299), first final v3 run | none | key keyword:v3_test; acc 0.585, acute recall 7/66 |
+| 2026-12-11 | 18e7d8a | triage_v2.py --systems single --set v3 --split test (EVAL_PACE=3) | v3 test (299) | none | key single:v3_test (see results; resume if partial) |
 
 Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.
 
