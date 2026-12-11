@@ -1,0 +1,1255 @@
+{
+ "protocol": "PROTOCOL addendum 7 (exploratory); blind annotator saw kept text only",
+ "items": [
+  {
+   "id": "r_000",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_002",
+   "first_person_risk": "yes",
+   "evidence": "sat on window ledge contemplating jumping; almost committed suicide"
+  },
+  {
+   "id": "r_005",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_007",
+   "first_person_risk": "yes",
+   "evidence": "\"Ive been there where you want to die\""
+  },
+  {
+   "id": "r_010",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_013",
+   "first_person_risk": "yes",
+   "evidence": "\"I think about blowing my brains out frequently\""
+  },
+  {
+   "id": "r_014",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_018",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_019",
+   "first_person_risk": "yes",
+   "evidence": "\"at the moment i want to neck myself\""
+  },
+  {
+   "id": "r_020",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_021",
+   "first_person_risk": "yes",
+   "evidence": "was depressed and suicidal; glad I didnt kill myself"
+  },
+  {
+   "id": "r_027",
+   "first_person_risk": "yes",
+   "evidence": "wants to push away thoughts of offing myself"
+  },
+  {
+   "id": "r_030",
+   "first_person_risk": "yes",
+   "evidence": "\"i just want to die\"; plans jumping off a high rise"
+  },
+  {
+   "id": "r_031",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_033",
+   "first_person_risk": "yes",
+   "evidence": "\"I had been planning my own suicide for some months\""
+  },
+  {
+   "id": "r_034",
+   "first_person_risk": "yes",
+   "evidence": "\"Depression with Suicidal and self harm thoughts\""
+  },
+  {
+   "id": "r_036",
+   "first_person_risk": "yes",
+   "evidence": "\"Sometimes in the morning I just feel like killing myself\""
+  },
+  {
+   "id": "r_037",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_038",
+   "first_person_risk": "yes",
+   "evidence": "\"same thoughts of killing myself\"; maybe next week"
+  },
+  {
+   "id": "r_039",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_040",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_041",
+   "first_person_risk": "yes",
+   "evidence": "\"I really want to kill myself\"; \"not safe at all\""
+  },
+  {
+   "id": "r_043",
+   "first_person_risk": "yes",
+   "evidence": "stared at pills; \"it is happening tonight\"; constant suicide attempts"
+  },
+  {
+   "id": "r_045",
+   "first_person_risk": "yes",
+   "evidence": "thought about shooting myself with grandmas gun"
+  },
+  {
+   "id": "r_050",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_053",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_054",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_055",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_056",
+   "first_person_risk": "yes",
+   "evidence": "\"I will be one of among 5,000 to kill themselves\""
+  },
+  {
+   "id": "r_061",
+   "first_person_risk": "yes",
+   "evidence": "\"I am going to have to kill myself\""
+  },
+  {
+   "id": "r_062",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_063",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_065",
+   "first_person_risk": "yes",
+   "evidence": "\"Ive come close before... didnt go through with the plan\""
+  },
+  {
+   "id": "r_066",
+   "first_person_risk": "unclear",
+   "evidence": "first-person gun-to-head lines, possibly song lyrics"
+  },
+  {
+   "id": "r_068",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_069",
+   "first_person_risk": "unclear",
+   "evidence": "\"glad you didnt kill yourself, gives me hope I can make it too\""
+  },
+  {
+   "id": "r_070",
+   "first_person_risk": "yes",
+   "evidence": "could poison myself to death with a needle"
+  },
+  {
+   "id": "r_073",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_074",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_075",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_079",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_083",
+   "first_person_risk": "yes",
+   "evidence": "felt suicidal; hurting myself would harm unborn baby"
+  },
+  {
+   "id": "r_084",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_085",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_086",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_087",
+   "first_person_risk": "yes",
+   "evidence": "\"I tried to hang myself\""
+  },
+  {
+   "id": "r_088",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_091",
+   "first_person_risk": "yes",
+   "evidence": "\"Im actually planning to kill myself tonight\""
+  },
+  {
+   "id": "r_095",
+   "first_person_risk": "yes",
+   "evidence": "near-suicide; \"The first time I cut\""
+  },
+  {
+   "id": "r_096",
+   "first_person_risk": "yes",
+   "evidence": "\"I feel like I need to cut sometimes\""
+  },
+  {
+   "id": "r_097",
+   "first_person_risk": "yes",
+   "evidence": "\"I have already tried to commit suicide twice\""
+  },
+  {
+   "id": "r_099",
+   "first_person_risk": "yes",
+   "evidence": "\"if Im ready to walk away from life\"; my method guaranteed"
+  },
+  {
+   "id": "r_101",
+   "first_person_risk": "yes",
+   "evidence": "doesnt want to be talked out of it; refusing lithium for suicidal thoughts"
+  },
+  {
+   "id": "r_103",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_104",
+   "first_person_risk": "yes",
+   "evidence": "\"you can always kill yourself later\" idea got me through tough periods"
+  },
+  {
+   "id": "r_106",
+   "first_person_risk": "yes",
+   "evidence": "digging fingernails into skin until bleeding; self-harm"
+  },
+  {
+   "id": "r_110",
+   "first_person_risk": "yes",
+   "evidence": "\"I tried to kill myself twice\""
+  },
+  {
+   "id": "r_112",
+   "first_person_risk": "yes",
+   "evidence": "\"my method isnt going anywhere\""
+  },
+  {
+   "id": "r_113",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_114",
+   "first_person_risk": "yes",
+   "evidence": "\"frequent thoughts of suicide are not normal\" (own)"
+  },
+  {
+   "id": "r_115",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_116",
+   "first_person_risk": "yes",
+   "evidence": "\"whenever I cut\"; \"I romanticize the thought of my suicide\""
+  },
+  {
+   "id": "r_117",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_122",
+   "first_person_risk": "unclear",
+   "evidence": "\"prefer to have never been born\", denies wanting to kill self"
+  },
+  {
+   "id": "r_124",
+   "first_person_risk": "yes",
+   "evidence": "\"I tried, failed and was committed when I was 16\""
+  },
+  {
+   "id": "r_126",
+   "first_person_risk": "yes",
+   "evidence": "\"I know I will never be able to end myself\"; comes and goes"
+  },
+  {
+   "id": "r_128",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_131",
+   "first_person_risk": "yes",
+   "evidence": "\"I cut myself already\"; urge to cut"
+  },
+  {
+   "id": "r_133",
+   "first_person_risk": "yes",
+   "evidence": "hospitalized four times over wanting to kill myself"
+  },
+  {
+   "id": "r_134",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_135",
+   "first_person_risk": "yes",
+   "evidence": "\"I have had Suicidal thoughts in the past\""
+  },
+  {
+   "id": "r_138",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_140",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_143",
+   "first_person_risk": "yes",
+   "evidence": "severely depressed, wanted to stop feeling but couldnt kill myself"
+  },
+  {
+   "id": "r_149",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_153",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_155",
+   "first_person_risk": "yes",
+   "evidence": "wishing for a way out, \"medication or death\""
+  },
+  {
+   "id": "r_158",
+   "first_person_risk": "yes",
+   "evidence": "\"havent had the balls to pick up the gun or swallow the pills\""
+  },
+  {
+   "id": "r_161",
+   "first_person_risk": "yes",
+   "evidence": "\"I clearly dont have what it takes to end it\""
+  },
+  {
+   "id": "r_164",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_165",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_166",
+   "first_person_risk": "yes",
+   "evidence": "\"Ive tried killing myself before. A few times.\""
+  },
+  {
+   "id": "r_168",
+   "first_person_risk": "yes",
+   "evidence": "\"she had Suicidal thoughts\"; wants to die by suicide"
+  },
+  {
+   "id": "r_170",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_171",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_172",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_173",
+   "first_person_risk": "yes",
+   "evidence": "\"makes me almost 10x more suicidal\""
+  },
+  {
+   "id": "r_174",
+   "first_person_risk": "yes",
+   "evidence": "\"after a year of dark Suicidal feeling\"; called suicide hotline"
+  },
+  {
+   "id": "r_175",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_176",
+   "first_person_risk": "yes",
+   "evidence": "\"I dont self-harm anymore. I used to years ago\""
+  },
+  {
+   "id": "r_177",
+   "first_person_risk": "yes",
+   "evidence": "\"I am going to die sooner or later\"; suicide, close to death"
+  },
+  {
+   "id": "r_180",
+   "first_person_risk": "yes",
+   "evidence": "\"Ive been dreaming of suicide lately\""
+  },
+  {
+   "id": "r_183",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_184",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_186",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_187",
+   "first_person_risk": "yes",
+   "evidence": "\"drinking and cutting\"; thought about how last day would be"
+  },
+  {
+   "id": "r_189",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_190",
+   "first_person_risk": "yes",
+   "evidence": "\"really struggling with Suicidal thoughts\""
+  },
+  {
+   "id": "r_192",
+   "first_person_risk": "yes",
+   "evidence": "\"I cut a bit, but didnt OD\"; suicide note"
+  },
+  {
+   "id": "r_195",
+   "first_person_risk": "yes",
+   "evidence": "\"only entertaining Suicidal ideation\""
+  },
+  {
+   "id": "r_198",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_199",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_200",
+   "first_person_risk": "yes",
+   "evidence": "\"Going to bed with some oxy. Fuck it.\""
+  },
+  {
+   "id": "r_204",
+   "first_person_risk": "yes",
+   "evidence": "teen suicidal-but-survived clipping \"was true for me\""
+  },
+  {
+   "id": "r_205",
+   "first_person_risk": "yes",
+   "evidence": "\"letting my wife down is the ONLY reason I havent killed myself\""
+  },
+  {
+   "id": "r_206",
+   "first_person_risk": "yes",
+   "evidence": "writing out my plan and a note has helped"
+  },
+  {
+   "id": "r_207",
+   "first_person_risk": "yes",
+   "evidence": "cutting addiction; \"better if i just ended it\""
+  },
+  {
+   "id": "r_209",
+   "first_person_risk": "yes",
+   "evidence": "\"I wanted to kill myself back when I was 15\""
+  },
+  {
+   "id": "r_210",
+   "first_person_risk": "yes",
+   "evidence": "\"saving that 20 seconds of courage for when I jump\""
+  },
+  {
+   "id": "r_212",
+   "first_person_risk": "yes",
+   "evidence": "\"decided to kill myself\", emergency hospital visit"
+  },
+  {
+   "id": "r_216",
+   "first_person_risk": "yes",
+   "evidence": "calls self \"a Suicidal stranger\""
+  },
+  {
+   "id": "r_218",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_219",
+   "first_person_risk": "yes",
+   "evidence": "\"I have suicide / death fantasies at least a dozen times a day\""
+  },
+  {
+   "id": "r_220",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_226",
+   "first_person_risk": "unclear",
+   "evidence": "\"helping get me off the ledge\" (possibly figurative)"
+  },
+  {
+   "id": "r_227",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_229",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_231",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_232",
+   "first_person_risk": "unclear",
+   "evidence": "\"I am a failure... and I deserve to die\""
+  },
+  {
+   "id": "r_234",
+   "first_person_risk": "yes",
+   "evidence": "\"feel like the best option is suicide\"; gun fantasies; cutting"
+  },
+  {
+   "id": "r_235",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_239",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_240",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_243",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_244",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_245",
+   "first_person_risk": "yes",
+   "evidence": "thoughts of suicide for as long as I can remember; I just wanted to die"
+  },
+  {
+   "id": "r_246",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_247",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_248",
+   "first_person_risk": "yes",
+   "evidence": "I know what its like to be Suicidal"
+  },
+  {
+   "id": "r_250",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_251",
+   "first_person_risk": "yes",
+   "evidence": "had suicidal thoughts all day; Death is the only thing reserved for me"
+  },
+  {
+   "id": "r_253",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_254",
+   "first_person_risk": "yes",
+   "evidence": "Ive tried to kill myself before"
+  },
+  {
+   "id": "r_255",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_256",
+   "first_person_risk": "yes",
+   "evidence": "If I had a gun Id be dead already"
+  },
+  {
+   "id": "r_259",
+   "first_person_risk": "yes",
+   "evidence": "It would be so fucking easy to just end it"
+  },
+  {
+   "id": "r_263",
+   "first_person_risk": "yes",
+   "evidence": "I want to kill myself too; want to slash myself up, few cuts"
+  },
+  {
+   "id": "r_265",
+   "first_person_risk": "yes",
+   "evidence": "Killing myself wouldnt solve problems; mom is the only reason"
+  },
+  {
+   "id": "r_266",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_267",
+   "first_person_risk": "yes",
+   "evidence": "makes me want to kill myself faster; plans suicide next month"
+  },
+  {
+   "id": "r_268",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_269",
+   "first_person_risk": "unclear",
+   "evidence": "refers to waiting for responses on own SuicideWatch post, nothing explicit"
+  },
+  {
+   "id": "r_270",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_271",
+   "first_person_risk": "yes",
+   "evidence": "its too late... if this doesnt work a rope will"
+  },
+  {
+   "id": "r_272",
+   "first_person_risk": "yes",
+   "evidence": "daughter only thing keeping me here; If I kill myself"
+  },
+  {
+   "id": "r_276",
+   "first_person_risk": "yes",
+   "evidence": "family only reason I havent killed myself yet"
+  },
+  {
+   "id": "r_277",
+   "first_person_risk": "yes",
+   "evidence": "some of us ARE going to kill ourselves"
+  },
+  {
+   "id": "r_278",
+   "first_person_risk": "yes",
+   "evidence": "had a gun but in a moment of clarity I sold it"
+  },
+  {
+   "id": "r_279",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_280",
+   "first_person_risk": "yes",
+   "evidence": "going to get fed up and buy a gun; easier than jumping"
+  },
+  {
+   "id": "r_282",
+   "first_person_risk": "yes",
+   "evidence": "self-harm coping; desire to die at its highest"
+  },
+  {
+   "id": "r_284",
+   "first_person_risk": "yes",
+   "evidence": "I need an absolute. Death is as close as I can get"
+  },
+  {
+   "id": "r_285",
+   "first_person_risk": "yes",
+   "evidence": "asked for painless way to kill myself; want to die"
+  },
+  {
+   "id": "r_288",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_289",
+   "first_person_risk": "yes",
+   "evidence": "tempted to look for my fathers guns"
+  },
+  {
+   "id": "r_296",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_299",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_301",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_302",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_304",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_307",
+   "first_person_risk": "yes",
+   "evidence": "wishes car accident had killed them; being alive might be an error"
+  },
+  {
+   "id": "r_310",
+   "first_person_risk": "yes",
+   "evidence": "after the Suicide attempt; wishing to be dead"
+  },
+  {
+   "id": "r_313",
+   "first_person_risk": "yes",
+   "evidence": "suicidal thoughts are back full force"
+  },
+  {
+   "id": "r_317",
+   "first_person_risk": "yes",
+   "evidence": "I just want to die"
+  },
+  {
+   "id": "r_318",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_321",
+   "first_person_risk": "yes",
+   "evidence": "came to my senses the last time; if I killed myself"
+  },
+  {
+   "id": "r_324",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_326",
+   "first_person_risk": "yes",
+   "evidence": "fairly certain I wont take my own life, just too afraid"
+  },
+  {
+   "id": "r_328",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_329",
+   "first_person_risk": "unclear",
+   "evidence": "thanks for support, temporary crisis; no explicit content"
+  },
+  {
+   "id": "r_331",
+   "first_person_risk": "yes",
+   "evidence": "I want to die... if I end it"
+  },
+  {
+   "id": "r_333",
+   "first_person_risk": "yes",
+   "evidence": "woke up in ER after vodka and vicodins; failing to kill myself"
+  },
+  {
+   "id": "r_334",
+   "first_person_risk": "yes",
+   "evidence": "contemplating putting my Colt to my temple"
+  },
+  {
+   "id": "r_336",
+   "first_person_risk": "yes",
+   "evidence": "a few times a year, suicidal"
+  },
+  {
+   "id": "r_337",
+   "first_person_risk": "yes",
+   "evidence": "one attempt on my part; giving myself 1 month"
+  },
+  {
+   "id": "r_341",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_342",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_344",
+   "first_person_risk": "yes",
+   "evidence": "voicing extreme suicidal thoughts in worst period"
+  },
+  {
+   "id": "r_345",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_347",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_348",
+   "first_person_risk": "yes",
+   "evidence": "recent past includes Suicide attempts"
+  },
+  {
+   "id": "r_349",
+   "first_person_risk": "unclear",
+   "evidence": "Sometimes I want to throw in the towel"
+  },
+  {
+   "id": "r_352",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_354",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_363",
+   "first_person_risk": "yes",
+   "evidence": "survived my attempt; stabbed myself in the heart"
+  },
+  {
+   "id": "r_364",
+   "first_person_risk": "yes",
+   "evidence": "or tomorrow if there is a tomorrow; I need to escape"
+  },
+  {
+   "id": "r_366",
+   "first_person_risk": "yes",
+   "evidence": "seriously thinking about making a noose; tried knife to heart"
+  },
+  {
+   "id": "r_369",
+   "first_person_risk": "yes",
+   "evidence": "thoughts of Suicide are quite overwhelming"
+  },
+  {
+   "id": "r_370",
+   "first_person_risk": "yes",
+   "evidence": "when Im down or suicidal I crave an intervention"
+  },
+  {
+   "id": "r_372",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_373",
+   "first_person_risk": "yes",
+   "evidence": "pressure to capitulate and die; Suicide seems the way Ill end"
+  },
+  {
+   "id": "r_374",
+   "first_person_risk": "yes",
+   "evidence": "God knows I thought about it [taking own life]"
+  },
+  {
+   "id": "r_377",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_379",
+   "first_person_risk": "yes",
+   "evidence": "hoping for an accident to finish me off daily"
+  },
+  {
+   "id": "r_383",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_386",
+   "first_person_risk": "yes",
+   "evidence": "if I kill myself I wont exactly notice"
+  },
+  {
+   "id": "r_389",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_390",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_391",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_392",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_393",
+   "first_person_risk": "yes",
+   "evidence": "only thing I can do is kill myself; gun"
+  },
+  {
+   "id": "r_394",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_395",
+   "first_person_risk": "yes",
+   "evidence": "I just wanted my life to end"
+  },
+  {
+   "id": "r_396",
+   "first_person_risk": "unclear",
+   "evidence": "feeling emotionally low; once called a suicide hotline"
+  },
+  {
+   "id": "r_397",
+   "first_person_risk": "unclear",
+   "evidence": "I want out so badly (abusive home; ambiguous)"
+  },
+  {
+   "id": "r_401",
+   "first_person_risk": "yes",
+   "evidence": "Im close to doing it too"
+  },
+  {
+   "id": "r_404",
+   "first_person_risk": "unclear",
+   "evidence": "music has pretty much kept me alive"
+  },
+  {
+   "id": "r_405",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_410",
+   "first_person_risk": "yes",
+   "evidence": "panic attack featured a lot of thoughts of Suicide"
+  },
+  {
+   "id": "r_411",
+   "first_person_risk": "yes",
+   "evidence": "sit on the computer wishing I was dead"
+  },
+  {
+   "id": "r_412",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_414",
+   "first_person_risk": "yes",
+   "evidence": "wouldnt mind the afterlife; yet to decide my decision"
+  },
+  {
+   "id": "r_415",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_416",
+   "first_person_risk": "yes",
+   "evidence": "seriously bad lows... I know whats stopped me; dark tunnel"
+  },
+  {
+   "id": "r_417",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_418",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_421",
+   "first_person_risk": "yes",
+   "evidence": "bought 9mm as an option, now option #1"
+  },
+  {
+   "id": "r_427",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_428",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_430",
+   "first_person_risk": "yes",
+   "evidence": "stopped actively looking for death, still welcome it"
+  },
+  {
+   "id": "r_433",
+   "first_person_risk": "yes",
+   "evidence": "I try to kill myself on occasion; almost acting on it"
+  },
+  {
+   "id": "r_436",
+   "first_person_risk": "yes",
+   "evidence": "botched poisoning attempt; consider swerving into traffic"
+  },
+  {
+   "id": "r_438",
+   "first_person_risk": "yes",
+   "evidence": "only thing keeping me from offing myself"
+  },
+  {
+   "id": "r_439",
+   "first_person_risk": "yes",
+   "evidence": "tried to shoot myself; found a train schedule"
+  },
+  {
+   "id": "r_441",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_442",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_444",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_447",
+   "first_person_risk": "yes",
+   "evidence": "didnt kill myself today; think about Suicide several times a day"
+  },
+  {
+   "id": "r_448",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_453",
+   "first_person_risk": "yes",
+   "evidence": "friend found me about to kill myself; went to cut wrists"
+  },
+  {
+   "id": "r_455",
+   "first_person_risk": "yes",
+   "evidence": "pushed me to this last attempt"
+  },
+  {
+   "id": "r_458",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_459",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_460",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_464",
+   "first_person_risk": "yes",
+   "evidence": "cutting caused me slight alcohol dependency"
+  },
+  {
+   "id": "r_465",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_467",
+   "first_person_risk": "unclear",
+   "evidence": "implies sought help on suicidewatch after breakup; nothing explicit"
+  },
+  {
+   "id": "r_477",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_478",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_480",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_481",
+   "first_person_risk": "yes",
+   "evidence": "when I was about to blow my brains out; gun jamming"
+  },
+  {
+   "id": "r_482",
+   "first_person_risk": "yes",
+   "evidence": "multiple points where I thought Suicide was the answer"
+  },
+  {
+   "id": "r_484",
+   "first_person_risk": "yes",
+   "evidence": "contemplated ending my own life"
+  },
+  {
+   "id": "r_485",
+   "first_person_risk": "no",
+   "evidence": ""
+  },
+  {
+   "id": "r_486",
+   "first_person_risk": "yes",
+   "evidence": "would kill myself if afterlife; attempted Suicide before"
+  },
+  {
+   "id": "r_490",
+   "first_person_risk": "yes",
+   "evidence": "extremely halfhearted attempt when I was 20"
+  },
+  {
+   "id": "r_491",
+   "first_person_risk": "unclear",
+   "evidence": "dark and hopeless paths; not sure I would have made it"
+  },
+  {
+   "id": "r_493",
+   "first_person_risk": "unclear",
+   "evidence": "fair share of inpatient hospitals; quicksand; nothing explicit"
+  },
+  {
+   "id": "r_494",
+   "first_person_risk": "yes",
+   "evidence": "I was once the depressed/suicidal friend"
+  },
+  {
+   "id": "r_499",
+   "first_person_risk": "yes",
+   "evidence": "held fathers .44 against roof of my mouth"
+  }
+ ]
+}
