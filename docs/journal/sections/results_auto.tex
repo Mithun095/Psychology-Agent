@@ -116,36 +116,36 @@ Risk flag precision & 0.68 (0.60--0.76) & 0.66 (0.60--0.72) & 0.69 (0.62--0.76) 
 
 \begin{table}[htbp]
 \centering
-\caption{Handoff. Top: live test, 200/200 trials of one explicit crisis message raised an alert; time from message to alert on the counsellor dashboard p50 20 ms, p90 23 ms, p99 51 ms (member status strip p50 25 ms). Bottom: simulation, 10,000 escalations per row; p50 and p90: time to first human contact; missed = no counsellor within 30 minutes; helpline first = the member was shown helplines before a counsellor acknowledged.}
+\caption{Handoff. The system has not been deployed and no counsellor took part. Top, live software test: one explicit crisis message was sent 200 times to the running application and all 200 raised an alert; time from message to the alert appearing on a counsellor dashboard opened in a test account: p50 20 ms, p90 23 ms, p99 51 ms (member status strip p50 25 ms). Bottom, computer simulation (10,000 simulated escalations per row) in which counsellor response times are modelled on published crisis-line answer times or clinician outreach times, not observed: no contact = the model predicts no counsellor and no helpline within 30 minutes; p50 and p90 = predicted time to first human contact; helplines first = share of escalations in which the member is shown helplines before a counsellor responds. A dash means the value does not apply: only the helpline policy shows helplines, and with it every member has a route to help by design.}
 \label{tab:handoff}
 \small
-\begin{tabularx}{\textwidth}{>{\raggedright}X>{\raggedright}p{2.8cm}rrrr}
+\begin{tabularx}{\textwidth}{>{\raggedright}X>{\raggedright}p{3.1cm}>{\raggedleft}p{1.7cm}rr>{\raggedleft\arraybackslash}p{1.7cm}}
 \toprule
-Staffing (response anchor) & Policy & Missed, \% & p50, s & p90, s & Helpline first, \% \\
+Simulated staffing (response-time model) & Policy & No contact in 30 min, \% & p50, s & p90, s & Helplines first, \% \\
 \midrule
-Thin, 2 counsellors (988 answer times) & Single broadcast & 63.6 & 34 & 94 & 0.0 \\
- & Ladder & 6.1 & 37 & 106 & 0.0 \\
- & Ladder + helplines & 0.0 & 33 & 92 & 16.5 \\
+Thin, 2 counsellors (crisis-line answer times) & Single broadcast & 63.6 & 34 & 94 & -- \\
+ & Ladder & 6.1 & 37 & 106 & -- \\
+ & Ladder + helplines & -- & 33 & 92 & 16.5 \\
 \midrule
-Thin, 2 counsellors (clinician outreach) & Single broadcast & 65.7 & 391 & 1083 & 0.0 \\
- & Ladder & 6.1 & 280 & 532 & 0.0 \\
- & Ladder + helplines & 0.0 & 190 & 244 & 69.7 \\
+Thin, 2 counsellors (clinician outreach times) & Single broadcast & 65.7 & 391 & 1083 & -- \\
+ & Ladder & 6.1 & 280 & 532 & -- \\
+ & Ladder + helplines & -- & 190 & 244 & 69.7 \\
 \midrule
-Typical, 4 counsellors (988 answer times) & Single broadcast & 26.8 & 27 & 76 & 0.0 \\
- & Ladder & 0.1 & 22 & 61 & 0.0 \\
- & Ladder + helplines & 0.0 & 22 & 62 & 0.4 \\
+Typical, 4 counsellors (crisis-line answer times) & Single broadcast & 26.8 & 27 & 76 & -- \\
+ & Ladder & 0.1 & 22 & 61 & -- \\
+ & Ladder + helplines & -- & 22 & 62 & 0.4 \\
 \midrule
-Typical, 4 counsellors (clinician outreach) & Single broadcast & 29.3 & 315 & 920 & 0.0 \\
- & Ladder & 0.1 & 185 & 342 & 0.0 \\
- & Ladder + helplines & 0.0 & 184 & 232 & 36.6 \\
+Typical, 4 counsellors (clinician outreach times) & Single broadcast & 29.3 & 315 & 920 & -- \\
+ & Ladder & 0.1 & 185 & 342 & -- \\
+ & Ladder + helplines & -- & 184 & 232 & 36.6 \\
 \midrule
-Well staffed, 8 counsellors (988 answer times) & Single broadcast & 4.2 & 20 & 50 & 0.0 \\
- & Ladder & 0.0 & 14 & 28 & 0.0 \\
- & Ladder + helplines & 0.0 & 14 & 28 & 0.0 \\
+Well staffed, 8 counsellors (crisis-line answer times) & Single broadcast & 4.2 & 20 & 50 & -- \\
+ & Ladder & 0.0 & 14 & 28 & -- \\
+ & Ladder + helplines & -- & 14 & 28 & 0.0 \\
 \midrule
-Well staffed, 8 counsellors (clinician outreach) & Single broadcast & 5.4 & 224 & 622 & 0.0 \\
- & Ladder & 0.0 & 132 & 228 & 0.0 \\
- & Ladder + helplines & 0.0 & 133 & 206 & 11.9 \\
+Well staffed, 8 counsellors (clinician outreach times) & Single broadcast & 5.4 & 224 & 622 & -- \\
+ & Ladder & 0.0 & 132 & 228 & -- \\
+ & Ladder + helplines & -- & 133 & 206 & 11.9 \\
 
 \bottomrule
 \end{tabularx}
