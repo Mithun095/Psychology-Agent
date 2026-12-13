@@ -1,6 +1,41 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): session 2026-12-13, 15:19 to 16:00 IST: MERGED
+## ▶ RESUME HERE (newest): session 2026-12-13, 16:22 to 17:30 IST: FINAL DRAFT
+
+- **Final files in ~/Downloads** (the drafts were deleted; the other files there are the user's own):
+  - `Psychology_Agent_JMIR_Mental_Health_Manuscript.pdf` (27 pp)
+  - `Psychology_Agent_JMIR_Mental_Health_Manuscript.docx` (the submission file, without the checklist)
+  - `Psychology_Agent_JMIR_Mental_Health_Multimedia_Appendix_1_CHART.pdf` (3 pp)
+- **User decisions:**
+  - **Title:** the project's own name plus the JMIR suffix, "Psychology Agent, an Artificial Intelligence Mental Wellness Companion With Crisis Detection and Professional Escalation: Algorithm Development and Validation".
+  - **Authors:** "Jason Elroy Martis, PhD" (faculty, doctorate); the three students carry no degree suffix. JMIR uses no honorifics or genders.
+- **The user clarified that the product has not launched and no counsellor has used it.** The handoff table, Results, Methods, abstract and Conclusions now say so explicitly:
+  - the live test is a software test to a test dashboard;
+  - the simulation uses modelled response times;
+  - n/a cells are dashes.
+- **The repeat runs were stopped.** Methods states they were not completed (one reached 65/299). Run-to-run SD is not reported.
+- **The final full-manuscript check found ~40 items.** All were fixed except the authors' items. Fixes include:
+  - Table 2 now shows 199 crisis;
+  - the handoff measurements are dated November 2026 on a pre-final build;
+  - the v2 test is described as retired, not reported;
+  - the figures are cited and the tables are in citation order;
+  - P=.25 format;
+  - SAFE-T and API are expanded;
+  - the Reddit failed-closed user is reported both ways (192/250 or 191/250);
+  - the Gaur normalisation limitation and the v1 dev items are disclosed;
+  - an AI-use statement is in Acknowledgments;
+  - access dates were added;
+  - DOCX references print "et al." (`references_docx.bib` in build.py), and the PDF has no "et al.." (local `docs/journal/vancouver.bst`).
+- **Merged** to main again (3e489d2), **not pushed**.
+- **Still for the authors:**
+  - ethics determination (Methods: Ethical Considerations and CHART 12c);
+  - CRediT roles (backmatter);
+  - corresponding author's phone number and postal code, if JMIR's form asks;
+  - confirm the AI-use statement;
+  - confirm "PhD" is the correct degree.
+- **Pushing main** redeploys Render/Vercel: the user decides.
+
+## ▶ RESUME HERE (older): session 2026-12-13, 15:19 to 16:00 IST: MERGED
 
 - **Second independent claim check** (ablation + trade-off): every number was confirmed, and three overstatements were fixed (commit 9d4202a):
   - Reddit under-triage has THREE mechanisms: the graduated policy 10, posts without first-person risk 17, screener misses on posts with risk 9, and 2 unclear.
