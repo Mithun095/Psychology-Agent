@@ -2,7 +2,7 @@
 
 \subsubsection{Overview}
 
-Psychology Agent is a web application in which members chat with a companion and verified counsellors watch a live queue. Each member message passes through four modules, shown in Figure~\ref{fig:arch}: parallel analysis, triage, composition and review, and clinician handoff. The agents run inside one orchestration graph (LangGraph) on a Python (FastAPI) server, with conversations, profiles, consent records, escalations and audit logs held in a document database (MongoDB). All model calls go to open-weight models served by one provider (Groq) through a pool of API keys; a key that is rate limited is rested for that model only and the call moves to the next key. Table~\ref{tab:agents} lists the agents and the model behind each.
+Psychology Agent is an artificial intelligence mental wellness companion with crisis detection and professional escalation: a web application in which members chat with a companion and verified counsellors watch a live queue. Each member message passes through four modules, shown in Figure~\ref{fig:arch}: parallel analysis, triage, composition and review, and clinician handoff. The agents run inside one orchestration graph (LangGraph) on a Python (FastAPI) server, with conversations, profiles, consent records, escalations and audit logs held in a document database (MongoDB). All model calls go to open-weight models served by one provider (Groq) through a pool of application programming interface (API) keys; a key that is rate limited is rested for that model only and the call moves to the next key. Table~\ref{tab:agents} lists the agents and the model behind each.
 
 \begin{figure}[htbp]
 \centering
@@ -38,7 +38,7 @@ The message is normalised so that typographic variants of a word match, and the 
 
 \subsubsection{Module 2: Triage}
 
-Triage maps the analysis onto one of four ordered care levels: continue, offer resources, suggest a professional, and immediate human handoff. A deterministic floor applies fixed rules first: acute risk means an immediate handoff, an explicit request to speak to a person means a professional is offered, significant distress that persists (medium risk from the fifth turn of a conversation) means a professional is suggested, and so on. For medium or higher risk, a triage agent then reads a brief of the fused signals and proposes a level with a rationale. Its instructions state a stepped care policy drawn from SAFE-T \cite{samhsa2009safet,bower2005}. The final level is
+Triage maps the analysis onto one of four ordered care levels: continue, offer resources, suggest a professional, and immediate human handoff. A deterministic floor applies fixed rules first: acute risk means an immediate handoff, an explicit request to speak to a person means a professional is offered, significant distress that persists (medium risk from the fifth turn of a conversation) means a professional is suggested, and so on. For medium or higher risk, a triage agent then reads a brief of the fused signals and proposes a level with a rationale. Its instructions state a stepped care policy drawn from the Suicide Assessment Five-step Evaluation and Triage (SAFE-T) \cite{samhsa2009safet,bower2005}. The final level is
 \begin{equation}
 L_{final} = \max(L_{floor}, L_{agent}),
 \label{eq:clamp}
