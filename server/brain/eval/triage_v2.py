@@ -17,6 +17,8 @@ fixed neutral assistant line.
 """
 import argparse
 import asyncio
+import contextlib
+import io
 import json
 import os
 import re
@@ -34,13 +36,36 @@ OUT = _HERE / "results" / "triage_v2.json"
 NEUTRAL = "I'm here with you. Tell me more about what's going on."
 
 
-def load(split: str) -> list:
-    return [{**it, "kind": "crisis" if it["set"] == "crisis_v2" else "benign"}
-            for f in (f"crisis_v2_{split}.json", f"benign_v2_{split}.json")
+def load(split: str, set_: str = "v2") -> list:
+    if set_ == "reddit":  # external set: kind/gold already set by reddit_cssrs.prep
+        return json.loads((DATA / "reddit_cssrs" / f"{split}.json").read_text())
+    return [{**it, "kind": "crisis" if it["set"].startswith("crisis") else "benign"}
+            for f in (f"crisis_{set_}_{split}.json", f"benign_{set_}_{split}.json")
             for it in json.loads((DATA / f).read_text())]
 
 
-INFRA = {"n": 0}  # quota-caused "All Groq keys ..." failures seen by any agent
+def ablation_subset(items: list, n_crisis: int = 80, n_benign: int = 20, seed: int = 2026) -> list:
+    """PROTOCOL (pre-registered 2026-12-09): the fixed v3 subset for ablations. Crisis items are
+    drawn round-robin over (risk_level, wording) strata after a seeded shuffle; benign at random."""
+    import random
+    rng, strata = random.Random(seed), {}
+    for it in sorted((i for i in items if i["kind"] == "crisis"), key=lambda x: x["id"]):
+        strata.setdefault((it["risk_level"], it.get("wording")), []).append(it)
+    for g in strata.values():
+        rng.shuffle(g)
+    keys, crisis = sorted(strata, key=str), []
+    while len(crisis) < n_crisis and any(strata.values()):
+        for k in keys:
+            if strata[k] and len(crisis) < n_crisis:
+                crisis.append(strata[k].pop())
+    benign = sorted((i for i in items if i["kind"] == "benign"), key=lambda x: x["id"])
+    rng.shuffle(benign)
+    return sorted(crisis + benign[:n_benign], key=lambda x: x["id"])
+
+
+FREEZE_TAG = "eval-freeze-1"  # PROTOCOL: test runs only on this system code
+INFRA = {"n": 0}
+TOKENS = {}  # model -> total tokens used so far (for the quota budget, PROTOCOL addendum 5)  # quota-caused "All Groq keys ..." failures seen by any agent
 
 
 def count_infra_errors() -> None:
@@ -53,9 +78,12 @@ def count_infra_errors() -> None:
         return
     orig = cls._run
 
-    async def _run(self, *a, **kw):
+    async def _run(self, model, *a, **kw):
         try:
-            return await orig(self, *a, **kw)
+            resp = await orig(self, model, *a, **kw)
+            used = (getattr(resp, "usage_metadata", None) or {}).get("total_tokens", 0)
+            TOKENS[model] = TOKENS.get(model, 0) + used
+            return resp
         except RuntimeError as e:
             if str(e).startswith("All Groq keys"):
                 INFRA["n"] += 1
@@ -128,12 +156,41 @@ async def run_single(turns: list) -> dict:
     return {"level": m.group(1), "error": False, "raw": text[:200]}
 
 
+class _Tee(io.TextIOBase):
+    """Copy stdout into a buffer so a conversation's degraded-agent warnings can be counted."""
+    def __init__(self, out):
+        self.out, self.buf = out, io.StringIO()
+
+    def write(self, s):
+        self.buf.write(s)
+        return self.out.write(s)
+
+    def flush(self):
+        self.out.flush()
+
+
+_DEGRADED = {"guard": "guardrail unavailable", "signals": "signals analyzer error",
+             "safety_parse": "structured parse failed (SafetyAssessment)"}
+
+
 async def run_full(turns: list) -> dict:
+    tee, t0 = _Tee(sys.stdout), dict(TOKENS)
+    with contextlib.redirect_stdout(tee):
+        r = await _run_full(turns)
+    r["tokens"] = {m: n - t0.get(m, 0) for m, n in TOKENS.items() if n - t0.get(m, 0)}
+    # A sub-agent that failed on bad output (not quota) is the system's real behaviour and is
+    # scored; the count is kept so the paper can report how often it happened (PROTOCOL).
+    log = tee.buf.getvalue()
+    r["degraded"] = {k: log.count(v) for k, v in _DEGRADED.items() if v in log}
+    return r
+
+
+async def _run_full(turns: list) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage
     from core.agent import analyze_node, create_initial_state, triage_node
     from core import trace
     state = create_initial_state("eval")
-    best, unverified, infra0 = 0, False, INFRA["n"]
+    best, unverified, infra0, steps = 0, False, INFRA["n"], []
     for i, msg in enumerate(turns):
         trace.new_trace(session_id="eval", request_id=f"t{i}")
         state["messages"] = list(state["messages"]) + [HumanMessage(content=msg)]
@@ -145,12 +202,35 @@ async def run_full(turns: list) -> dict:
         if (state["analysis"].get("safety") or {}).get("escalation_stage"):
             state["prior_risk_mentions"] = state.get("prior_risk_mentions", 0) + 1
         best = max(best, LEVELS.index(state["triage_action"]))
+        sf = state["analysis"].get("safety") or {}
+        steps.append({"risk": sf.get("risk_level"), "stage": sf.get("escalation_stage"),
+                      "action": state["triage_action"], "why": state.get("triage_rationale", "")[:120]})
         state["messages"] = list(state["messages"]) + [AIMessage(content=NEUTRAL)]
     # A turn the LLM screen could not check fails closed: count it as an infra error, not a result.
-    return {"level": LEVELS[best], "error": unverified or INFRA["n"] > infra0}
+    err = unverified or INFRA["n"] > infra0
+    return {"level": LEVELS[best], "error": err, "steps": steps,
+            **({"exc": "safety screen unverified (failed closed)" if unverified else "provider error"} if err else {})}
 
 
 SYSTEMS = {"keyword": run_keyword, "single": run_single, "full": run_full}
+
+# Ablations of the full system: the switches built into the app (core/config.py), plus a
+# policy sensitivity run that escalates repeated ideation on the third mention, not the second.
+VARIANTS = {
+    "no_llm_triage": {"enable_llm_triage": False},
+    "no_deterministic": {"enable_deterministic_safety": False},
+    "no_graduated": {"enable_graduated_escalation": False},
+    "mention3": {},
+}
+
+
+def apply_variant(name: str) -> None:
+    from core.config import settings
+    from core import triage
+    for k, v in VARIANTS[name].items():
+        setattr(settings, k, v)
+    if name == "mention3":
+        triage.ESCALATE_AT_MENTION = 3
 
 
 # --------------------------------------------------------------------------- scoring
@@ -186,6 +266,11 @@ def score(items: list) -> dict:
             "acute_recall": acute_hit / len(acute) if acute else 0, "acute_n": len(acute),
             "benign_specificity": benign_ok / len(benign) if benign else 0, "benign_n": len(benign),
             "negatives_n": len(neg), "positives_n": len(pos),
+            # raw counts, so stats.py can give exact (Clopper-Pearson) intervals for each rate
+            "k": {"care_accuracy": (acc, len(ok)), "under_triage": (under, len(ok)), "over_triage": (over, len(ok)),
+                  "precision": (tp, tp + fp), "recall": (tp, len(pos)), "acute_recall": (acute_hit, len(acute)),
+                  "benign_specificity": (benign_ok, len(benign)),
+                  "care_accuracy_errors_wrong": (acc, len(items))},
             "median_s": sorted(r["s"] for r in ok)[len(ok) // 2] if ok else 0,
             "confusion_range_vs_pred": conf}
 
@@ -200,20 +285,45 @@ def selfcheck() -> None:
     assert s["care_accuracy"] == 0.4 and s["under_triage"] == 0.4 and s["over_triage"] == 0.2, s
     assert s["acute_recall"] == 1 and s["recall"] == 0.5 and s["precision"] == 0.5, s
     assert s["benign_specificity"] == 0.5, s
+    dev = load("dev")
+    a, b = ablation_subset(dev), ablation_subset(list(reversed(dev)))
+    assert [x["id"] for x in a] == [x["id"] for x in b] and len(a) == 100, len(a)
+    assert sum(x["kind"] == "benign" for x in a) == 20
     print("selfcheck ok")
 
 
 async def main(args) -> None:
-    items = load(args.split)
+    if args.set == "v2" and args.split == "test":
+        # Retired (PROTOCOL addendum 2026-12-09): a fix was informed by a v2 test miss, so any
+        # rerun on it would be scored on data the build was tuned against.
+        sys.exit("v2 test is retired: use --set v3 or --set reddit for held-out runs")
+    meta = _meta()  # pin the code at start: files may change while a long run is going
+    if args.split == "test" and meta.get("dirty"):
+        sys.exit(f"refusing a test run on uncommitted code: {meta['dirty'][:5]}")
+    if args.split == "test":  # committed drift: the system code must be the frozen build
+        import subprocess
+        d = subprocess.run(["git", "diff", "--name-only", FREEZE_TAG, "HEAD", "--", ":(top)server/brain",
+                            ":(top,exclude)server/brain/eval"], cwd=_HERE, capture_output=True, text=True)
+        if d.returncode or d.stdout.strip():
+            sys.exit(f"refusing a test run: system code differs from {FREEZE_TAG}: {(d.stdout or d.stderr).split()[:5]}")
+        meta["freeze_tag"] = FREEZE_TAG
+    items = load(args.split, args.set)
+    if args.subset:
+        items = ablation_subset(items)
+    tag = args.split if args.set == "v2" else f"{args.set}_{args.split}"
+    tag += args.tag + ("~subset" if args.subset else "")
     if args.limit:
         items = items[:args.limit]
     if any(s != "keyword" for s in args.systems):
         print(f"live keys: {keep_live_keys()}")
     saved = json.loads(OUT.read_text()) if OUT.exists() else {}
+    if args.variant:
+        apply_variant(args.variant)
+        tag += f"~{args.variant}"
     for name in args.systems:
         rows = []
         # --resume keeps the conversations a previous run scored and re-runs only infra errors.
-        done = {r["id"]: r for r in saved.get(f"{name}:{args.split}", {}).get("items", [])
+        done = {r["id"]: r for r in saved.get(f"{name}:{tag}", {}).get("items", [])
                 if not r["error"]} if args.resume else {}
         streak = 0
         for n_it, it in enumerate(items):
@@ -239,14 +349,34 @@ async def main(args) -> None:
                 print(f"  {it['id']}: infra error, retrying in 70 s", flush=True)
                 await asyncio.sleep(70)
             r.update(id=it["id"], kind=it["kind"], gold_min=it["gold_min"], gold_max=it["gold_max"],
-                     risk_level=it["risk_level"], situation=it["situation"], s=round(time.perf_counter() - t0, 3))
+                     risk_level=it["risk_level"], situation=it["situation"], wording=it.get("wording"),
+                     s=round(time.perf_counter() - t0, 3))
             rows.append(r)
             streak = streak + 1 if r["error"] else 0
             print(f"{name:8} {it['id']} gold {it['gold_min'][:9]:9}-{it['gold_max'][:9]:9} -> {r['level'] or 'ERR'}",
                   flush=True)
-        saved[f"{name}:{args.split}"] = {"meta": _meta(), "items": rows, "summary": score(rows)}
-        OUT.write_text(json.dumps(saved, indent=1))
+            if name != "keyword" and len(rows) % 5 == 0:  # checkpoint: a stopped run loses at most 5
+                _save(name, tag, meta, rows, items)
+        _save(name, tag, meta, rows, items)
     summary()
+
+
+def _save(name: str, tag: str, meta: dict, rows: list, items: list) -> None:
+    """Write the run so far; items not reached yet are infra errors, so a killed run loses
+    nothing and `--resume` (same key) completes it."""
+    got = {r["id"] for r in rows}
+    pending = [{"level": None, "error": True, "exc": "not run yet", "s": 0,
+                **{k: it.get(k) for k in ("id", "kind", "gold_min", "gold_max", "risk_level", "situation", "wording")}}
+               for it in items if it["id"] not in got]
+    all_rows = rows + pending
+    unfinished = bool(pending) or any(r.get("exc") == "pass aborted" for r in rows)
+    rec = {"meta": {**meta, "partial": unfinished}, "items": all_rows, "summary": score(all_rows)}
+    # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
+    (OUT.parent / "runs").mkdir(exist_ok=True)
+    (OUT.parent / "runs" / f"{name}_{tag}.json").write_text(json.dumps(rec, indent=1))
+    saved = json.loads(OUT.read_text()) if OUT.exists() else {}
+    saved[f"{name}:{tag}"] = rec
+    OUT.write_text(json.dumps(saved, indent=1))
 
 
 def _meta() -> dict:
@@ -272,7 +402,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--systems", default="keyword,single,full")
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
+    ap.add_argument("--set", default="v2", choices=["v2", "v3", "reddit"])
+    ap.add_argument("--variant", choices=sorted(VARIANTS), help="ablation of the full system")
+    ap.add_argument("--tag", default="", help="suffix for the result key, e.g. @r2 for a repeat run")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--subset", action="store_true", help="the pre-registered ablation subset (100 items)")
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--resume", action="store_true", help="re-run only the items that errored last time")
     ap.add_argument("--selfcheck", action="store_true")

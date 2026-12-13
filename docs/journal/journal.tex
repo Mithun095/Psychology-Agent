@@ -1,0 +1,51 @@
+% Psychology Agent: journal article in the JMIR Mental Health "Original Paper" layout
+% (single column, structured abstract, Introduction / Methods / Results / Discussion).
+% Build: python3 docs/journal/build.py   ->  docs/journal/build/journal.pdf (+ .docx)
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage[table]{xcolor}
+\usepackage{setspace}
+\usepackage[font=small,labelfont=bf,labelsep=period,justification=raggedright,singlelinecheck=false]{caption}
+\usepackage[numbers,square,sort&compress]{natbib}
+\usepackage{authblk}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
+\titleformat{\subsubsection}{\normalsize\itshape}{}{0pt}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\onehalfspacing
+\renewcommand{\Authfont}{\normalsize}
+\renewcommand{\Affilfont}{\small}
+
+\title{\textbf{\input{sections/title}}}
+\author[1]{Jason Elroy Martis}
+\author[1]{V Mithun Mallya}
+\author[1]{Vignesh N Salian}
+\author[1]{Thushara Balakrishna}
+\affil[1]{Department of Information Science and Engineering, NMAM Institute of Technology (NMAMIT), Nitte (Deemed to be University), Nitte, Karnataka, India}
+\date{}
+
+\begin{document}
+\maketitle
+\noindent\textbf{Corresponding Author:} Jason Elroy Martis, Department of Information Science and Engineering, NMAM Institute of Technology, Nitte (Deemed to be University), Nitte, Karnataka, India. Email: jason1987martis@nitte.edu.in
+
+\input{sections/abstract}
+
+\input{sections/intro}
+\input{sections/methods}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/backmatter}
+
+\bibliographystyle{vancouver}
+\bibliography{references}
+
+\input{sections/appendix}
+\end{document}

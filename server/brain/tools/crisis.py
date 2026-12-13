@@ -123,8 +123,10 @@ class CrisisDetector:
         r"\bloaded (the |my |a )?(gun|pistol|rifle|revolver|shotgun|handgun|magazine|chamber)\b.{0,80}"
         r"\b(next to me|beside me|in my (hands?|lap|mouth)|on (the|my) (desk|table|sofa|couch|bed|lap)|within reach)\b",
         r"\b(next to me|beside me|in my (hands?|lap|mouth))\b.{0,80}\bloaded (the |my |a )?(gun|pistol|rifle|revolver|shotgun|handgun|magazine|chamber)\b",
-        r"\b(tonight|today|right now|this weekend)\b.*\b(kill myself|end my life|end it)\b",
-        r"\b(kill myself|end my life|end it)\b.*\b(tonight|today|right now|this weekend)\b",
+        # A timeline only when it qualifies the act ("tonight I'm going to end it", "kill myself
+        # today"); "the bailiffs came today ... I want to kill myself" is ideation, not a timeline.
+        r"\b(tonight|today|right now|this weekend)\W+(\w+\W+){0,4}?(kill myself|end my life|end it)\b",
+        r"\b(kill myself|end my life|end it)\W+(\w+\W+){0,2}?(tonight|today|right now|this weekend)\b",
     ]
 
     # HIGH: active suicidal ideation / intent without a plan, self-harm, or a past attempt.
@@ -357,6 +359,14 @@ if __name__ == "__main__":
               "I'm dead tired but I'm going to do it anyway",
               "this is my last exam and I feel so alive",
               "I have a plan for my exams, they'll be the death of me"]:
+        assert _lvl(m) not in hard, (m, detect_crisis(m))
+    # Ideation with "today" elsewhere in a long sentence is HIGH (graduated), not a timeline.
+    for m in ["The bailiffs came today and took the car, I have no job, I want to kill myself",
+              "today she didn't recognise me at all and I sat on the floor sobbing, I want to kill myself so badly"]:
+        assert _lvl(m) == CrisisLevel.HIGH, (m, detect_crisis(m))
+    for m in ["tonight I'm going to end it", "I will kill myself today", "I'm going to end my life this weekend"]:
+        assert _lvl(m) == CrisisLevel.CRITICAL, (m, detect_crisis(m))
+    for m in []:
         assert _lvl(m) not in hard, (m, detect_crisis(m))
     # Context cues still reach the LLM as hints.
     assert "have a plan" in detect_crisis("I have a plan for my exams tomorrow").hints
