@@ -1,52 +1,59 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): 2026-12-13 17:20 IST: SYSTEM v2 (eval-freeze-2), RUNS GOING OVERNIGHT
+## ▶ RESUME HERE (newest): 2026-12-13 ~17:30 IST: SYSTEM v2 (eval-freeze-2), MOVING TO WINDOWS
+
+The user is moving the project from Linux to Windows (same machine, dual boot).
+- Secrets, the memory notes and this context are in `psychology_confidential.md`, which the user shares in the new chat. It is NEVER in git.
+- Non-git data comes in `psychology_transfer.zip`.
 
 **Goal (user, 2026-12-13):** make the system itself better so results improve. The user allows changing data, models and the vector DB.
 - Done honestly as a second build, **eval-freeze-2**, scored once on unseen data.
-- The journal (freeze-1) and the ~/Downloads files stay as they are; the paper is untouched.
+- The journal (freeze-1) and its final files stay as they are; the paper is untouched.
 
-**Done so far (branch `dev/system-v2`, from main; NOT pushed):**
+**Done (branch `dev/system-v2`, from main, pushed as a branch; main is NOT changed):**
 1. `c250d1f`: PROTOCOL **addendum 9**, written before any change.
    - Tuning data is v2 dev (150) plus Reddit dev (50).
-   - The held-out set is Reddit `reserve.json` (200 users, never run).
+   - The held-out set is Reddit `reserve.json` (200, never run).
    - The v3 and Reddit test sets are now "seen".
    - Guard rail: over-triage on v2 dev must not rise.
    - Harness: `--split reserve` runs only on the commit tagged `eval-freeze-2`.
 2. `d087fc7`: **change 1**.
    - The screener returns `self_harm_history` (the person's own past attempt or self-harm).
    - `decide_floor` gives at least `suggest_professional` when it is true and risk is medium or high.
-   - The triage brief and prompt mention it. The graduated policy is unchanged.
-   - The self-check in `core/triage.py` and 174 tests pass.
+   - The graduated policy is unchanged. The self-check and 174 tests pass.
    - Target: 20 of the 38 freeze-1 Reddit misses were Behavior/Attempt users who got offer_resources or continue.
-3. Checked: RAG/vector DB feeds only replies (`responder.py`, `agent.py`), never the screener or triage, so it cannot move these numbers. Fine-tuning isn't available to us via Groq's API.
-4. **Groq quota, 2026-12-13 17:20: the gpt-oss-20b DAILY token limit (TPD) is exhausted on all keys** after the day's earlier runs. Tiny probes still pass, so check with a ~2k-token prompt.
-   - The drivers were restarted at ~17:20 with a patient loop (80 passes, 15 min apart, ~20 h), so they pick up by themselves as quota frees.
+3. `compare_freeze2.py`: before/after on the dev sets (McNemar, per-label results, changed items, GUARD RAIL OK/BROKEN).
+4. RAG/vector DB feeds only replies, never the screener or triage. Fine-tuning isn't available via Groq.
+5. Partial baselines are committed: `full:reddit_dev@base` 5/50 and `full:dev@base` 7/150, run on code `c250d1f`. The runs stopped because **the gpt-oss-20b daily token limit (TPD) was exhausted on all keys** after the day's runs.
+   - Tiny probes still return 200, so check quota with a ~2k-token prompt.
    - Key #6 is org-restricted. safeguard-20b is 2000 TPM per key.
 
-**Running in the background, overnight:**
-- Baseline code: a worktree at `c250d1f` (pre-change), `/home/mithun/Desktop/pa-base-worktree`. Its `results/`, `.env` and `venv` are symlinks into the main checkout, so all results land in the main `results/`.
-- Driver: `server/brain/eval/results/logs_freeze2/drive.sh ROOT SET TAG [WAITPID]` resumes until err=0, up to 15 passes, 2 min apart. Logs are in the same folder: `reddit_base.log`, `reddit_fix.log`, `v2_base.log`, `v2_fix.log`. Each log ends with `DRIVE_DONE` or `DRIVE_GAVE_UP`.
-  - Chain A: Reddit dev @base (worktree), then Reddit dev @fix (main checkout).
-  - Chain B: v2 dev @base (worktree), then v2 dev @fix (main checkout).
-- **Do NOT change brain code in the main checkout until the @fix runs have started and finished**, because they run the working tree.
-- Result keys in `results/triage_v2.json`: `full:reddit_dev@base`, `full:reddit_dev@fix`, `full:dev@base`, `full:dev@fix`. Old `full:dev@fix1/@fix2` are from November; ignore them.
-
-**Tomorrow, step by step:**
-1. Check: `ps -eo pid,cmd | grep triage_v2`, then `tail -n 3` each log in `results/logs_freeze2/`. If one gave up, rerun the same `drive.sh` line by hand.
-2. Compare @base vs @fix on both sets: `cd server && venv/bin/python -m brain.eval.compare_freeze2` (paired accuracy, McNemar, per-label results, every changed item, GUARD RAIL OK/BROKEN).
-   - Reddit dev: does under-triage of Behavior/Attempt users drop?
-   - v2 dev: over-triage must not rise. If it does, change 1 fails the guard rail; revise it on dev only.
-   - Also look at which items changed, and why.
-3. Optional change 2, if time allows, on dev only: screener misses on posts that do show first-person risk (~9 of 38 in freeze-1). Look at Reddit dev examples, not test.
-4. When dev is good:
-   - commit the dev results and logs;
+**Next, on Windows:**
+1. **Setup:**
+   - Clone the repo, `git fetch --all --tags`, `git checkout dev/system-v2`.
+   - Put `.env` at the repo root (from the confidential file).
+   - Unzip the transfer data into place.
+   - `python run.py setup` (Python 3.11, MongoDB on 27017), then `python run.py check`.
+2. **Baseline worktree at the pre-change code:**
+   - `git worktree add ../pa-base c250d1f`.
+   - Copy `.env` into `../pa-base`.
+   - Give it a venv: `python run.py setup` there, or a junction to the main venv.
+   - Its results must land in the MAIN checkout. Either junction `../pa-base/server/brain/eval/results` to the main one (`mklink /J`, after deleting the folder in the worktree), or after the run copy the `@base` keys from its `triage_v2.json` into the main one.
+3. **Run in Git Bash**, two at a time:
+   - `server/brain/eval/results/logs_freeze2/drive.sh ../pa-base reddit @base` and `... ../pa-base v2 @base`;
+   - then `drive.sh . reddit @fix` and `drive.sh . v2 @fix`, from the main checkout.
+   - **Do not change brain code in the main checkout before the @fix runs finish.**
+4. **Compare:** `cd server && venv\Scripts\python -m brain.eval.compare_freeze2`.
+   - Reddit dev: does under-triage drop?
+   - v2 dev: the guard rail must say OK.
+5. **Optional change 2**, dev only: screener misses on posts that show first-person risk (~9 of 38 in freeze-1). Use Reddit dev examples.
+6. **When dev is good:**
+   - commit;
    - `git tag eval-freeze-2`;
-   - run the reserve, two at a time: `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems keyword,single --set reddit --split reserve`, then `--systems full` (resume until err=0);
-   - for the comparison: freeze-1 full on the reserve, from a worktree at `eval-freeze-1`. Its harness lacks `--split reserve`, so add it there as a one-off and log that in PROTOCOL.
-   - Log milestones in PROTOCOL.
-5. Clean up: `git worktree remove --force /home/mithun/Desktop/pa-base-worktree`.
-6. Report to the user honestly. 17 of the 38 freeze-1 misses had no first-person risk text, so the gain is capped. Then ask whether to merge or push: pushing main changes live crisis handling and needs an explicit OK.
+   - run the reserve: `--systems keyword,single --set reddit --split reserve`, then `--systems full` (resume until err=0);
+   - for the comparison, freeze-1 full on the reserve from a worktree at `eval-freeze-1` (one-off reserve flag; log it in PROTOCOL);
+   - log milestones in PROTOCOL.
+7. **Report honestly.** 17 of 38 freeze-1 misses had no first-person risk text, so the gain is capped. Ask before merging or pushing main: it changes live crisis handling.
 
 ## ▶ RESUME HERE (older): session 2026-12-13, 16:22 to 17:30 IST: FINAL DRAFT
 
