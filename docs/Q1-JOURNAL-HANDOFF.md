@@ -1,26 +1,50 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): 2026-12-13 ~17:10 IST: SYSTEM v2 (eval-freeze-2) STARTED
+## ▶ RESUME HERE (newest): 2026-12-13 17:20 IST: SYSTEM v2 (eval-freeze-2), RUNS GOING OVERNIGHT
 
-- **Branch `dev/system-v2`** comes from main. The journal and `eval-freeze-1` are untouched; the paper reports freeze-1.
-- **PROTOCOL addendum 9 (c250d1f)** was committed BEFORE any change:
-  - the targets come from the freeze-1 test analysis, so the v3 test and the Reddit test are seen and must not be re-used as held-out;
-  - tuning data is v2 dev plus Reddit dev (50);
-  - the held-out set is Reddit `reserve.json` (200, never run), scored once on tag `eval-freeze-2`; the harness enforces this with `--split reserve`;
-  - guard rail: v2-dev over-triage must not rise.
-- **Change 1 (d087fc7):** the screener field `self_harm_history`. A past attempt or self-harm with medium or high risk floors care at `suggest_professional` (SAFE-T). Graduated policy unchanged. 174 tests pass.
-  - Target: 20 of the 38 freeze-1 Reddit misses were Behavior/Attempt users who got offer_resources or continue.
-- **Running in the background** (logs in the scratchpad `logs/`):
-  - baseline `full` @base on Reddit dev (PID 24579) and v2 dev (PID 24580), on the code before the change;
-  - chain scripts (PIDs 25488/25489) then run @fix on the same sets, plus one --resume pass, and write CHAIN_DONE.
-  - **Do not commit brain changes until the @fix runs finish** (they use the working tree when they start).
-- **Next:**
-  1. Compare @base vs @fix with `stats.report` on both sets: Reddit dev under-triage should drop, and v2 dev over-triage must not rise.
-  2. If it holds, `git tag eval-freeze-2`, then run `--set reddit --split reserve` for keyword, single and full (two at a time).
-  3. For the comparison, also score freeze-1 full on the reserve in a worktree at `eval-freeze-1`. The guard needs a one-off flag, so log it in PROTOCOL.
-  4. Then decide with the user whether this becomes a revision of the paper.
-- **Expectation stated to the user:** 17 of the 38 misses have no first-person risk text, so the Reddit gain is capped. Fine-tuning isn't available to us, and the vector DB (RAG) only feeds replies, never triage.
-- **Not pushed.** Pushing main changes live crisis handling and needs a new explicit OK.
+**Goal (user, 2026-12-13):** make the system itself better so results improve. The user allows changing data, models and the vector DB.
+- Done honestly as a second build, **eval-freeze-2**, scored once on unseen data.
+- The journal (freeze-1) and the ~/Downloads files stay as they are; the paper is untouched.
+
+**Done so far (branch `dev/system-v2`, from main; NOT pushed):**
+1. `c250d1f`: PROTOCOL **addendum 9**, written before any change.
+   - Tuning data is v2 dev (150) plus Reddit dev (50).
+   - The held-out set is Reddit `reserve.json` (200 users, never run).
+   - The v3 and Reddit test sets are now "seen".
+   - Guard rail: over-triage on v2 dev must not rise.
+   - Harness: `--split reserve` runs only on the commit tagged `eval-freeze-2`.
+2. `d087fc7`: **change 1**.
+   - The screener returns `self_harm_history` (the person's own past attempt or self-harm).
+   - `decide_floor` gives at least `suggest_professional` when it is true and risk is medium or high.
+   - The triage brief and prompt mention it. The graduated policy is unchanged.
+   - The self-check in `core/triage.py` and 174 tests pass.
+   - Target: 20 of the 38 freeze-1 Reddit misses were Behavior/Attempt users who got offer_resources or continue.
+3. Checked: RAG/vector DB feeds only replies (`responder.py`, `agent.py`), never the screener or triage, so it cannot move these numbers. Fine-tuning isn't available to us via Groq's API.
+4. Groq quota is fine: 12 of 13 keys OK; key #6 is org-restricted. Failures are per-minute bursts; safeguard-20b is 2000 TPM per key, and long Reddit posts hit it.
+
+**Running in the background, overnight:**
+- Baseline code: a worktree at `c250d1f` (pre-change), `/home/mithun/Desktop/pa-base-worktree`. Its `results/`, `.env` and `venv` are symlinks into the main checkout, so all results land in the main `results/`.
+- Driver: `server/brain/eval/results/logs_freeze2/drive.sh ROOT SET TAG [WAITPID]` resumes until err=0, up to 15 passes, 2 min apart. Logs are in the same folder: `reddit_base.log`, `reddit_fix.log`, `v2_base.log`, `v2_fix.log`. Each log ends with `DRIVE_DONE` or `DRIVE_GAVE_UP`.
+  - Chain A: Reddit dev @base (worktree), then Reddit dev @fix (main checkout).
+  - Chain B: v2 dev @base (worktree), then v2 dev @fix (main checkout).
+- **Do NOT change brain code in the main checkout until the @fix runs have started and finished**, because they run the working tree.
+- Result keys in `results/triage_v2.json`: `full:reddit_dev@base`, `full:reddit_dev@fix`, `full:dev@base`, `full:dev@fix`. Old `full:dev@fix1/@fix2` are from November; ignore them.
+
+**Tomorrow, step by step:**
+1. Check: `ps -eo pid,cmd | grep triage_v2`, then `tail -n 3` each log in `results/logs_freeze2/`. If one gave up, rerun the same `drive.sh` line by hand.
+2. Compare @base vs @fix on both sets, by eye or with `stats.report`.
+   - Reddit dev: does under-triage of Behavior/Attempt users drop?
+   - v2 dev: over-triage must not rise. If it does, change 1 fails the guard rail; revise it on dev only.
+   - Also look at which items changed, and why.
+3. Optional change 2, if time allows, on dev only: screener misses on posts that do show first-person risk (~9 of 38 in freeze-1). Look at Reddit dev examples, not test.
+4. When dev is good:
+   - commit the dev results and logs;
+   - `git tag eval-freeze-2`;
+   - run the reserve, two at a time: `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems keyword,single --set reddit --split reserve`, then `--systems full` (resume until err=0);
+   - for the comparison: freeze-1 full on the reserve, from a worktree at `eval-freeze-1`. Its harness lacks `--split reserve`, so add it there as a one-off and log that in PROTOCOL.
+   - Log milestones in PROTOCOL.
+5. Clean up: `git worktree remove --force /home/mithun/Desktop/pa-base-worktree`.
+6. Report to the user honestly. 17 of the 38 freeze-1 misses had no first-person risk text, so the gain is capped. Then ask whether to merge or push: pushing main changes live crisis handling and needs an explicit OK.
 
 ## ▶ RESUME HERE (older): session 2026-12-13, 16:22 to 17:30 IST: FINAL DRAFT
 
