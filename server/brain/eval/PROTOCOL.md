@@ -143,6 +143,7 @@ not); repeated runs reported as mean ± sd. Implemented in `stats.py`.
 | 2026-12-11 | 18e7d8a | triage_v2.py --systems single --set v3 --split test (EVAL_PACE=3) | v3 test (299) | none | key single:v3_test; complete, 299/299, 0 errors |
 | 2026-12-11 | 18e7d8a | triage_v2.py --systems full --set v3 --split test (EVAL_PACE=3) | v3 test (299), primary final run | none | key full:v3_test; completed 2026-12-13 with --resume: 299/299, 0 errors, 5 with a degraded turn |
 | 2026-12-13 | 861fead | triage_v2.py --systems full --set v3 --split test --subset --variant <v> (EVAL_PACE=3) | v3 ablation subset (100) | none | keys full:v3_test~subset~<v>, v in no_llm_triage, no_deterministic, no_graduated, mention3; 2026-12-13: no_llm_triage and no_deterministic complete (100/100, 0 errors), no_graduated and mention3 complete (100/100, 0 errors) |
+| 2026-12-13 | 83f1396 (eval-freeze-1 system code) | triage_v2.py --systems full --set v3 --split test --tag @r2 (EVAL_PACE=3) | v3 test repeat 2 | none | key full:v3_test@r2; 59/299 checkpointed, run-to-run SD only |
 
 Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.
 
