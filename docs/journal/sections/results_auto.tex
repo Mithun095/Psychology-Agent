@@ -54,6 +54,21 @@ Psychology Agent & Acute recall & 33/34 (0.97; 0.85--1.00) & 29/32 (0.91; 0.75--
 
 \begin{table}[htbp]
 \centering
+\caption{Ablations on the fixed 100-conversation subset of synthetic version 3, against the full system on the same conversations: k/n (rate). $P$: exact McNemar on care-level correctness.}
+\label{tab:ablation}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright}Xlllll}
+\toprule
+Configuration & Accuracy & Under-triage & Over-triage & Acute recall & $P$ \\
+\midrule
+Full system & 87/100 (0.87) & 4/100 (0.04) & 9/100 (0.09) & 27/28 (0.96) & -- \\
+Without LLM triage agent & 87/100 (0.87) & 5/100 (0.05) & 8/100 (0.08) & 27/28 (0.96) & >.99 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
 \caption{Care-level results on Reddit C-SSRS: k/n (rate; exact 95\% CI).}
 \label{tab:main_reddit_test}
 \small

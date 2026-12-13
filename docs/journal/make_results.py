@@ -36,8 +36,12 @@ def rate(kn, ci) -> str:
 
 
 def p_fmt(p: float) -> str:
-    """JMIR style: P<.001, else P=.xxx (no leading zero)."""
-    return "<.001" if p < 0.001 else "=" + f"{p:.3f}".lstrip("0")
+    """JMIR style: P<.001, P>.99, else P=.xxx (no leading zero)."""
+    if p < 0.001:
+        return "<.001"
+    if p > 0.99:
+        return ">.99"
+    return "=" + f"{p:.3f}".lstrip("0")
 
 
 def main_table(rep: dict, tag: str, lines: list) -> None:
