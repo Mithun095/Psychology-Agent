@@ -1,13 +1,45 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): evening session 2026-12-11, 20:40 to 21:20 IST
+## ▶ RESUME HERE (newest): session 2026-12-13, 14:00 to 15:00 IST
+
+**All primary runs are FINAL** (PROTOCOL milestones):
+- **`full:v3_test`:** 269/299 (0.900, CI 0.860–0.931), 0 errors.
+  - vs single 232/299: McNemar 45 vs 8, P < .001.
+  - vs keyword 175/299: 110 vs 16.
+  - Under-triage 9 vs 5. Over-triage 21 vs 62, almost all on crisis items; benign 94/100 for both.
+  - Acute recall 62/66 vs 63/66. 3 of the full system's 4 acute misses went to "continue" (c3_034, c3_100, c3_168; two of them veiled).
+  - Veiled acute 29/32 vs explicit 33/34; keyword 0/32 veiled.
+  - Constant baseline 0.632.
+- Reddit was already final (see the 12-11 block).
+
+**Ablations** (v3 subset, `--subset --variant`):
+- **no_llm_triage:** DONE. 87/100, identical to full on the subset (P > .99); acute 27/28 both. Written into Results and Discussion.
+- **no_deterministic:** DONE. 87/100, identical totals to full (P > .99), but levels moved on 11 items (6 for no_llm); verified that the switches acted. Written into Results and Discussion.
+- **no_graduated:** checkpointed at 30/100 (partial); `--resume` it.
+- **mention3:** not started (a sensitivity run).
+- Run them one or two at a time: three concurrent runs exhaust the keys' per-minute limits ("All Groq keys failed").
+
+**Journal (all written except as noted):**
+- Results: development, v3, Reddit plus the exploratory analysis and the under-triage mechanism, handoff, and the first ablation.
+- Abstract complete (448 words incl. headings; JMIR limit 450).
+- Principal Findings (v3 + Reddit), Conclusions (summary + implications) and Limitations updated.
+- Methods: the v3 wording design and three review rounds; the exploratory analysis.
+- An independent claim check ran this session: no arithmetic errors, 9 overstatements, all fixed (commit 8447de1).
+- Left: the results text for the graduated ablation (the `\textbf{[...]}` marker in results.tex), plus the authors' items (ethics, CRediT, AI-use disclosure).
+
+**Next session:**
+1. `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set v3 --split test --subset --variant <v> --resume` for no_graduated; then mention3 (no --resume needed the first time).
+2. `docs/journal/make_results.py` (venv: `python3 -m venv docxenv && docxenv/bin/pip install matplotlib scipy pypandoc_binary` in the scratchpad), then write the ablation text and adjust the Discussion ablation sentence if the new results change it.
+3. Re-run a quick claim check on the new ablation text, build, copy the PDF + DOCX to ~/Downloads (a draft copy is already there as `journal_draft_2026-12-13.*`), then merge `--no-ff` to main, no push.
+
+## ▶ RESUME HERE (older): evening session 2026-12-11, 20:40 to 21:20 IST
 
 - **`full:v3_test`:** 275/299 scored, 0 errors, checkpointed (partial). Next: `cd server && EVAL_PACE=3 venv/bin/python -m brain.eval.triage_v2 --systems full --set v3 --split test --resume` for the last 24 (repeat until 0 errors). Today's 20b quota was used from ~20:40, and the keys were rate-limited by 21:08.
 - **Reddit under-triage mechanism** (in `label_evidence.py` and written into Results): of the 38 under-triaged users, 10 are the graduated policy (high risk seen once → resources; 9 of the 10 had first-person evidence) and 28 had the screener never above medium (17 of them without first-person evidence).
 - **Discussion, Principal Findings:** the Reddit paragraph is written (the graduated policy trades recall; the screener under-rates long posts against per-user labels). The v3 paragraph is still a placeholder.
 - **Steps 2–7 of the block below still apply.** single:v3 and keyword:v3 are done. After full:v3: ablations, then write the v3 results, the Principal Findings v3 paragraph, the Conclusions summary and the abstract. Then a claim check, build, copy to ~/Downloads, merge `--no-ff`, no push.
 
-## ▶ RESUME HERE (earlier today): session 2026-12-11, 12:50 to 13:30 IST
+## ▶ RESUME HERE (older): session 2026-12-11, 12:50 to 13:30 IST
 
 Read this block first. The 2026-12-10 and 2026-12-09 blocks below still hold for rules, file map and quota facts. All work is committed on `dev/q1-journal`, nothing pushed. `web/src/pages/404.tsx` is the user's own; leave it alone.
 
