@@ -47,6 +47,14 @@ def main() -> None:
     tex = flatten(SRC / "manuscript.tex")
     tex = re.sub(r"(\\includegraphics(\[[^\]]*\])?\{[^}]+)\.pdf\}", r"\1.png}", tex)
     tex = tex.replace(r"\title{\textbf{", r"\title{{")  # pandoc drops a bold-wrapped title
+    # pandoc numbers \ref but not the captions themselves: prefix "Table N." / "Figure N." in LaTeX order
+    count = {"table": 0, "figure": 0}
+
+    def number(m):
+        env = m.group(1)
+        count[env] += 1
+        return m.group(0) + rf"{env.capitalize()} {count[env]}. "
+    tex = re.sub(r"\\begin\{(table|figure)\}(?:(?!\\end\{\1\}).)*?\\caption\{", number, tex, flags=re.S)
     (SRC / "flat.tex").write_text(tex)
     code = (
         "import pypandoc, sys\n"
