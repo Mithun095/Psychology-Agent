@@ -146,3 +146,7 @@ graphify-out/
 interview-prep.html
 docs/superpowers/specs/2026-09-01-kg-and-rl-feasibility.md
 server/brain/eval/results/gemini_usage.json
+
+# Never commit the hand-carried secrets file or the transfer bundle
+*confidential*.md
+psychology_transfer.zip
