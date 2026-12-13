@@ -32,7 +32,7 @@
 
 **Tomorrow, step by step:**
 1. Check: `ps -eo pid,cmd | grep triage_v2`, then `tail -n 3` each log in `results/logs_freeze2/`. If one gave up, rerun the same `drive.sh` line by hand.
-2. Compare @base vs @fix on both sets, by eye or with `stats.report`.
+2. Compare @base vs @fix on both sets: `cd server && venv/bin/python -m brain.eval.compare_freeze2` (paired accuracy, McNemar, per-label results, every changed item, GUARD RAIL OK/BROKEN).
    - Reddit dev: does under-triage of Behavior/Attempt users drop?
    - v2 dev: over-triage must not rise. If it does, change 1 fails the guard rail; revise it on dev only.
    - Also look at which items changed, and why.
