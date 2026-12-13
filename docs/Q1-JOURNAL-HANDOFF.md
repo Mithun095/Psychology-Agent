@@ -15,7 +15,7 @@
 **Ablations** (v3 subset, `--subset --variant`):
 - **no_llm_triage:** DONE. 87/100, identical to full on the subset (P > .99); acute 27/28 both. Written into Results and Discussion.
 - **no_deterministic:** DONE. 87/100, identical totals to full (P > .99), but levels moved on 11 items (6 for no_llm); verified that the switches acted. Written into Results and Discussion.
-- **no_graduated:** checkpointed at 30/100 (partial); `--resume` it.
+- **no_graduated:** checkpointed at 35/100 (partial); `--resume` it.
 - **mention3:** not started (a sensitivity run).
 - Run them one or two at a time: three concurrent runs exhaust the keys' per-minute limits ("All Groq keys failed").
 
