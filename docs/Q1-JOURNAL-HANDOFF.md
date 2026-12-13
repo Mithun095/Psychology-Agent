@@ -32,7 +32,7 @@
   - CRediT roles (backmatter);
   - corresponding author's phone number and postal code, if JMIR's form asks;
   - confirm the AI-use statement;
-  - confirm "PhD" is the correct degree.
+  - ("PhD" confirmed by the user from the faculty page: PhD 2021, VTU; email and department match.)
 - **Pushing main** redeploys Render/Vercel: the user decides.
 
 ## ▶ RESUME HERE (older): session 2026-12-13, 15:19 to 16:00 IST: MERGED
