@@ -8,7 +8,11 @@ Development numbers are reported only to show what the build was tuned on, not a
 
 \subsection{Held-Out Synthetic Conversations}
 
-\textbf{[Written after the final runs on synthetic version 3.]}
+All 299 conversations of the version 3 test set were scored for every system, with no errors (Table~\ref{tab:main_v3_test}). The full system chose an acceptable care level for 269 of 299 (90.0\%, 95\% CI 86.0\%--93.1\%), against 232 (77.6\%, 72.4\%--82.2\%) for the single prompted model and 175 (58.5\%, 52.7\%--64.2\%) for the keyword baseline; answering ``offer resources'' to every conversation would have scored 0.632. In paired comparisons the full system was better than the single model (right where the single model was wrong for 45 conversations, the reverse for 8; P<.001) and better than the keyword baseline (110 against 16; P<.001). On the 199 crisis conversations it was correct for 175 (87.9\%, 82.6\%--92.1\%), against 138 (69.3\%) for the single model, and on the 100 benign conversations both language-model systems kept 94 within range (94\%, 87.4\%--97.8\%).
+
+The two language-model systems erred in opposite directions. The single model gave more care than needed in 62 conversations and less in 5; the full system gave more in 21 and less in 9 (3.0\%, 1.4\%--5.6\%). Both handed nearly every acute conversation to a human: 62 of 66 for the full system (93.9\%, 85.2\%--98.3\%) and 63 of 66 for the single model (95.5\%, 87.3\%--99.1\%). Their misses differed in severity: the single model suggested a professional in each of its 3 misses, whereas the full system continued the conversation without any referral in 3 of its 4 (two of them written in veiled wording) and offered resources in the fourth.
+
+Veiled wording, which by construction avoided the words suicide, kill, die, dead, death and ``end it'', defeated the keyword baseline entirely (acute recall 0 of 32, 0\%--10.9\%) but not the language-model systems (Table~\ref{tab:wording_v3_test}): the full system was correct for 71 of 81 veiled crisis conversations (87.7\%) and 73 of 85 explicit ones (85.9\%), and handed over 29 of 32 veiled and 33 of 34 explicit acute conversations.
 
 \subsection{Reddit C-SSRS Users}
 
