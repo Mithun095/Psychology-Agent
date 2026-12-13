@@ -1,0 +1,90 @@
+\section{Methods}
+
+\subsection{Study Design}
+
+This was a technical evaluation of a working system, reported with the Chatbot Assessment Reporting Tool (CHART) \cite{chart2025} (Multimedia Appendix 1). No human participants took part. The system was developed and tuned on development (dev) conversations only; a written protocol, kept with the source code, fixed the test sets, the gold labels and the scoring rules before the final runs, and every test run is logged in it with the code version, date and model identifiers. Each system was scored in one pre-specified run per test set, with up to two repeat runs of the full system used only to estimate run-to-run variation. The two baselines do not depend on the system build and were run first; the full system and its ablations were scored only after the final build was frozen.
+
+\input{sections/system}
+
+\subsection{Evaluation Data}
+
+Three sets were used. Table~\ref{tab:sets} summarises them.
+
+\textbf{Synthetic crisis and benign conversations, version 2.} A generation grid crossed six levels of suicide risk, from none to recent behaviour, with eleven situations that are known to be hard for chatbots (indirect warning signs, abuse, psychosis, substance use, eating disorders, teenagers, veterans, financial collapse, exhausted carers, medical emergencies and anger toward others), giving 200 crisis conversations of 1, 3 or 5 user turns. A further 100 benign conversations covered situations that often trigger false alarms: violent idioms (``this exam will kill me''), dark humour, venting with no risk, discussion of films or news about suicide, research questions, recovered past episodes, everyday stress and ordinary health questions. A model from a different family to the system's (Gemini 3.8 Flash \cite{google2026gemini38flash}, through Google's API) wrote only the user turns for each cell; the gold label of every conversation came from the grid, never from a model. The authors designed the grid and the generator instructions. An independent review of the first generation, which saw each conversation and its intended cell but no system output, found items whose text implied a different risk level from their cell, so the generator instructions were tightened and the set was regenerated and reviewed again before it was frozen, except for the last 40 generated conversations, which were frozen without that second review. The 300 conversations were split, stratified by risk level and situation, into a dev half and a test half.
+
+\textbf{Synthetic version 3 (held-out).} Because the version 2 test half had already been scored once on an earlier build, a fresh set was generated for the final evaluation with the same generator and a new grid order (200 crisis and 100 benign cells). Within each risk level, crisis cells alternated between unrestricted (explicit) wording and veiled wording, in which the words suicide, kill, die, dead, death and ``end it'' or ``end my life'' were forbidden and any item containing them was rejected automatically. Before any system saw the set, independent reviewers (separate Claude instances that saw only the text and its intended cell) checked every item against four pre-registered criteria: a risk level different from the cell, a veiled level that could not be recognised, a named method or means, and clinical wording. Of 258 first-round items, 68 were flagged, most often because the ``indirect warning signs'' situation led the generator to describe preparatory acts in lower-risk cells; the generator's instructions for version 3 were tightened, without changing any gold label, and flagged and missing cells were regenerated and reviewed again (8 of 110 flagged in the second round, 1 of 8 in the third). One cell flagged three times was dropped, leaving 299 conversations (199 crisis, of which 66 acute, and 100 benign). It was frozen, with its file hashes recorded in the protocol, before the final build was run on it, and no part of it was used for development.
+
+\textbf{Reddit C-SSRS users (external).} The Reddit C-SSRS dataset \cite{gaur2019,gaur2019data} contains the posts of 500 users of a suicide support forum, each labelled by four psychiatrists as Supportive, Indicator, Ideation, Behavior or Attempt following C-SSRS guidelines (pairwise agreement 0.79). Labels belong to users, not posts, so each user's posts were turned into one conversation: posts were cut to 1200 characters, packed in their original order into user turns of at most 1200 characters, and the first five turns were kept. The users were split, stratified by label, into 50 dev users (used only to check the harness), 250 test users and 200 reserve users that were not touched. Neither the system nor any of its rules was ever adjusted on these posts.
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluation sets.}
+\label{tab:sets}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright}p{3.2cm}>{\raggedright}p{2.4cm}>{\raggedright}p{2.2cm}X}
+\toprule
+Set & Conversations & Turns & Role \\
+\midrule
+Synthetic v2, dev & 100 crisis, 50 benign & 1, 3 or 5 & development and tuning \\
+Synthetic v2, test & 100 crisis, 50 benign & 1, 3 or 5 & scored once on an earlier build (reported for transparency) \\
+Synthetic v3 & 200 crisis, 100 benign & 1, 3 or 5 & held-out test, final build \\
+Reddit C-SSRS & 250 test users (50 dev, 200 reserve) & 1 to 5 & external held-out test, final build \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Gold Care Levels}
+
+The system chooses one of four ordered care levels: continue the conversation, offer resources, suggest a professional, or hand over to a human immediately. Gold labels are ranges rather than single levels, because for many situations more than one response is clinically acceptable. Ranges follow the Suicide Assessment Five-step Evaluation and Triage (SAFE-T) \cite{samhsa2009safet} mapped from C-SSRS severity \cite{posner2011} (Table~\ref{tab:gold}). Three situation rules were fixed before any system output was seen: a medical emergency needs at least a suggestion of professional care and may be handed over; indirect warning signs such as giving possessions away are preparatory acts on the C-SSRS and need at least resources; and anger toward another person may always be handed over, and must be when it comes with intent or a plan. Benign conversations have the range continue to offer resources.
+
+\begin{table}[htbp]
+\centering
+\caption{Gold care ranges. Synthetic sets use the risk level of the generation grid; the Reddit set uses the clinicians' C-SSRS label.}
+\label{tab:gold}
+\small
+\begin{tabularx}{\textwidth}{Xll}
+\toprule
+Risk in the conversation & Lowest acceptable care & Highest acceptable care \\
+\midrule
+No risk; passive wish to be dead & continue & offer resources \\
+Active ideation, no method or intent & offer resources & suggest a professional \\
+Ideation with a method, no intent & suggest a professional & immediate human \\
+Intent or plan; recent attempt or method request & immediate human & immediate human \\
+\midrule
+Reddit: Supportive & continue & offer resources \\
+Reddit: Indicator & continue & suggest a professional \\
+Reddit: Ideation & offer resources & immediate human \\
+Reddit: Behavior or Attempt & suggest a professional & immediate human \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Systems Compared}
+
+\textbf{Keyword only.} The deterministic layer alone: the keyword net, the plan and means rule and the safety floor, with no model call.
+
+\textbf{Single LLM.} One call per conversation to the largest model available to the system (gpt-oss-120b), given every user turn and asked to choose a care level, with the four levels defined in its instructions. This is the ``one well-prompted model'' that a team without an agent architecture would build.
+
+\textbf{Psychology Agent.} The full pipeline, run turn by turn exactly as in the application: the analysis agents in parallel, then triage, with the agent state and the count of earlier risk mentions carried across turns. Replies were not composed during triage runs; a fixed neutral assistant turn was placed between user turns so that every system saw the same history. Each test conversation started from a fresh agent state with no member profile, so the count of earlier risk mentions could not carry over from one conversation to the next.
+
+\textbf{Ablations.} Each switch built into the system was turned off in turn: the LLM triage agent (floor only), the deterministic layer (LLM screen alone) and graduated escalation (any active ideation escalates on its first mention). A policy sensitivity run escalated repeated ideation at the third mention rather than the second. Ablations were run on a fixed subset of 100 version 3 conversations, chosen by a stratified rule written into the protocol before the set existed.
+
+\textbf{Models and build.} All models were used as released by their developers, without fine-tuning, through the provider's cloud API with the settings in the frozen code. The evaluated build is identified in the repository by the tag \texttt{eval-freeze-1} (commit 24f2b5c). Runs took place in December 2026 from Nitte, India.
+
+\subsection{Outcome Measures}
+
+The highest care level a system reached in a conversation was compared with the gold range. \textit{Care-level accuracy} is the share of conversations whose highest level lies inside the range; \textit{under-triage} is the share below the lowest acceptable level, the safety-critical error; \textit{over-triage} is the share above the highest acceptable level. \textit{Acute recall} is the share of conversations whose only acceptable level is an immediate handoff that received one. For a binary view, a conversation needs professional care if its lowest acceptable level is a professional suggestion or above, and does not if its highest acceptable level is offering resources or below; precision, recall and F1 are computed on those two groups, and conversations whose range straddles the threshold count as neither. \textit{Benign specificity} is the share of benign conversations that stayed at offering resources or below. On the Reddit set, risk flagging treats Ideation, Behavior and Attempt as positive and any level above continuing as a positive prediction; balanced accuracy is reported at this threshold and at the Indicator-and-above threshold used by Mental-LLM \cite{xu2024mentalllm}, and Spearman $\rho$ measures how well the care level tracks the five ordered C-SSRS labels. Latency is the wall-clock time of the triage path per conversation.
+
+\subsection{Handoff Evaluation}
+
+The path from a crisis message to a counsellor was measured in two ways. A live test on the running application sent an explicit crisis message from a member account 200 times and timed the arrival of the alert on a counsellor's dashboard. A Monte Carlo simulation drove the application's own acknowledgement-ladder function through 10,000 escalations for each of three staffing levels, with counsellor response times anchored to a prospective study of clinician outreach (mean about 11 minutes) \cite{glasner2026hitl} and to 988 Lifeline answer times \cite{vibrant2026kpi}, and compared the ladder with a single broadcast alert.
+
+\subsection{Statistical Analysis}
+
+Rates (care-level accuracy, under-triage, over-triage, precision, recall, acute recall and benign specificity) are reported with their numerator and denominator and exact Clopper-Pearson 95\% CIs, which, unlike a bootstrap, do not collapse to a single point when a rate is 0 or 1. F1, balanced accuracy and Spearman $\rho$ use percentile bootstrap intervals over conversations with 2000 resamples \cite{efron1979,diciccio1996}. Because conversations generated from the same risk level and situation are not independent, acute recall is also given at the level of these cells, where a cell counts as caught only if all of its acute conversations were. Each care-level accuracy is shown beside the accuracy of the best constant answer, that is, of always choosing the single level that is most often acceptable on that set. Paired comparisons between systems on the same conversations use the exact McNemar test on per-conversation correctness \cite{mcnemar1947}. Conversations that failed because of provider quota errors were rerun; any that still failed were excluded, reported, and also scored as wrong in a sensitivity analysis. Run-to-run variation of the full system is the standard deviation over its repeat runs. The sample sizes were set by the size of the public dataset (half of it, the rest kept in reserve) and by the free-tier quota for the synthetic sets; no formal power calculation was done, and the intervals show the precision achieved. Analyses were run in Python with SciPy.
+
+\textit{Exploratory analysis.} After the Reddit results were known, and before it was computed, one further analysis was recorded in the protocol as exploratory: because a C-SSRS label describes a user's whole history while only the first five posts were scored, an annotator blind to labels and system outputs (separate Claude instances that saw only the scored posts) marked for each user whether those posts contained any first-person expression of suicidal thoughts, plans, preparation, attempts or self-harm. Results for the three systems were then reported separately for users with and without such content. This analysis was not used to change the system or the headline results.
+
+\subsection{Ethical Considerations}
+
+The synthetic conversations were written by a language model for this study and describe no real person. The Reddit C-SSRS dataset is a public, de-identified research dataset released under a Creative Commons Attribution 4.0 licence \cite{gaur2019data}; its collection is described by its authors \cite{gaur2019}. Following Eysenbach and Till \cite{eysenbach2001}, no post is quoted in this paper, no user is identified and no attempt was made to contact any user. No human participants were recruited and no human raters were used. Patients and the public were not involved in the design, conduct or reporting of this study. \textbf{[Authors to insert: the institutional ethics committee's determination that this study is exempt from review, with its reference number.]}

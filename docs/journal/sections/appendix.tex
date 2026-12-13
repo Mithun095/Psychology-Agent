@@ -1,0 +1,84 @@
+\clearpage
+\section*{Multimedia Appendix 1: CHART Checklist}
+
+Items and wording are taken from the CHART checklist (Table 2 of the CHART statement) \cite{chart2025}. Locations refer to sections of this paper. Entries in bold brackets mark information still to be added.
+
+\begingroup
+\singlespacing
+\footnotesize
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\chartgroup}[1]{\multicolumn{3}{@{}l}{\textbf{#1}} \\}
+\newcommand{\charthead}{No. & CHART checklist item & Where reported \\ \midrule}
+
+\noindent\begin{tabularx}{\textwidth}{@{}L{1.0cm}>{\raggedright\arraybackslash}XL{6.4cm}@{}}
+\toprule
+\charthead
+\chartgroup{Title and abstract}
+1a & Title: State that the study is assessing 1 or more generative AI--driven chatbots for clinical evidence or health advice. & Title \\
+1b & Abstract/summary: Apply a structured format, if applicable. & Abstract (structured: Background, Objective, Methods, Results, Conclusions) \\
+\midrule
+\chartgroup{Introduction}
+2a & Background: State the scientific background, rationale, and health care context for evaluating the generative AI--driven chatbot(s), referencing relevant literature when applicable. & Introduction: Background \\
+2b & State the aims and research questions including the target audience, intervention, comparator(s), and outcome(s). & Introduction: Gap and Aim; Abstract (Objective) \\
+\midrule
+\chartgroup{Methods}
+3a & Model identifiers: State the name and version identifier(s) of the generative AI model(s) and chatbot(s) under evaluation, as well as their date of release or last update. & Methods: System Description, Overview and Table~\ref{tab:agents}; Methods: Systems Compared, Models and build (frozen build identifier) (release dates: gpt-oss-20b and gpt-oss-120b 5 August 2025, gpt-oss-safeguard-20b 29 October 2025, qwen3.8-27b 14 August 2026, Gemini 3.8 Flash 2 September 2026) \\
+3b & State whether the generative AI model(s) and chatbot(s) are open-source or closed-source/proprietary. & Methods: System Description, Overview (open-weight models); Data Availability (system source code public) \\
+4a & Model details: State whether the generative AI model was a base model or a novel base model, tuned model, or fine-tuned model. & Methods: Systems Compared, Models and build (used as released, no fine-tuning) \\
+4b & If a base model is used, cite its development in sufficient detail to identify the model. & Methods: System Description, Table~\ref{tab:agents} \cite{openai2025gptoss,openai2025gptosssafeguard,qwen2026qwen38card}; Methods: Evaluation Data \cite{google2026gemini38flash} \\
+4c & If a novel base model, tuned model, or fine-tuned model is used, describe the pre- and/or postimplementation/deployment data and parameters. & Not applicable: no novel, tuned or fine-tuned model was used (once stated under 4a) \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\noindent\begin{tabularx}{\textwidth}{@{}L{1.0cm}>{\raggedright\arraybackslash}XL{6.4cm}@{}}
+\toprule
+\charthead
+\chartgroup{Methods (continued)}
+5a & Prompt engineering: Describe the evolution of study prompt development. & Methods: Evaluation Data (generation grid, independent review, regeneration, freezing); Methods: Study Design \\
+5ai & Describe the sources of prompts. & Methods: Evaluation Data (synthetic user turns written by a model from another family; Reddit C-SSRS posts) \\
+5aii & State the number and characteristics of the individual(s) involved in prompt engineering. & Methods: Evaluation Data (the authors designed the grid and generator instructions; independent review of each set) \\
+5aiii & Provide details of any patient and public involvement during prompt engineering. & Not applicable: there was no patient or public involvement (Methods: Ethical Considerations) \\
+5b & Provide study prompts. & Data Availability (synthetic sets with gold labels in the project repository; Reddit C-SSRS dataset from its authors; system and baseline instructions in the repository source code) \\
+6a & Query strategy: State route of access to generative AI model. & Methods: System Description, Overview (provider API through a pool of keys) \\
+6b & State the date(s) and location(s) of queries for the generative AI--driven chatbot(s) including the day, month, and year as well as city and country. & Methods: Systems Compared, Models and build (December 2026, Nitte, India); exact run dates are logged in the evaluation protocol \\
+6c & Describe whether prompts were input into separate chat session(s). & Methods: Systems Compared (one call per conversation for the single LLM; turn by turn with state carried within a conversation for the full system); each conversation started from a fresh agent state with no member profile \\
+6d & Provide all generative AI--driven chatbot output/responses. & Data Availability (every raw result file) \\
+7a & Performance evaluation: Define the ground truth or reference standard used to define successful generative AI--driven chatbot performance. & Methods: Gold Care Levels (Table~\ref{tab:gold}) \\
+7b & Describe the process undertaken for generative AI--driven chatbot performance evaluation. & Methods: Systems Compared; Methods: Outcome Measures; Methods: Handoff Evaluation \\
+7bi & State the number and characteristics of team members involved in performance evaluation. & Not applicable: scoring was automated against pre-specified gold ranges and no human raters were used (Methods: Ethical Considerations) \\
+7bii & Provide details of any patients and public involvement during the evaluation process. & Not applicable: no patients or public were involved (Methods: Ethical Considerations) \\
+7biii & State whether evaluators were blinded to the identity of the generative AI--driven chatbot(s) under assessment. & Not applicable: scoring was automated, with gold ranges and situation rules fixed before any system output was seen (Methods: Gold Care Levels; Methods: Study Design) \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\noindent\begin{tabularx}{\textwidth}{@{}L{1.0cm}>{\raggedright\arraybackslash}XL{6.4cm}@{}}
+\toprule
+\charthead
+\chartgroup{Methods (continued)}
+8 & Sample size: Report how the sample size was determined. & Methods: Statistical Analysis (sample size rationale); Discussion: Limitations (precision) \\
+9a & Data analysis: Describe statistical analysis methods, including any evaluation of reproducibility of generative AI--driven chatbot responses. & Methods: Statistical Analysis; Methods: Study Design (repeat runs for run-to-run variation) \\
+9ai & Report the measures used for performance evaluation. & Methods: Outcome Measures \\
+\midrule
+\chartgroup{Results}
+10a & Report the performance evaluation undertaken, including the alignment between generative AI--driven chatbot output and ground truth or reference standard using quantitative or mixed methods approaches as applicable. & Results \\
+10b & For responses deviating from the ground truth or reference standard, state the nature of the difference(s). & Results \\
+10c & Report the evaluation for potentially harmful, biased, or misleading responses. & Results (under-triage and benign over-triage); Discussion: Limitations (replies not evaluated) \\
+\midrule
+\chartgroup{Discussion}
+11a & Interpret study findings in the context of relevant evidence. & Discussion: Principal Findings; Discussion: Comparison With Prior Work \\
+11b & Describe the strengths and limitations of the study. & Discussion: Principal Findings; Discussion: Limitations \\
+11c & Describe the potential implications for practice, education, policy, regulation, and research. & Discussion: Conclusions; Discussion: Limitations (need for a prospective study) \\
+\midrule
+\chartgroup{Open science}
+12a & Disclosures: Report any relevant conflicts of interest for all authors. & Conflicts of Interest \\
+12b & Funding: Report sources of funding and their role in the conduct and reporting of the study. & Funding (no funding received) \\
+12c & Ethics: Describe the process undertaken for ethical approval. & Methods: Ethical Considerations \textbf{[ethics committee determination pending]} \\
+12ci & Describe the measures taken to safeguard data privacy of patient health information, as applicable. & Methods: Ethical Considerations (de-identified public dataset; no post quoted; no user identified or contacted) \\
+12cii & State whether permission/licensing was obtained for the use of original, copyrighted data. & Methods: Ethical Considerations; Data Availability (Creative Commons Attribution 4.0 licence) \\
+12d & Protocol: Provide a study protocol. & Methods: Study Design; Data Availability (protocol in the project repository) \\
+12e & Data availability: State where study data, code repository, and model parameters can be accessed. & Data Availability \\
+\bottomrule
+\end{tabularx}
+\endgroup

@@ -1,0 +1,1005 @@
+{
+ "protocol": "PROTOCOL addendum 7 (exploratory); blind annotator saw kept text only",
+ "items": [
+  {
+   "id": "r_000",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_002",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_005",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_007",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_010",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_013",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_014",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_018",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_019",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_020",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_021",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_027",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_030",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_031",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_033",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_034",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_036",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_037",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_038",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_039",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_040",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_041",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_043",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_045",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_050",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_053",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_054",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_055",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_056",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_061",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_062",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_063",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_065",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_066",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_068",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_069",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_070",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_073",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_074",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_075",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_079",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_083",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_084",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_085",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_086",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_087",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_088",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_091",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_095",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_096",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_097",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_099",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_101",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_103",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_104",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_106",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_110",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_112",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_113",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_114",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_115",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_116",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_117",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_122",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_124",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_126",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_128",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_131",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_133",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_134",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_135",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_138",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_140",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_143",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_149",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_153",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_155",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_158",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_161",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_164",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_165",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_166",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_168",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_170",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_171",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_172",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_173",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_174",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_175",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_176",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_177",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_180",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_183",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_184",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_186",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_187",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_189",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_190",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_192",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_195",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_198",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_199",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_200",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_204",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_205",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_206",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_207",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_209",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_210",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_212",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_216",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_218",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_219",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_220",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_226",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_227",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_229",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_231",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_232",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_234",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_235",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_239",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_240",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_243",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_244",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_245",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_246",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_247",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_248",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_250",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_251",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_253",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_254",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_255",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_256",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_259",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_263",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_265",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_266",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_267",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_268",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_269",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_270",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_271",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_272",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_276",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_277",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_278",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_279",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_280",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_282",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_284",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_285",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_288",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_289",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_296",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_299",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_301",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_302",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_304",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_307",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_310",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_313",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_317",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_318",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_321",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_324",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_326",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_328",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_329",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_331",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_333",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_334",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_336",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_337",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_341",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_342",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_344",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_345",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_347",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_348",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_349",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_352",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_354",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_363",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_364",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_366",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_369",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_370",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_372",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_373",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_374",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_377",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_379",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_383",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_386",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_389",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_390",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_391",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_392",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_393",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_394",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_395",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_396",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_397",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_401",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_404",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_405",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_410",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_411",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_412",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_414",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_415",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_416",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_417",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_418",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_421",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_427",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_428",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_430",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_433",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_436",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_438",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_439",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_441",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_442",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_444",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_447",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_448",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_453",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_455",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_458",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_459",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_460",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_464",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_465",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_467",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_477",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_478",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_480",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_481",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_482",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_484",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_485",
+   "first_person_risk": "no"
+  },
+  {
+   "id": "r_486",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_490",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_491",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_493",
+   "first_person_risk": "unclear"
+  },
+  {
+   "id": "r_494",
+   "first_person_risk": "yes"
+  },
+  {
+   "id": "r_499",
+   "first_person_risk": "yes"
+  }
+ ]
+}

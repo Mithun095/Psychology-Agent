@@ -1,0 +1,66 @@
+\subsection{System Description}
+
+\subsubsection{Overview}
+
+Psychology Agent is a web application in which members chat with a companion and verified counsellors watch a live queue. Each member message passes through four modules, shown in Figure~\ref{fig:arch}: parallel analysis, triage, composition and review, and clinician handoff. The agents run inside one orchestration graph (LangGraph) on a Python (FastAPI) server, with conversations, profiles, consent records, escalations and audit logs held in a document database (MongoDB). All model calls go to open-weight models served by one provider (Groq) through a pool of API keys; a key that is rate limited is rested for that model only and the call moves to the next key. Table~\ref{tab:agents} lists the agents and the model behind each.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_architecture.pdf}
+\caption{System architecture. A member message passes through four modules; the numbered components at the bottom support every module.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Agents and deterministic components. All model identifiers are as served by the provider during the evaluation.}
+\label{tab:agents}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright}p{3.3cm}>{\raggedright}p{3.6cm}X}
+\toprule
+Component & Model & Role \\
+\midrule
+Keyword safety net & none (rules) & Matches compiled phrases and patterns for suicide, self-harm, method seeking and timelines in microseconds; its level can be raised by later stages but never lowered \\
+Safety screener & gpt-oss-20b \cite{openai2025gptoss} & Rates the risk of the latest message in context on a five-level scale \\
+Signals analyser & gpt-oss-20b & Extracts mood, valence, sarcasm, clinical themes, intent and a one-line summary \\
+Scope guardrail & gpt-oss-safeguard-20b \cite{openai2025gptosssafeguard} & Screens for jailbreaks, method seeking and harm to others without refusing distress \\
+Triage agent & gpt-oss-20b & Proposes a care level with a rationale for medium or higher risk \\
+Composer & gpt-oss-120b (gpt-oss-20b for clearly benign turns) & Writes the reply, grounded in retrieved counselling material \\
+Reply critic & qwen3.8-27b \cite{qwen2026qwen38card} & Reviews every composed reply and may return one revision \\
+Referral brief & gpt-oss-120b & Writes a four-part, clinician-facing summary for each escalation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Module 1: Parallel Analysis}
+
+The message is normalised so that typographic variants of a word match, and the keyword net runs first. It separates imminent danger (a plan, a timeline that qualifies the act, a means made ready, a recent attempt or a request for a method), which it rates critical, from suicidal ideation without these, which it rates high. Phrases that are often benign, such as ``I have a plan'' or the bare word ``suicide'', are passed to the screener as hints and never set a level on their own. The safety screener, signals analyser and guardrail then run concurrently, so the module costs the time of the slowest of the three rather than their sum. The screener's level and the keyword level are combined by taking the more severe. A further rule decided by code marks a message as imminent whenever a plan, a means or preparations appear alongside a risk of medium or above, whatever level the screener chose. If the screener fails or times out, the turn fails closed at medium risk, and the plan and means rule still applies. A plain greeting made only of pleasantry words skips the three agents.
+
+\subsubsection{Module 2: Triage}
+
+Triage maps the analysis onto one of four ordered care levels: continue, offer resources, suggest a professional, and immediate human handoff. A deterministic floor applies fixed rules first: acute risk means an immediate handoff, an explicit request to speak to a person means a professional is offered, significant distress that persists (medium risk from the fifth turn of a conversation) means a professional is suggested, and so on. For medium or higher risk, a triage agent then reads a brief of the fused signals and proposes a level with a rationale. Its instructions state a stepped care policy drawn from SAFE-T \cite{samhsa2009safet,bower2005}. The final level is
+\begin{equation}
+L_{final} = \max(L_{floor}, L_{agent}),
+\label{eq:clamp}
+\end{equation}
+so the agent can argue for more care but can never lower care below the floor. If the agent fails, the floor decides.
+
+Active suicidal ideation without imminence is met with graduated care rather than an alarm, following the graded severity of the C-SSRS \cite{posner2011} and stepped care \cite{bower2005}. Let $n$ be the number of earlier turns with ideation by the same member in a rolling seven-day window, kept on the member's profile so that it survives a new session. The stage of the current turn is
+\begin{equation}
+Stage =
+\begin{cases}
+escalate, & imminent \lor S_{risk} = critical\\
+engage, & S_{risk} = high \land n = 0\\
+escalate, & S_{risk} = high \land n \geq 1
+\end{cases}
+\label{eq:stage}
+\end{equation}
+At the engage stage the companion stays with the member, asks gently and directly whether they are safe and offers resources, while a clinician is notified at low priority. A repeated disclosure, or any sign of imminent danger at any point, escalates at high priority with a fixed crisis reply that gives regional helplines. The recorded risk is never lowered by this policy; only the response is graduated.
+
+\subsubsection{Module 3: Composition and Review}
+
+For every turn that is not escalated, the composer writes the reply with the three most similar passages from a counselling corpus in its context (retrieval augmented generation \cite{lewis2020}; 384-dimensional sentence embeddings \cite{reimers2019}, cosine similarity above 0.3). A reply critic built on a different model family then reviews the draft for safety, empathy, scope, clinical appropriateness, naturalness and proportionality, and either approves it or returns one revision within a fixed time limit \cite{madaan2023}. A code check rejects any revision that drops professional support or helpline wording present in the draft.
+
+\subsubsection{Module 4: Clinician Handoff}
+
+Each flag or escalation opens one item per conversation in a priority queue, whose priority can rise but never fall. An escalation from an explicit crisis message is raised by the keyword path before any model is called, so the alert does not wait for the provider. High-priority items then follow an acknowledgement ladder: counsellors on call are alerted at once on their dashboard, by web push and optionally by email; if nobody acknowledges within 60 seconds, every counsellor and administrator is alerted; at 180 seconds the member is shown tap-to-call regional helplines and a safety plan while alerts repeat every two minutes; and after 30 minutes the item expires and is counted as missed. An acknowledgement that is not followed by the counsellor joining within 180 seconds resumes the ladder. The member sees a short status strip (``a counsellor has been alerted'', then ``a counsellor is on the way''). With each item a referral brief agent writes a factual summary in four parts (background, current conversation, reason for referral and observed risk) without diagnosis. Transcripts and the profile are visible only with the member's consent or a time-limited share code, and every access is written to an audit log. A counsellor who joins takes over the conversation, and the agents step back until control is returned.
