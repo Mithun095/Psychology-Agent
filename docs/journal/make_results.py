@@ -36,12 +36,12 @@ def rate(kn, ci) -> str:
 
 
 def p_fmt(p: float) -> str:
-    """JMIR style: P<.001, P>.99, else P=.xxx (no leading zero)."""
+    """JMIR style: P<.001, P>.99, P=.xx from .10, else P=.xxx (no leading zero)."""
     if p < 0.001:
         return "<.001"
     if p > 0.99:
         return ">.99"
-    return "=" + f"{p:.3f}".lstrip("0")
+    return "=" + (f"{p:.2f}" if p >= 0.1 else f"{p:.3f}").lstrip("0")
 
 
 def main_table(rep: dict, tag: str, lines: list) -> None:
@@ -155,7 +155,7 @@ def handoff_table(lines: list) -> None:
               rf"{a['p90'] * 1000:.0f} ms, p99 {a['p99'] * 1000:.0f} ms (member status strip p50 {m['p50'] * 1000:.0f} ms). "
               r"Bottom, computer simulation (10,000 simulated escalations per row) in which counsellor response times are modelled on "
               r"published crisis-line answer times or clinician outreach times, not observed: no contact = the model predicts no counsellor "
-              r"and no helpline within 30 minutes; p50 and p90 = predicted time to first human contact; helplines first = share of "
+              r"and no helpline within 30 minutes; p50 and p90 = predicted time to first human contact (a counsellor or, with the helpline policy, a helpline worker); helplines first = share of "
               r"escalations in which the member is shown helplines before a counsellor responds. A dash means the value does not apply: "
               r"only the helpline policy shows helplines, and with it every member has a route to help by design.}",
               r"\label{tab:handoff}", r"\small", r"\begin{tabularx}{\textwidth}{>{\raggedright}X>{\raggedright}p{3.1cm}>{\raggedleft}p{1.7cm}rr>{\raggedleft\arraybackslash}p{1.7cm}}", r"\toprule",
@@ -288,6 +288,7 @@ def main() -> None:
         wording_table(rep, t, lines)
         if t.startswith("reddit"):
             reddit_table(rep, t, lines)
+    for t in tags:  # ablations after both result sets, the order the text cites them
         ablation_table(rep, saved, t, lines)
     handoff_table(lines)
     figs = []

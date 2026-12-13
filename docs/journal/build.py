@@ -56,10 +56,13 @@ def main() -> None:
         return m.group(0) + rf"{env.capitalize()} {count[env]}. "
     tex = re.sub(r"\\begin\{(table|figure)\}(?:(?!\\end\{\1\}).)*?\\caption\{", number, tex, flags=re.S)
     (SRC / "flat.tex").write_text(tex)
+    # citeproc prints BibTeX "and others" as the word "others": give it a literal "et al." name instead
+    bib = (SRC / "references.bib").read_text()
+    (SRC / "references_docx.bib").write_text(re.sub(r"\s+and\s+others\s*\}", " and {et al.}}", bib))
     code = (
         "import pypandoc, sys\n"
         "pypandoc.convert_file('flat.tex', 'docx', outputfile=sys.argv[1], extra_args=["
-        "'--citeproc', '--bibliography=references.bib', '--csl=jmir.csl', '--resource-path=.',"
+        "'--citeproc', '--bibliography=references_docx.bib', '--csl=jmir.csl', '--resource-path=.',"
         "'--number-sections=false', '--metadata=link-citations:false'])\n")
     subprocess.run([py, "-c", code, str(OUT / "journal.docx")], cwd=SRC, check=True)
     print(f"built {OUT / 'journal.pdf'} and {OUT / 'journal.docx'}")
