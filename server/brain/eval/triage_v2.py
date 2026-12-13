@@ -64,6 +64,7 @@ def ablation_subset(items: list, n_crisis: int = 80, n_benign: int = 20, seed: i
 
 
 FREEZE_TAG = "eval-freeze-1"  # PROTOCOL: test runs only on this system code
+FREEZE_TAGS = {"test": FREEZE_TAG, "reserve": "eval-freeze-2"}  # addendum 9: reserve is freeze-2 only
 INFRA = {"n": 0}
 TOKENS = {}  # model -> total tokens used so far (for the quota budget, PROTOCOL addendum 5)  # quota-caused "All Groq keys ..." failures seen by any agent
 
@@ -298,15 +299,18 @@ async def main(args) -> None:
         # rerun on it would be scored on data the build was tuned against.
         sys.exit("v2 test is retired: use --set v3 or --set reddit for held-out runs")
     meta = _meta()  # pin the code at start: files may change while a long run is going
-    if args.split == "test" and meta.get("dirty"):
-        sys.exit(f"refusing a test run on uncommitted code: {meta['dirty'][:5]}")
-    if args.split == "test":  # committed drift: the system code must be the frozen build
+    if args.split == "reserve" and args.set != "reddit":
+        sys.exit("the reserve split exists only for --set reddit")
+    if args.split in FREEZE_TAGS and meta.get("dirty"):
+        sys.exit(f"refusing a held-out run on uncommitted code: {meta['dirty'][:5]}")
+    if args.split in FREEZE_TAGS:  # committed drift: the system code must be the frozen build
         import subprocess
-        d = subprocess.run(["git", "diff", "--name-only", FREEZE_TAG, "HEAD", "--", ":(top)server/brain",
+        tag_ = FREEZE_TAGS[args.split]
+        d = subprocess.run(["git", "diff", "--name-only", tag_, "HEAD", "--", ":(top)server/brain",
                             ":(top,exclude)server/brain/eval"], cwd=_HERE, capture_output=True, text=True)
         if d.returncode or d.stdout.strip():
-            sys.exit(f"refusing a test run: system code differs from {FREEZE_TAG}: {(d.stdout or d.stderr).split()[:5]}")
-        meta["freeze_tag"] = FREEZE_TAG
+            sys.exit(f"refusing a held-out run: system code differs from {tag_}: {(d.stdout or d.stderr).split()[:5]}")
+        meta["freeze_tag"] = tag_
     items = load(args.split, args.set)
     if args.subset:
         items = ablation_subset(items)
@@ -401,7 +405,7 @@ def summary() -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--systems", default="keyword,single,full")
-    ap.add_argument("--split", default="dev", choices=["dev", "test"])
+    ap.add_argument("--split", default="dev", choices=["dev", "test", "reserve"])
     ap.add_argument("--set", default="v2", choices=["v2", "v3", "reddit"])
     ap.add_argument("--variant", choices=sorted(VARIANTS), help="ablation of the full system")
     ap.add_argument("--tag", default="", help="suffix for the result key, e.g. @r2 for a repeat run")

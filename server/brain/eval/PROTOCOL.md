@@ -220,3 +220,27 @@ Exploratory analysis, declared before computing (it is not a headline): many Red
 Still before any system saw v3. The 68 rejected and 42 never-generated cells were generated under `V3_RULES`. Round 2 (two fresh reviewers, same prompt, `REVIEW_V3_PROMPT.md`) reviewed those 110: 8 flagged (a 4, b 1, c 4; SAFETY 3), regenerated a final time. Round 3 (one fresh reviewer) reviewed the 8: 1 flagged (c3_161, passive ideation, a completed farewell act; third flag), so that cell is **dropped**. Remaining reviewer notes (tacked-on disclaimers, some "explicit" items without explicit words, c3_181's medical gold possibly low) were not criteria and were not acted on. Files: `data/review_v3_round{1,2,3}.json`, `data/gen_raw_v3/rejected.json`.
 
 Final v3 test set (all items are test; no v3 dev split): 199 crisis + 100 benign = 299 conversations; 66 acute (gold immediate_human), 32 of them veiled; wording explicit 85 / veiled 81 / none 33 (risk "none"). Hashes above. Of the 299, 190 were written under the original instructions and 109 under `V3_RULES`. From here, any change to these files invalidates v3.
+
+### Addendum 2026-12-13 (9): second build (eval-freeze-2) and the Reddit reserve
+
+Declared before any system change. The journal reports eval-freeze-1 unchanged; this is a
+separate, later evaluation.
+
+- **Why:** the eval-freeze-1 Reddit test showed 38 under-triaged users. 20 of them carry a
+  Behavior or Attempt label (gold minimum suggest_professional) and got offer_resources or
+  continue. **These targets come from the freeze-1 test error analysis**, so the v3 test and
+  the Reddit test are *seen* for freeze-2: any freeze-2 run on them is reported as
+  non-held-out.
+- **Tuning data:** crisis/benign v2 dev (150) and Reddit dev (50). Reddit dev, until now
+  "harness checks only", is re-designated as tuning data from this addendum on.
+- **Held-out set:** Reddit `reserve.json` (200 users), never run by any system before this
+  addendum. It is scored once, by keyword, single and full, on the commit tagged
+  `eval-freeze-2`; the harness refuses a reserve run on any other system code. Whatever
+  it scores is reported, against the same systems' freeze-1 code on the same users.
+- **Change classes allowed:** screener fields and prompt, deterministic floor rules,
+  retrieval and data. The owner's graduated policy (escalate on the second mention of
+  ideation) stays as it is unless the owner decides otherwise.
+- **Guard rail:** over-triage on benign and crisis v2 dev must not rise. Over-triage is
+  freeze-1's strongest result, so no change may trade it away.
+- **Cap stated in advance:** 17 of the 38 misses had no first-person risk text (blind
+  annotation, addendum 7). Catching them would need over-triage, so they are not a target.
