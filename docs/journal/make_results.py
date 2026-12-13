@@ -36,12 +36,12 @@ def rate(kn, ci) -> str:
 
 
 def p_fmt(p: float) -> str:
-    """JMIR style: P<.001, P>.99, else P=.xxx (no leading zero)."""
+    """JMIR style: P<.001, P>.99, P=.xx from .10, else P=.xxx (no leading zero)."""
     if p < 0.001:
         return "<.001"
     if p > 0.99:
         return ">.99"
-    return "=" + f"{p:.3f}".lstrip("0")
+    return "=" + (f"{p:.2f}" if p >= 0.1 else f"{p:.3f}").lstrip("0")
 
 
 def main_table(rep: dict, tag: str, lines: list) -> None:
@@ -149,23 +149,29 @@ def handoff_table(lines: list) -> None:
     sim = json.loads((res / "handoff_sim.json").read_text())
     a, m = live["summary"]["alert_s"], live["summary"]["member_s"]
     lines += [r"\begin{table}[htbp]", r"\centering",
-              rf"\caption{{Handoff. Top: live test, {live['ok']}/{live['trials']} explicit crisis messages raised an alert; "
-              rf"time from message to alert on the counsellor dashboard p50 {a['p50'] * 1000:.0f} ms, p90 "
+              rf"\caption{{Handoff. The system has not been deployed and no counsellor took part. Top, live software test: "
+              rf"one explicit crisis message was sent {live['trials']} times to the running application and all {live['ok']} raised an alert; "
+              rf"time from message to the alert appearing on a counsellor dashboard opened in a test account: p50 {a['p50'] * 1000:.0f} ms, p90 "
               rf"{a['p90'] * 1000:.0f} ms, p99 {a['p99'] * 1000:.0f} ms (member status strip p50 {m['p50'] * 1000:.0f} ms). "
-              r"Bottom: simulation, 10,000 escalations per row; p50 and p90: time to first human contact; missed = no counsellor within 30 minutes; "
-              r"helpline first = the member was shown helplines before a counsellor acknowledged.}",
-              r"\label{tab:handoff}", r"\small", r"\begin{tabularx}{\textwidth}{>{\raggedright}X>{\raggedright}p{2.8cm}rrrr}", r"\toprule",
-              r"Staffing (response anchor) & Policy & Missed, \% & p50, s & p90, s & Helpline first, \% \\",
+              r"Bottom, computer simulation (10,000 simulated escalations per row) in which counsellor response times are modelled on "
+              r"published crisis-line answer times or clinician outreach times, not observed: no contact = the model predicts no counsellor "
+              r"and no helpline within 30 minutes; p50 and p90 = predicted time to first human contact (a counsellor or, with the helpline policy, a helpline worker); helplines first = share of "
+              r"escalations in which the member is shown helplines before a counsellor responds. A dash means the value does not apply: "
+              r"only the helpline policy shows helplines, and with it every member has a route to help by design.}",
+              r"\label{tab:handoff}", r"\small", r"\begin{tabularx}{\textwidth}{>{\raggedright}X>{\raggedright}p{3.1cm}>{\raggedleft}p{1.7cm}rr>{\raggedleft\arraybackslash}p{1.7cm}}", r"\toprule",
+              r"Simulated staffing (response-time model) & Policy & No contact in 30 min, \% & p50, s & p90, s & Helplines first, \% \\",
               r"\midrule"]
     names = {"broadcast": "Single broadcast", "ladder": "Ladder", "ladder_fallback": "Ladder + helplines"}
     for key, sc in sim["scenarios"].items():
         staff, anchor = key.rsplit("_", 1)
         label = (f"{staff.replace('_', ' ').capitalize()}, {sc['config']['n_counsellors']} counsellors "
-                 f"({'988 answer times' if anchor == '988' else 'clinician outreach'})")
+                 f"({'crisis-line answer times' if anchor == '988' else 'clinician outreach times'})")
         for i, pol in enumerate(("broadcast", "ladder", "ladder_fallback")):
             r = sc[pol]
-            lines.append(f"{label if i == 0 else ''} & {names[pol]} & {r['missed_pct']:.1f} & {r['human_contact_p50_s']:.0f} & "
-                         f"{r['human_contact_p90_s']:.0f} & {r['helpline_first_pct']:.1f} " + r"\\")
+            fb = pol == "ladder_fallback"
+            lines.append(f"{label if i == 0 else ''} & {names[pol]} & {'--' if fb else format(r['missed_pct'], '.1f')} & "
+                         f"{r['human_contact_p50_s']:.0f} & {r['human_contact_p90_s']:.0f} & "
+                         f"{format(r['helpline_first_pct'], '.1f') if fb else '--'} " + r"\\")
         lines.append(r"\midrule" if key != list(sim["scenarios"])[-1] else "")
     lines += [r"\bottomrule", r"\end{tabularx}", r"\end{table}", ""]
 
@@ -282,6 +288,7 @@ def main() -> None:
         wording_table(rep, t, lines)
         if t.startswith("reddit"):
             reddit_table(rep, t, lines)
+    for t in tags:  # ablations after both result sets, the order the text cites them
         ablation_table(rep, saved, t, lines)
     handoff_table(lines)
     figs = []
