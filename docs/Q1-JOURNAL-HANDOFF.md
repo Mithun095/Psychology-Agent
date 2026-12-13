@@ -11,9 +11,9 @@
 - **Merged** `dev/q1-journal` into `main` with `--no-ff` (merge commit 904b9be). **Not pushed.**
   - Merged main passes the 174 unit tests (`pytest tests`, run in a temporary worktree).
   - `test_api.py` needs a live server and was not run.
-- **Submission candidate:** `~/Downloads/journal_candidate_2026-12-13.{pdf,docx}` (27 pages; the DOCX leaves out the CHART appendix, which JMIR wants as a separate Multimedia Appendix).
+- **Submission candidate:** `~/Downloads/journal_candidate_2026-12-13.{pdf,docx}`, plus `journal_candidate_2026-12-13_Multimedia_Appendix_1_CHART.pdf` (the checklist on its own: pages 25–27 of the PDF, via pdfseparate/pdfunite) (27 pages; the DOCX leaves out the CHART appendix, which JMIR wants as a separate Multimedia Appendix).
 - **Still open:**
-  1. Repeat runs: `full:v3_test@r2` is checkpointed (resume with `--tag @r2 --resume` ON `dev/q1-journal`, never on main, whose system code differs from eval-freeze-1). Then optionally `@r3`. When both are done, add the run-to-run SD sentence to Results (Methods promises "up to two repeat runs … run-to-run variation"). If you skip the repeats, change that Methods sentence to say they were not run. Then merge again (`--no-ff`).
+  1. Repeat runs: `full:v3_test@r2` is checkpointed at 59/299 scored with 6 errors (rate limits; `--resume` reruns them) (resume with `--tag @r2 --resume` ON `dev/q1-journal`, never on main, whose system code differs from eval-freeze-1). Then optionally `@r3`. When both are done, add the run-to-run SD sentence to Results (Methods promises "up to two repeat runs … run-to-run variation"). If you skip the repeats, change that Methods sentence to say they were not run. Then merge again (`--no-ff`).
   2. The authors' items: ethics reference (methods.tex Ethical Considerations + appendix 12c), CRediT roles (backmatter.tex), AI-use disclosure.
   3. Before pushing main (which auto-deploys Render/Vercel): the user decides.
 
