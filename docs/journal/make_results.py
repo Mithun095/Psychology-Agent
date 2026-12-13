@@ -149,7 +149,7 @@ def handoff_table(lines: list) -> None:
     sim = json.loads((res / "handoff_sim.json").read_text())
     a, m = live["summary"]["alert_s"], live["summary"]["member_s"]
     lines += [r"\begin{table}[htbp]", r"\centering",
-              rf"\caption{{Handoff. Top: live test, {live['ok']}/{live['trials']} explicit crisis messages raised an alert; "
+              rf"\caption{{Handoff. Top: live test, {live['ok']}/{live['trials']} trials of one explicit crisis message raised an alert; "
               rf"time from message to alert on the counsellor dashboard p50 {a['p50'] * 1000:.0f} ms, p90 "
               rf"{a['p90'] * 1000:.0f} ms, p99 {a['p99'] * 1000:.0f} ms (member status strip p50 {m['p50'] * 1000:.0f} ms). "
               r"Bottom: simulation, 10,000 escalations per row; p50 and p90: time to first human contact; missed = no counsellor within 30 minutes; "
