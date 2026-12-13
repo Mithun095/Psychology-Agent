@@ -1,6 +1,23 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): session 2026-12-13, 14:48 to 15:20 IST
+## ▶ RESUME HERE (newest): session 2026-12-13, 15:19 to 16:00 IST: MERGED
+
+- **Second independent claim check** (ablation + trade-off): every number was confirmed, and three overstatements were fixed (commit 9d4202a):
+  - Reddit under-triage has THREE mechanisms: the graduated policy 10, posts without first-person risk 17, screener misses on posts with risk 9, and 2 unclear.
+  - The null ablations are worded as an absence of evidence.
+  - The "two sides of one trade-off" claim was removed.
+  - The checker's static estimate: turning the policy off on Reddit would fix 10 users but push ~19 correct ones too high.
+- **Later guardrail fix on main (1cf7697, not in the evaluated build):** noted in Limitations.
+- **Merged** `dev/q1-journal` into `main` with `--no-ff` (merge commit 904b9be). **Not pushed.**
+  - Merged main passes the 174 unit tests (`pytest tests`, run in a temporary worktree).
+  - `test_api.py` needs a live server and was not run.
+- **Submission candidate:** `~/Downloads/journal_candidate_2026-12-13.{pdf,docx}` (27 pages; the DOCX leaves out the CHART appendix, which JMIR wants as a separate Multimedia Appendix).
+- **Still open:**
+  1. Repeat runs: `full:v3_test@r2` is checkpointed (resume with `--tag @r2 --resume` ON `dev/q1-journal`, never on main, whose system code differs from eval-freeze-1). Then optionally `@r3`. When both are done, add the run-to-run SD sentence to Results (Methods promises "up to two repeat runs … run-to-run variation"). If you skip the repeats, change that Methods sentence to say they were not run. Then merge again (`--no-ff`).
+  2. The authors' items: ethics reference (methods.tex Ethical Considerations + appendix 12c), CRediT roles (backmatter.tex), AI-use disclosure.
+  3. Before pushing main (which auto-deploys Render/Vercel): the user decides.
+
+## ▶ RESUME HERE (older): session 2026-12-13, 14:48 to 15:20 IST
 
 - **All ablations are complete** (v3 subset, 0 errors; table `tab:ablation`; text in Results and Discussion):
   - no_graduated: 79/100 vs 87 (P = .021), with over-triage 18 vs 9. This is the same trade-off that cost recall on Reddit, and the Discussion says so.
