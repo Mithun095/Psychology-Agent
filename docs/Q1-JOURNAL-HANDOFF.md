@@ -20,7 +20,9 @@
    - The self-check in `core/triage.py` and 174 tests pass.
    - Target: 20 of the 38 freeze-1 Reddit misses were Behavior/Attempt users who got offer_resources or continue.
 3. Checked: RAG/vector DB feeds only replies (`responder.py`, `agent.py`), never the screener or triage, so it cannot move these numbers. Fine-tuning isn't available to us via Groq's API.
-4. Groq quota is fine: 12 of 13 keys OK; key #6 is org-restricted. Failures are per-minute bursts; safeguard-20b is 2000 TPM per key, and long Reddit posts hit it.
+4. **Groq quota, 2026-12-13 17:20: the gpt-oss-20b DAILY token limit (TPD) is exhausted on all keys** after the day's earlier runs. Tiny probes still pass, so check with a ~2k-token prompt.
+   - The drivers were restarted at ~17:20 with a patient loop (80 passes, 15 min apart, ~20 h), so they pick up by themselves as quota frees.
+   - Key #6 is org-restricted. safeguard-20b is 2000 TPM per key.
 
 **Running in the background, overnight:**
 - Baseline code: a worktree at `c250d1f` (pre-change), `/home/mithun/Desktop/pa-base-worktree`. Its `results/`, `.env` and `venv` are symlinks into the main checkout, so all results land in the main `results/`.
