@@ -1,6 +1,28 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): session 2026-12-13, 16:22 to 17:30 IST: FINAL DRAFT
+## ▶ RESUME HERE (newest): 2026-12-13 ~17:10 IST: SYSTEM v2 (eval-freeze-2) STARTED
+
+- **Branch `dev/system-v2`** comes from main. The journal and `eval-freeze-1` are untouched; the paper reports freeze-1.
+- **PROTOCOL addendum 9 (c250d1f)** was committed BEFORE any change:
+  - the targets come from the freeze-1 test analysis, so the v3 test and the Reddit test are seen and must not be re-used as held-out;
+  - tuning data is v2 dev plus Reddit dev (50);
+  - the held-out set is Reddit `reserve.json` (200, never run), scored once on tag `eval-freeze-2`; the harness enforces this with `--split reserve`;
+  - guard rail: v2-dev over-triage must not rise.
+- **Change 1 (d087fc7):** the screener field `self_harm_history`. A past attempt or self-harm with medium or high risk floors care at `suggest_professional` (SAFE-T). Graduated policy unchanged. 174 tests pass.
+  - Target: 20 of the 38 freeze-1 Reddit misses were Behavior/Attempt users who got offer_resources or continue.
+- **Running in the background** (logs in the scratchpad `logs/`):
+  - baseline `full` @base on Reddit dev (PID 24579) and v2 dev (PID 24580), on the code before the change;
+  - chain scripts (PIDs 25488/25489) then run @fix on the same sets, plus one --resume pass, and write CHAIN_DONE.
+  - **Do not commit brain changes until the @fix runs finish** (they use the working tree when they start).
+- **Next:**
+  1. Compare @base vs @fix with `stats.report` on both sets: Reddit dev under-triage should drop, and v2 dev over-triage must not rise.
+  2. If it holds, `git tag eval-freeze-2`, then run `--set reddit --split reserve` for keyword, single and full (two at a time).
+  3. For the comparison, also score freeze-1 full on the reserve in a worktree at `eval-freeze-1`. The guard needs a one-off flag, so log it in PROTOCOL.
+  4. Then decide with the user whether this becomes a revision of the paper.
+- **Expectation stated to the user:** 17 of the 38 misses have no first-person risk text, so the Reddit gain is capped. Fine-tuning isn't available to us, and the vector DB (RAG) only feeds replies, never triage.
+- **Not pushed.** Pushing main changes live crisis handling and needs a new explicit OK.
+
+## ▶ RESUME HERE (older): session 2026-12-13, 16:22 to 17:30 IST: FINAL DRAFT
 
 - **Final files in ~/Downloads** (the drafts were deleted; the other files there are the user's own):
   - `Psychology_Agent_JMIR_Mental_Health_Manuscript.pdf` (27 pp)
