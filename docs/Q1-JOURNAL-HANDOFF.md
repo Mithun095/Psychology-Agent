@@ -1,6 +1,20 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): session 2026-12-13, 14:00 to 15:00 IST
+## ▶ RESUME HERE (newest): session 2026-12-13, 14:48 to 15:20 IST
+
+- **All ablations are complete** (v3 subset, 0 errors; table `tab:ablation`; text in Results and Discussion):
+  - no_graduated: 79/100 vs 87 (P = .021), with over-triage 18 vs 9. This is the same trade-off that cost recall on Reddit, and the Discussion says so.
+  - mention3: 90/100 (P = .25); the policy is kept.
+  - no_llm_triage and no_deterministic: 87/100 each.
+- **Every evaluation run is done.** The paper has no placeholders left except the authors' items: ethics (methods.tex + appendix 12c), CRediT (backmatter.tex), AI-use disclosure.
+- The draft is refreshed in `~/Downloads/journal_draft_2026-12-13.{pdf,docx}`.
+- **Next:**
+  1. A quick claim check of the new ablation and mention3 sentences (subagent, report-only).
+  2. Final build, and copy the PDF + DOCX to ~/Downloads as `journal_final.*`.
+  3. `git checkout main && git merge --no-ff dev/q1-journal` (leave `web/src/pages/404.tsx` uncommitted), NO push.
+  4. Optional: repeats `@r2`/`@r3` of full:v3 for run-to-run variance, if quota and time allow.
+
+## ▶ RESUME HERE (older): session 2026-12-13, 14:00 to 15:00 IST
 
 **All primary runs are FINAL** (PROTOCOL milestones):
 - **`full:v3_test`:** 269/299 (0.900, CI 0.860–0.931), 0 errors.
