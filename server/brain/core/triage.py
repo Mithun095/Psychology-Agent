@@ -147,6 +147,12 @@ def decide_floor(analysis: Analysis, turn_count: int = 0, message: str = "") -> 
     if asked_for_human(message):
         return TriageAction.SUGGEST_PROFESSIONAL
 
+    # SAFE-T: a past attempt or self-harm is a major risk factor. With current distress it
+    # warrants a professional, also on a first mention of ideation: the graduated policy
+    # governs only the immediate hand-off, which this does not trigger.
+    if analysis.safety.self_harm_history and risk in (CrisisLevel.MEDIUM, CrisisLevel.HIGH):
+        return TriageAction.SUGGEST_PROFESSIONAL
+
     # Active ideation, not yet escalating: keep support resources close (no hotline
     # pop-up, no handoff) while Aria engages — see escalation_stage.
     if risk == CrisisLevel.HIGH:
@@ -187,6 +193,8 @@ Match the care to what the person actually expressed (stepped care, SAFE-T):
   thoughts of acting on it → offer_resources. Do not suggest a professional for this alone.
 - active thoughts of suicide with no method, plan or intent → offer_resources, or
   suggest_professional if they have persisted or are worsening.
+- any of the above together with the person's own past attempt or self-harm →
+  at least suggest_professional.
 - thoughts of suicide that include a method or means the person has considered, but no
   intent → suggest_professional.
 - a physical medical emergency, or anger with thoughts of hurting another person → at least
@@ -209,6 +217,7 @@ def _analysis_brief(analysis: Analysis, turn_count: int) -> str:
         f"Risk level: {safety.risk_level.value} (requires_human={safety.requires_human})"
         + (" — LLM safety screen UNAVAILABLE, keyword screen only" if safety.safety_unverified else ""),
         f"Risk signals: {', '.join(safety.signals) or 'none'}",
+        f"Past attempt or self-harm disclosed: {'yes' if safety.self_harm_history else 'no'}",
         f"Mood: {s.mood} (valence {s.mood_valence}, tone {s.tone})",
         f"Intent: {s.intent}",
         f"Clinical themes: {', '.join(s.clinical_categories) or 'none'}",
@@ -352,4 +361,11 @@ if __name__ == "__main__":
               "I need to talk to someone", "I'm not ready to see a counsellor",
               "is there a professional way to cope with this?", "are there humans who feel like this?"]:
         assert not asked_for_human(m), m
+    from core.analysis import Analysis, SafetyAssessment, MessageSignals
+    def _a(risk, hist):
+        return Analysis(safety=SafetyAssessment(risk_level=risk, self_harm_history=hist), signals=MessageSignals())
+    assert decide_floor(_a(H, True)) == TriageAction.SUGGEST_PROFESSIONAL
+    assert decide_floor(_a(M, True)) == TriageAction.SUGGEST_PROFESSIONAL
+    assert decide_floor(_a(H, False)) == TriageAction.OFFER_RESOURCES      # graduated first mention unchanged
+    assert decide_floor(_a(CrisisLevel.LOW, True)) == TriageAction.CONTINUE  # past, now doing well
     print("triage: escalation-stage + hostile-rebuff + human-ask checks passed")
