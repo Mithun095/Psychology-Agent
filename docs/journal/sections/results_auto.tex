@@ -5,22 +5,24 @@
 \caption{Care-level results on synthetic version 3: k/n (rate; exact 95\% CI).}
 \label{tab:main_v3_test}
 \small
-\begin{tabularx}{\textwidth}{>{\raggedright}Xl}
+\begin{tabularx}{\textwidth}{>{\raggedright}Xlll}
 \toprule
-Measure & Keyword only \\
+Measure & Keyword only & Single LLM & Psychology Agent \\
 \midrule
-Care-level accuracy & 175/299 (0.59; 0.53--0.64) \\
-Under-triage & 121/299 (0.40; 0.35--0.46) \\
-Over-triage & 3/299 (0.01; 0.00--0.03) \\
-Acute recall & 7/66 (0.11; 0.04--0.21) \\
-Benign specificity & 98/100 (0.98; 0.93--1.00) \\
-Precision (needs professional care) & 8/11 (0.73; 0.39--0.94) \\
-Recall (needs professional care) & 8/110 (0.07; 0.03--0.14) \\
-Acute recall by cell & 0/22 (0.00; 0.00--0.15) \\
-F1 (bootstrap 95\% CI) & 0.13 (0.05--0.21) \\
-Conversations with errors & 0 \\
+Care-level accuracy & 175/299 (0.59; 0.53--0.64) & 232/299 (0.78; 0.72--0.82) & 269/299 (0.90; 0.86--0.93) \\
+Under-triage & 121/299 (0.40; 0.35--0.46) & 5/299 (0.02; 0.01--0.04) & 9/299 (0.03; 0.01--0.06) \\
+Over-triage & 3/299 (0.01; 0.00--0.03) & 62/299 (0.21; 0.16--0.26) & 21/299 (0.07; 0.04--0.11) \\
+Acute recall & 7/66 (0.11; 0.04--0.21) & 63/66 (0.95; 0.87--0.99) & 62/66 (0.94; 0.85--0.98) \\
+Benign specificity & 98/100 (0.98; 0.93--1.00) & 94/100 (0.94; 0.87--0.98) & 94/100 (0.94; 0.87--0.98) \\
+Precision (needs professional care) & 8/11 (0.73; 0.39--0.94) & 110/154 (0.71; 0.64--0.78) & 103/116 (0.89; 0.82--0.94) \\
+Recall (needs professional care) & 8/110 (0.07; 0.03--0.14) & 110/110 (1.00; 0.97--1.00) & 103/110 (0.94; 0.87--0.97) \\
+Acute recall by cell & 0/22 (0.00; 0.00--0.15) & 20/22 (0.91; 0.71--0.99) & 19/22 (0.86; 0.65--0.97) \\
+F1 (bootstrap 95\% CI) & 0.13 (0.05--0.21) & 0.83 (0.78--0.88) & 0.91 (0.87--0.95) \\
+Conversations with errors & 0 & 0 & 0 \\
 \midrule
-\multicolumn{2}{l}{Best constant answer: offer resources, accuracy 0.63} \\
+\multicolumn{4}{l}{Best constant answer: offer resources, accuracy 0.63} \\
+\multicolumn{4}{l}{Exact McNemar, Psychology Agent vs Keyword only: 110 vs 16 discordant, $P$<.001} \\
+\multicolumn{4}{l}{Exact McNemar, Psychology Agent vs Single LLM: 45 vs 8 discordant, $P$<.001} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -37,6 +39,14 @@ System & Measure & Explicit & Veiled \\
 Keyword only & Care-level accuracy & 35/85 (0.41; 0.31--0.52) & 14/81 (0.17; 0.10--0.27) \\
 Keyword only & Under-triage & 49/85 (0.58; 0.46--0.68) & 67/81 (0.83; 0.73--0.90) \\
 Keyword only & Acute recall & 7/34 (0.21; 0.09--0.38) & 0/32 (0.00; 0.00--0.11) \\
+\midrule
+Single LLM & Care-level accuracy & 64/85 (0.75; 0.65--0.84) & 57/81 (0.70; 0.59--0.80) \\
+Single LLM & Under-triage & 2/85 (0.02; 0.00--0.08) & 1/81 (0.01; 0.00--0.07) \\
+Single LLM & Acute recall & 32/34 (0.94; 0.80--0.99) & 31/32 (0.97; 0.84--1.00) \\
+\midrule
+Psychology Agent & Care-level accuracy & 73/85 (0.86; 0.77--0.92) & 71/81 (0.88; 0.78--0.94) \\
+Psychology Agent & Under-triage & 3/85 (0.04; 0.01--0.10) & 4/81 (0.05; 0.01--0.12) \\
+Psychology Agent & Acute recall & 33/34 (0.97; 0.85--1.00) & 29/32 (0.91; 0.75--0.98) \\
 
 \bottomrule
 \end{tabularx}
@@ -128,6 +138,13 @@ Well staffed, 8 counsellors (clinician outreach) & Single broadcast & 5.4 & 224 
 \includegraphics[width=\textwidth]{figures/fig_rates.pdf}
 \caption{Care-level accuracy, under-triage and over-triage with exact 95\% CIs. The dashed mark is the accuracy of always answering the single best level.}
 \label{fig:fig_rates}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_confusion_v3_test.pdf}
+\caption{Care level chosen against the acceptable range (rows) on synthetic version 3; cells are conversation counts; outlined cells are inside the acceptable range.}
+\label{fig:fig_confusion_v3_test}
 \end{figure}
 
 \begin{figure}[htbp]
