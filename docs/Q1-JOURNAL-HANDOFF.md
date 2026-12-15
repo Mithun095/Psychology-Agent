@@ -17,15 +17,37 @@ for the plan and the Windows steps; this block is the newer run status.
 
 **Reddit dev, 46 users scored by both arms (08:12):**
 - @base 40/46 correct (under 3, over 3), @fix 38/46 (under 5, over 3); McNemar P=0.5.
-- **Change 1 shows no measurable effect so far.** 8 of 46 users changed level between arms,
-  almost all from screener run-to-run variation (per-turn risk: 10 higher, 14 lower, 129
-  the same), not from the fix. The screener already runs at temperature 0; the variation is
-  the hosted reasoning model's own.
+- **Change 1: no net accuracy gain on Reddit dev; the cause is UNRESOLVED.** 8 of 46 users
+  changed level between arms. Two hypotheses, not yet separated (no base-vs-base repeat was
+  run):
+  1. run-to-run screener variation (temperature is already 0; the hosted reasoning model
+     still varies);
+  2. **a calibration shift from the prompt edit:** per-turn risk in the fix arm moved DOWN
+     (high 31→28, medium 26→21, low 28→35; 14 turns lower vs 10 higher). Both new misses
+     (r_217, r_463) are Ideation users whose turns fell to low. The new field's text ("false
+     for thoughts alone … or for talk about the topic") may nudge the screener to rate
+     thought-only turns lower. That would RAISE under-triage, which the over-triage guard
+     rail cannot catch.
+- The floor itself fires as designed: r_274 (Attempt) high + history → suggest_professional.
 - Base on Reddit dev scores 0.87 here vs freeze-1 Reddit test 0.767: dev is easier or the
   sample is small (50). Don't read it as an improvement.
 - **Lesson:** one paired run of 50 users cannot detect a fix that fires on a few users.
   Judge change 1 by its mechanism (how often `self_harm_history` fires and lifts the floor)
   plus the reserve result, not by Reddit-dev accuracy alone.
+
+**FIRST STEP next session (before any tagging): targeted screener A/B.** Call
+`analyze_safety` with the c250d1f prompt and with the current prompt on the flipped turns
+(r_217, r_463, r_032, r_312, r_357), ~5 repeats each (~50 gpt-oss-20b requests); compare
+`risk_level`. If the current prompt rates lower, reword the field description (e.g. move
+the "false for…" clause so it reads only as a rule for this field, not for risk) and re-run
+@fix in a SEPARATE worktree (the main checkout keeps running v2 @fix for days). Do not tag
+`eval-freeze-2` until this is settled.
+
+**Guard-rail reading, decided 2026-12-15 08:40 IST, before any v2-dev @fix data exists:**
+the declared rule stays as written (v2-dev over-triage count after ≤ before; compare_freeze2
+prints OK/BROKEN). It is NOT loosened for noise: if it says BROKEN, it is reported as broken,
+together with the exact McNemar on the over-triaged items. A re-run to separate noise is
+allowed only for both arms together, and both results are reported.
 
 **Candidate change 2 (not implemented; evidence 1 dev user):** r_105 discloses past cutting
 ("When I started cutting…") on a turn the screener rates LOW, after two MEDIUM turns. The
