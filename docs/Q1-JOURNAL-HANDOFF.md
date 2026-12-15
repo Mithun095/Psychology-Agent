@@ -33,7 +33,12 @@ floor needs history and medium/high risk on the SAME turn, so it misses. Fix ide
 history sticky for the conversation (once disclosed, any medium+ turn, earlier or later,
 gives suggest_professional). Needs conversation-state plumbing like prior_mentions.
 Rejected for now: screener self-consistency (2–3 calls, take the max): it would cost 2–3×
-the safeguard-20b TPM (the bottleneck) and likely raise over-triage (guard rail).
+the gpt-oss-20b requests (the safety screener runs on the fast model, gpt-oss-20b, whose
+100 RPD/key is the bottleneck; safeguard-20b runs only the scope guardrail) and likely raise
+over-triage (guard rail).
+**Next cheap check (when 20b quota allows):** run `analyze_safety` alone over the Reddit-dev
+turns and count `self_harm_history=True` by label (Behavior/Attempt vs Supportive/Indicator):
+that measures whether change 1 fires where it should, which the noisy end-to-end runs can't.
 
 **STATUS at the end of this session:** (2026-12-15 ~08:40 IST)
 - `full:reddit_dev@base` 50/50 DONE (acc 0.840, under 0.080, over 0.080).
