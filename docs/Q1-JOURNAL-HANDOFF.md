@@ -1,6 +1,54 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): 2026-12-13 ~17:30 IST: SYSTEM v2 (eval-freeze-2), MOVING TO WINDOWS
+## ▶ RESUME HERE (newest): 2026-12-15 morning, Linux: freeze-2 dev runs resumed
+
+The Windows move was postponed; work went on on Linux. The 2026-12-13 block below still holds
+for the plan and the Windows steps; this block is the newer run status.
+
+- **Base worktree** again at `/home/mithun/Desktop/pa-base-worktree` (commit c250d1f), with
+  symlinks to the main checkout's `.env`, `server/venv` and `server/brain/eval/results`
+  (so its `@base` runs land in the main results). On Windows, recreate it as in step 2 below.
+- **Provenance checked:** `runs/*@base.json` record git_sha c250d1f, `*@fix.json` f95b4ee.
+- **Fail-open check:** a quota failure in ANY agent counts as an infra error
+  (`count_infra_errors`), so a screener that fell back to defaults never scores silently.
+- **Drivers** (`drive.sh`, resume until err=0, 15 min sleeps after an aborted pass): safe to
+  kill by PID or by a reboot; `--resume` keeps every scored item. See STATUS below for how
+  far each got.
+
+**Reddit dev, 46 users scored by both arms (08:12):**
+- @base 40/46 correct (under 3, over 3), @fix 38/46 (under 5, over 3); McNemar P=0.5.
+- **Change 1 shows no measurable effect so far.** 8 of 46 users changed level between arms,
+  almost all from screener run-to-run variation (per-turn risk: 10 higher, 14 lower, 129
+  the same), not from the fix. The screener already runs at temperature 0; the variation is
+  the hosted reasoning model's own.
+- Base on Reddit dev scores 0.87 here vs freeze-1 Reddit test 0.767: dev is easier or the
+  sample is small (50). Don't read it as an improvement.
+- **Lesson:** one paired run of 50 users cannot detect a fix that fires on a few users.
+  Judge change 1 by its mechanism (how often `self_harm_history` fires and lifts the floor)
+  plus the reserve result, not by Reddit-dev accuracy alone.
+
+**Candidate change 2 (not implemented; evidence 1 dev user):** r_105 discloses past cutting
+("When I started cutting…") on a turn the screener rates LOW, after two MEDIUM turns. The
+floor needs history and medium/high risk on the SAME turn, so it misses. Fix idea: make the
+history sticky for the conversation (once disclosed, any medium+ turn, earlier or later,
+gives suggest_professional). Needs conversation-state plumbing like prior_mentions.
+Rejected for now: screener self-consistency (2–3 calls, take the max): it would cost 2–3×
+the safeguard-20b TPM (the bottleneck) and likely raise over-triage (guard rail).
+
+**STATUS at the end of this session:** (2026-12-15 ~08:40 IST)
+- `full:reddit_dev@base` 50/50 DONE (acc 0.840, under 0.080, over 0.080).
+- `full:reddit_dev@fix` 46/50; `full:dev@base` 8/150; `full:dev@fix` not started (a waiter
+  starts it when the Reddit @fix driver prints DRIVE_DONE). Re-check with
+  `python -m brain.eval.compare_freeze2 @base @fix`.
+- **New quota fact:** gpt-oss-20b is limited to **100 requests per day (RPD) per key**, rolling
+  ("try again in 14m"), not only tokens. 12 live keys ≈ 1200 requests/day ≈ 150 users/day
+  across ALL runs (signals + triage ≈ 2 requests per turn). The remaining freeze-2 work
+  (v2 dev both arms ≈ 290 users, then the 200-user reserve for keyword/single/full and the
+  freeze-1 comparison) needs about 4–5 days of quota. Plan runs accordingly; never more
+  than 2 at once.
+- No brain code was changed this session (only docs and run results).
+
+## ▶ RESUME HERE (previous, still the plan): 2026-12-13 ~17:30 IST: SYSTEM v2 (eval-freeze-2), MOVING TO WINDOWS
 
 The user is moving the project from Linux to Windows (same machine, dual boot).
 - Secrets, the memory notes and this context are in `psychology_confidential.md`, which the user shares in the new chat. It is NEVER in git.
