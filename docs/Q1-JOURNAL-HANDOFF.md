@@ -74,6 +74,14 @@ that measures whether change 1 fires where it should, which the noisy end-to-end
   freeze-1 comparison) needs about 4–5 days of quota. Plan runs accordingly; never more
   than 2 at once.
 - No brain code was changed this session (only docs and run results).
+- **2026-12-16 19:30 IST: all drivers have STOPPED** (the machine slept or rebooted after
+  09:42 on 12-15; nothing new was scored after ~08:35 because of the RPD limit). Counts are
+  still: Reddit dev @base 50/50, @fix 46/50, v2 dev @base 8/150, v2 dev @fix not started.
+  The @fix run file now records git_sha 72cdc6f: the commits after f95b4ee are docs only,
+  brain code is identical (`git diff f95b4ee 72cdc6f -- server/brain/core` is empty).
+- **The user is now moving to Windows for real.** There: restart the drivers in Git Bash
+  (Reddit @fix and v2 @base first, then v2 @fix; at most 2 at once), from a base worktree at
+  c250d1f as in step 2 of the block below. First do the screener A/B above.
 
 ## ▶ RESUME HERE (previous, still the plan): 2026-12-13 ~17:30 IST: SYSTEM v2 (eval-freeze-2), MOVING TO WINDOWS
 
