@@ -1,5 +1,50 @@
 # Q1 Journal Effort — Handoff
 
+## ▶ RESUME HERE (newest): 2026-12-23, WINDOWS: set up, screener A/B done, dev runs restarted
+
+**Machine.** Windows 11. Repo = `C:\Users\Mithun Mallya\Desktop\psychology_agent` (branch
+`dev/system-v2`). Everything is installed per user, without admin: Python 3.11 at
+`%LOCALAPPDATA%\Programs\Python\Python311`, plus Node, MongoDB 8, mongosh and Database Tools
+under `%LOCALAPPDATA%\Programs\`. mongod runs from the logon scheduled task "MongoDB (user)".
+Local `psychology` DB restored. `run.py check`: ALL CHECKS PASSED (174 tests).
+Base worktree: `C:\Users\Mithun Mallya\Desktop\pa-base` (c250d1f), with junctions to the main
+`server\venv` and `server\brain\eval\results`. Groq key 7 (not 6) is org-restricted.
+
+**Screener A/B (the first step from 12-15), commit 2ce21db, `results/screener_ab.json`.**
+6 flipped turns × 5 repeats × 2 prompts, all scored, 0 errors.
+- First-person risk turns: the new prompt rates them the same or HIGHER (r_032 2.6 vs 2.2;
+  r_312 3.0 vs 2.2; none=0 … critical=4).
+- r_217 and r_463 vary in both arms: run-to-run noise.
+- r_357 turns 3–4 drop (2.0→1.0, 1.6→0.0). These are supportive replies to another poster
+  ("don't end it tonight, please… I'm here for you"): talk about the topic, so the lower
+  rating fits the text. The cause is the label–evidence gap (addendum 7), not under-rating of
+  the person's own ideation.
+- **Decision (taken without the user, who delegates these):** no downward calibration shift
+  on first-person risk, so change 1's wording is kept. Rewording it to raise helper posts
+  would buy over-triage.
+
+**Reddit dev, final (50/50 both arms):** @base 42 (under 4, over 4), @fix 41 (under 5,
+over 4), McNemar P=1.0. Behavior under-triage fell from 3 to 2 (r_015 fixed). Ideation
+under-triage rose from 1 to 3 (r_217, r_463, the noisy ones above). Change 1 is
+accuracy-neutral on dev; its effect is too rare to see in 50 users.
+
+**Running now (detached Git Bash, started 2026-12-23 ~15:50 IST; logs in logs_freeze2/):**
+v2 dev @base (from pa-base) and v2 dev @fix (main checkout, started after Reddit @fix
+printed DRIVE_DONE). Expect ~2 days at the 100 RPD/key limit. They stop if the PC sleeps:
+restart the same commands, and `--resume` keeps the scored items:
+`bash server/brain/eval/results/logs_freeze2/drive.sh . v2 @fix` and
+`bash server/brain/eval/results/logs_freeze2/drive.sh /c/Users/Mithun\ Mallya/Desktop/pa-base v2 @base`.
+Do NOT edit brain code in the main checkout until both finish.
+
+**Next:**
+1. When both v2 runs print DRIVE_DONE: `cd server; venv\Scripts\python -m brain.eval.compare_freeze2 @base @fix`.
+   Read the guard rail as declared (BROKEN is reported as broken, with the McNemar).
+2. Mechanism check (≈200 gpt-oss-20b requests, run only when no more than 1 driver is
+   running): `analyze_safety` over all Reddit-dev turns; count `self_harm_history=True` by
+   label (Behavior/Attempt vs Supportive/Indicator).
+3. Candidate change 2 (sticky history, r_105), in a separate worktree, dev only.
+4. Then tag `eval-freeze-2` and run the reserve (block below, step 6).
+
 ## ▶ RESUME HERE (newest): 2026-12-15 morning, Linux: freeze-2 dev runs resumed
 
 The Windows move was postponed; work went on on Linux. The 2026-12-13 block below still holds
