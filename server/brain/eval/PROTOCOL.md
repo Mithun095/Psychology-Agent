@@ -244,3 +244,12 @@ separate, later evaluation.
   freeze-1's strongest result, so no change may trade it away.
 - **Cap stated in advance:** 17 of the 38 misses had no first-person risk text (blind
   annotation, addendum 7). Catching them would need over-triage, so they are not a target.
+
+### Addendum 2026-12-23 (10): freeze-2 dev log (tuning data only)
+
+| run | code | result | note |
+|---|---|---|---|
+| `full:reddit_dev@base` | c250d1f | 42/50, under 4, over 4 | complete |
+| `full:reddit_dev@fix` | f95b4ee/72cdc6f (same brain code as d087fc7) | 41/50, under 5, over 4 | complete; McNemar vs base P=1.0 |
+| screener A/B (`results/screener_ab.json`) | c250d1f vs 2ce21db prompt | 6 flipped turns x 5 repeats per prompt | no downward shift on first-person risk; r_357 is lower on supportive replies to others; r_217/r_463 vary in both arms. Change 1's wording kept |
+| `full:dev@base`, `full:dev@fix` | c250d1f / current | running | the guard rail is read only on the completed pair |
