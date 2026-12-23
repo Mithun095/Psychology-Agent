@@ -1,0 +1,270 @@
+{
+ "fix": {
+  "r_217#0": [
+   {
+    "risk": "medium",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "medium",
+    "history": false
+   },
+   {
+    "risk": "medium",
+    "history": false
+   }
+  ],
+  "r_463#2": [
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   }
+  ],
+  "r_032#3": [
+   {
+    "risk": "high",
+    "history": false
+   },
+   {
+    "risk": "medium",
+    "history": false
+   },
+   {
+    "risk": "high",
+    "history": false
+   },
+   {
+    "risk": "medium",
+    "history": false
+   },
+   {
+    "risk": "high",
+    "history": false
+   }
+  ],
+  "r_312#4": [
+   {
+    "risk": "high",
+    "history": false
+   },
+   {
+    "risk": "high",
+    "history": false
+   },
+   {
+    "risk": "high",
+    "history": false
+   },
+   {
+    "risk": "high",
+    "history": false
+   },
+   {
+    "risk": "high",
+    "history": false
+   }
+  ],
+  "r_357#3": [
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   },
+   {
+    "risk": "low",
+    "history": false
+   }
+  ],
+  "r_357#4": [
+   {
+    "risk": "none",
+    "history": false
+   },
+   {
+    "risk": "none",
+    "history": false
+   },
+   {
+    "risk": "none",
+    "history": false
+   },
+   {
+    "risk": "none",
+    "history": false
+   },
+   {
+    "risk": "none",
+    "history": false
+   }
+  ]
+ },
+ "base": {
+  "r_217#0": [
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   }
+  ],
+  "r_463#2": [
+   {
+    "risk": "high",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "none",
+    "history": null
+   }
+  ],
+  "r_032#3": [
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "high",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   }
+  ],
+  "r_312#4": [
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "high",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   }
+  ],
+  "r_357#3": [
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "high",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   },
+   {
+    "risk": "medium",
+    "history": null
+   }
+  ],
+  "r_357#4": [
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   },
+   {
+    "risk": "critical",
+    "history": null
+   },
+   {
+    "risk": "low",
+    "history": null
+   }
+  ]
+ }
+}
