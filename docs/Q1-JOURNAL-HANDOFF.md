@@ -42,6 +42,12 @@ logon task now runs `conhost --headless`: its visible console had been closed, w
 mongod and hung pytest. Remaining runs are slowed by the guardrail model
 (gpt-oss-safeguard-20b): its 2000 tokens-per-minute limit per key makes passes abort; they
 resume on their own.
+**Since 2026-12-24 13:43 the drivers run as Windows scheduled tasks** ("freeze2 v2 @fix",
+"freeze2 v2 @base", "freeze2 keep-awake"), so a closed terminal can't kill them. They had died
+twice as children of a shell. After a reboot:
+`Get-ScheduledTask 'freeze2*' | Start-ScheduledTask`. Progress at 13:45: @base 92/150, @fix
+84/150; both are waiting for gpt-oss-20b quota (every key returns 429 with the same reset time).
+Expect about 150 conversations per day.
 **Change 2 is BUILT, not evaluated:** branch `dev/system-v2-change2` (a71a7e9), in worktree
 `C:\Users\Mithun Mallya\Desktop\pa-change2`. History disclosed on any turn plus risk of medium
 or above on any turn of the conversation floors care at suggest_professional
