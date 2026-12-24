@@ -106,6 +106,9 @@ class AgentState(TypedDict):
     # Card) — drives graduated escalation (core/triage.escalation_stage).
     prior_risk_mentions: int
     recent_risk: bool
+    # This conversation so far: {"history": past attempt/self-harm disclosed, "peak": highest
+    # screened risk}. Stored on the session by the app; core/triage.carry_session_risk.
+    session_risk: dict
 
 
 def _latest_user_message(messages: List[BaseMessage]) -> str:
@@ -176,6 +179,10 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         result.safety.risk_level = max_crisis(result.safety.risk_level, CrisisLevel.HIGH)
         trace.event("safety", "angry / hostile reply right after a suicidal-thoughts disclosure → escalate")
     result.safety.escalation_stage = stage
+    result.session_history_floor, session_risk = triage_agent.carry_session_risk(
+        state.get("session_risk"), result.safety)
+    if result.session_history_floor and not result.safety.self_harm_history:
+        trace.event("safety", "past self-harm disclosed earlier in this conversation + distress → at least suggest_professional")
     if stage == triage_agent.ESCALATE:
         result.safety.requires_human = True
     if stage:
@@ -200,6 +207,7 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
         "requires_human": result.safety.requires_human,
         "intent": result.signals.intent,
         "analysis": result.model_dump(),
+        "session_risk": session_risk,
         # A fail-open verdict (~5% of live turns) still lets the turn through, but it is not
         # "screened clean": keep it off the fast path (which skips the critic) and streaming.
         "guard_allowed": guard.allowed and guard.screened,
@@ -455,6 +463,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         recent_risk=False,
         prefetch=None,
         prior_risk_mentions=0,
+        session_risk={},
     )
 
 
@@ -522,6 +531,7 @@ async def run_agent(
         "guard_category": result.get("guard_category", GuardCategory.OK.value),
         "risk_stage": ((result.get("analysis") or {}).get("safety") or {}).get("escalation_stage", ""),
         "analysis": result.get("analysis", {}),
+        "session_risk": result.get("session_risk") or {},
         "trace": t.as_dict(),
         "state": result,
     }

@@ -123,6 +123,10 @@ class Analysis(BaseModel):
     """Aggregated analysis handed to triage + the responder."""
     safety: SafetyAssessment
     signals: MessageSignals
+    # Set by code, never by a model (not part of any screener schema): this conversation has a
+    # disclosed past attempt or self-harm AND distress at medium risk or above, on any turn so
+    # far (core/triage.carry_session_risk). Floors care at suggest_professional.
+    session_history_floor: bool = False
 
 
 # ---------------------------------------------------------------------------
