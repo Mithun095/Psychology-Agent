@@ -106,6 +106,7 @@ async def process_message(
     session_summary: str = "",
     on_delta=None,
     care_notes: str = "",
+    session_risk: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -126,6 +127,7 @@ async def process_message(
     state["prior_risk_mentions"] = prior_risk_mentions
     state["session_summary"] = session_summary or ""
     state["care_notes"] = care_notes or ""  # counsellor notes (calls / takeovers), composer only
+    state["session_risk"] = dict(session_risk or {})  # this chat's disclosed history + peak risk
     return await run_agent(message, existing_state=state, on_progress=on_progress, on_delta=on_delta)
 
 

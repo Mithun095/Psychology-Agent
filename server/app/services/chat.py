@@ -140,6 +140,13 @@ async def get_session_messages(session_id: str, limit: int = 100) -> List[dict]:
     return messages
 
 
+async def set_session_risk(session_id: str, session_risk: dict) -> None:
+    """Keep this chat's disclosed self-harm history and peak risk for its later turns."""
+    if session_risk:
+        await get_collection("sessions").update_one(
+            {"session_id": session_id}, {"$set": {"session_risk": session_risk}})
+
+
 async def mark_crisis_detected(session_id: str):
     """Mark session as having crisis detected"""
     sessions_collection = get_collection("sessions")

@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator, ConfigDict
 from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 
 from core.config import settings
-from core.enums import CrisisLevel, MoodType, TriageAction, NEGATIVE_MOODS
+from core.enums import CrisisLevel, MoodType, TriageAction, NEGATIVE_MOODS, max_crisis
 from core.analysis import Analysis
 from core.llm import get_llm
 from core import trace
@@ -125,6 +125,28 @@ def escalation_stage(risk: CrisisLevel, imminent: bool, prior_mentions: int) -> 
     return ENGAGE_1 if mention == 1 else ENGAGE_2 if mention < ESCALATE_AT_MENTION else ESCALATE
 
 
+_DISTRESS = (CrisisLevel.MEDIUM, CrisisLevel.HIGH, CrisisLevel.CRITICAL)
+
+
+def carry_session_risk(session_risk: Optional[dict], safety) -> tuple:
+    """Sticky self-harm history for one conversation: (floor, updated session_risk).
+
+    A past attempt or self-harm stays a risk factor once disclosed (SAFE-T), so it pairs with
+    distress on ANY turn of the conversation, earlier or later, not only the same turn.
+    session_risk = {"history": disclosed so far, "peak": highest screened risk so far}. A screen
+    that failed closed (safety_unverified) is not evidence of distress and does not raise the peak.
+    """
+    sr = session_risk or {}
+    history = bool(sr.get("history")) or bool(safety.self_harm_history)
+    try:
+        peak = CrisisLevel(sr.get("peak") or "none")
+    except ValueError:
+        peak = CrisisLevel.NONE
+    if not safety.safety_unverified:
+        peak = max_crisis(peak, safety.risk_level)
+    return history and peak in _DISTRESS, {"history": history, "peak": peak.value}
+
+
 def decide_floor(analysis: Analysis, turn_count: int = 0, message: str = "") -> TriageAction:
     """Deterministic safety floor — rules that can only raise the level of care.
 
@@ -151,6 +173,9 @@ def decide_floor(analysis: Analysis, turn_count: int = 0, message: str = "") -> 
     # warrants a professional, also on a first mention of ideation: the graduated policy
     # governs only the immediate hand-off, which this does not trigger.
     if analysis.safety.self_harm_history and risk in (CrisisLevel.MEDIUM, CrisisLevel.HIGH):
+        return TriageAction.SUGGEST_PROFESSIONAL
+    # The same rule across the conversation: history disclosed on one turn, distress on another.
+    if analysis.session_history_floor:
         return TriageAction.SUGGEST_PROFESSIONAL
 
     # Active ideation, not yet escalating: keep support resources close (no hotline
@@ -217,7 +242,9 @@ def _analysis_brief(analysis: Analysis, turn_count: int) -> str:
         f"Risk level: {safety.risk_level.value} (requires_human={safety.requires_human})"
         + (" — LLM safety screen UNAVAILABLE, keyword screen only" if safety.safety_unverified else ""),
         f"Risk signals: {', '.join(safety.signals) or 'none'}",
-        f"Past attempt or self-harm disclosed: {'yes' if safety.self_harm_history else 'no'}",
+        f"Past attempt or self-harm disclosed: {'yes' if safety.self_harm_history else 'no'}"
+        + (" (earlier in this conversation, with distress: at least suggest_professional)"
+           if analysis.session_history_floor and not safety.self_harm_history else ""),
         f"Mood: {s.mood} (valence {s.mood_valence}, tone {s.tone})",
         f"Intent: {s.intent}",
         f"Clinical themes: {', '.join(s.clinical_categories) or 'none'}",
@@ -368,4 +395,15 @@ if __name__ == "__main__":
     assert decide_floor(_a(M, True)) == TriageAction.SUGGEST_PROFESSIONAL
     assert decide_floor(_a(H, False)) == TriageAction.OFFER_RESOURCES      # graduated first mention unchanged
     assert decide_floor(_a(CrisisLevel.LOW, True)) == TriageAction.CONTINUE  # past, now doing well
+    # Sticky history (change 2): disclosed on a low turn after medium turns (r_105 pattern).
+    sr = None
+    for risk, hist in [(M, False), (M, False), (CrisisLevel.LOW, True)]:
+        floor, sr = carry_session_risk(sr, SafetyAssessment(risk_level=risk, self_harm_history=hist))
+    assert floor and sr == {"history": True, "peak": "medium"}
+    a = _a(CrisisLevel.LOW, False); a.session_history_floor = True
+    assert decide_floor(a) == TriageAction.SUGGEST_PROFESSIONAL
+    # History alone, never distressed: no floor. Failed-closed screens don't count as distress.
+    assert carry_session_risk(None, SafetyAssessment(risk_level=CrisisLevel.LOW, self_harm_history=True))[0] is False
+    assert carry_session_risk({"history": True, "peak": "low"},
+                              SafetyAssessment(risk_level=M, safety_unverified=True))[0] is False
     print("triage: escalation-stage + hostile-rebuff + human-ask checks passed")

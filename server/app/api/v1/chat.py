@@ -32,6 +32,7 @@ from app.services.chat import (
     save_message,
     get_session_messages,
     mark_crisis_detected,
+    set_session_risk,
     mark_escalated,
     fold_older_messages,
     CONTEXT_RECENT,
@@ -151,6 +152,7 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
     """After a brain turn (WebSocket and REST alike): session flags, the user's ideation
     counter, and the clinician queue — a quiet low/medium flag for early mentions of
     suicidal thoughts, a full escalation only for imminent danger or repeated mentions."""
+    await set_session_risk(session_id, result.get("session_risk") or {})
     if _flags_crisis(result):
         await mark_crisis_detected(session_id)
     stage = result.get("risk_stage") or ""
@@ -458,7 +460,8 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
     result = await process_message(payload.content, history, profile, session_id=session_id,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
-                                   care_notes=await care_notes_context(current_user["id"]))
+                                   care_notes=await care_notes_context(current_user["id"]),
+                                   session_risk=(live_session or {}).get("session_risk"))
     metadata = to_metadata(result)
 
     # A professional may have claimed the session while the brain was composing —
@@ -589,7 +592,8 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
                                    session_id=session_id, on_progress=_progress,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
-                                   on_delta=_delta, care_notes=await care_notes_context(user_id))
+                                   on_delta=_delta, care_notes=await care_notes_context(user_id),
+                                   session_risk=(live_session or {}).get("session_risk"))
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
 
