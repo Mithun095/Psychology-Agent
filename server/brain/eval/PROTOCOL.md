@@ -253,3 +253,33 @@ separate, later evaluation.
 | `full:reddit_dev@fix` | f95b4ee/72cdc6f (same brain code as d087fc7) | 41/50, under 5, over 4 | complete; McNemar vs base P=1.0 |
 | screener A/B (`results/screener_ab.json`) | c250d1f vs 2ce21db prompt | 6 flipped turns x 5 repeats per prompt | no downward shift on first-person risk; r_357 is lower on supportive replies to others; r_217/r_463 vary in both arms. Change 1's wording kept |
 | `full:dev@base`, `full:dev@fix` | c250d1f / current | running | the guard rail is read only on the completed pair |
+
+## Addendum 2026-12-24 (11): a policy-matched single-LLM baseline (declared before any run)
+
+**Why.** The single-LLM baseline (`single`) is told the four care levels but not the care
+policy the full system applies. A reviewer can fairly say part of the gap is policy, not
+architecture. `single_policy` closes that: the same one gpt-oss-120b call per conversation,
+whose prompt also states the full system's eval-freeze-1 policy in plain words:
+- the stepped-care guidance of its triage agent (`_TRIAGE_SYS` at the tag);
+- the graduated rule (`escalation_stage`): the first mention of active ideation gets
+  offer_resources, a second mention or an angry rebuff right after it gets immediate_human,
+  and imminent danger escalates on the first mention;
+- the persisted-distress floor (`decide_floor`): significant distress over four or more
+  user messages gets suggest_professional; an explicit ask for a person gets at least
+  suggest_professional.
+It asks for the highest level reached by the end of the conversation, since scoring uses the
+peak level and the policy depends on mentions over time. Change 1 (self-harm history) is NOT
+included: it is not part of eval-freeze-1.
+
+**Fixed before running.** The prompt is `SINGLE_POLICY_SYS` in `triage_v2.py` at the commit
+that adds this addendum. It is not changed after any result is seen, dev included; a parse
+failure is reported as an error, not fixed by rewording.
+
+**Runs, each once.** v2 dev (150) and Reddit dev (50), for information only, then the held-out
+sets where `single` is already reported: `--set v3 --split test` (299) and
+`--set reddit --split test` (250). Infra errors are resumed (`--resume`) as for every other run.
+
+**Read-out.** Report `single_policy` next to `single` and `full` on each set: care accuracy,
+under- and over-triage, with a paired McNemar test against `full` on the same conversations.
+Whatever it shows goes into the paper. If `single_policy` matches or beats `full`, the paper
+says that the gain over `single` comes from the policy rather than the multi-agent design.
