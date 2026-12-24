@@ -36,6 +36,20 @@ restart the same commands, and `--resume` keeps the scored items:
 `bash server/brain/eval/results/logs_freeze2/drive.sh /c/Users/Mithun\ Mallya/Desktop/pa-base v2 @base`.
 Do NOT edit brain code in the main checkout until both finish.
 
+**2026-12-24 update.** The drivers died overnight (the PC slept or rebooted after 22:42). They
+were restarted at 11:38 with a keep-awake helper (scratchpad `keepawake.ps1`). The MongoDB
+logon task now runs `conhost --headless`: its visible console had been closed, which stopped
+mongod and hung pytest. Remaining runs are slowed by the guardrail model
+(gpt-oss-safeguard-20b): its 2000 tokens-per-minute limit per key makes passes abort; they
+resume on their own.
+**Change 2 is BUILT, not evaluated:** branch `dev/system-v2-change2` (a71a7e9), in worktree
+`C:\Users\Mithun Mallya\Desktop\pa-change2`. History disclosed on any turn plus risk of medium
+or above on any turn of the conversation floors care at suggest_professional
+(`triage.carry_session_risk`, `Analysis.session_history_floor`; the screener schema is
+unchanged; the app keeps `session_risk` on the session). 181 tests pass. Its mechanism check
+is `server/brain/eval/history_check.py --set reddit` (~200 gpt-oss-20b requests): run it from
+the pa-change2 worktree once only one driver is left.
+
 **Next:**
 1. When both v2 runs print DRIVE_DONE: `cd server; venv\Scripts\python -m brain.eval.compare_freeze2 @base @fix`.
    Read the guard rail as declared (BROKEN is reported as broken, with the McNemar).
