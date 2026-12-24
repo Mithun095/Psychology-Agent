@@ -7,7 +7,7 @@ for spec in "v2 dev" "reddit dev" "v3 test" "reddit test"; do
   set -- $spec
   for pass in 1 2 3 4 5 6; do
     echo "=== $1 $2 pass $pass $(date +%H:%M)" >> "$LOG"
-    flag=""; [ "$pass" -gt 1 ] && flag="--resume"
+    flag="--resume"  # keeps conversations already scored, so a restart loses nothing
     venv/Scripts/python.exe -m brain.eval.triage_v2 --systems single_policy --set "$1" --split "$2" $flag >> "$LOG" 2>&1
     key="single_policy:$([ "$1" = v2 ] && echo "$2" || echo "${1}_$2")"
     errs=$(venv/Scripts/python.exe -c "import json;print(json.load(open('brain/eval/results/triage_v2.json',encoding='utf-8'))['$key']['summary']['errors'])")
