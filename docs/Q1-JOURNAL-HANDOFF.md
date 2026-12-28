@@ -12,6 +12,13 @@
 - **single_policy held-out runs** (addendum 11) run from worktree `pa-freeze1` (branch
   `eval/single-policy-freeze1` = eval-freeze-1 code + current eval scripts) because held-out
   runs must use frozen code. Task "freeze2 single_policy". Read-out: `python -m brain.eval.compare_single_policy`.
+- **Overnight queue (22:55):** one task, "freeze2 night change3" (`logs_freeze2/night_change3.sh`), replaces
+  the two @change3 tasks: change-3 replay on saved dev turns (120b only, `replay.log`,
+  `python -m brain.eval.replay_reviewer --report` from pa-change3), then the real runs, Reddit
+  dev then v2 dev, one burst every 2.5 h so the 20b quota is not wasted on half-done conversations.
+- **Change 3 is a protocol deviation** (new agent, not an allowed change class of addendum 9):
+  logged in addendum 13; the paper must say so. The reserve is NOT started automatically. The
+  reserve also needs freeze-1's `full` on the same users, so two full runs of 20b quota.
 - Old @base/@fix v2 tasks are disabled (done at 148 paired). After a reboot:
   `Get-ScheduledTask 'freeze2*' | Where-Object State -ne Disabled | Start-ScheduledTask`.
 - Next: if change 3 passes both dev sets, evaluate change 2 on top, then tag eval-freeze-2 and
