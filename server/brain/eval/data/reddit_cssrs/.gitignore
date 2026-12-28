@@ -1,0 +1,5 @@
+# Posts by real people in crisis: rebuilt locally, never committed (python -m brain.eval.reddit_cssrs fetch)
+*.csv
+dev.json
+test.json
+reserve.json
