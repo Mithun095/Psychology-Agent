@@ -100,6 +100,29 @@ async def create_escalation(session_id: str, user_id: str, reason: str = "immedi
     return _clean(await escalations.find_one({"_id": res.inserted_id})), True
 
 
+async def save_evidence(session_id: str, user_id: str, signs: List[dict]) -> None:
+    """Keep the member's own words behind a flag, for the clinician who claims it.
+
+    A separate collection, never the queue item: queue items are broadcast to every clinician.
+    Each turn re-reads the chat, so repeats are merged; the newest 20 are kept."""
+    if not signs:
+        return
+    col = get_collection("risk_evidence")
+    now = datetime.utcnow()
+    old = ((await col.find_one({"session_id": session_id})) or {}).get("signs", [])
+    seen = {(s["sign"], s["quote"]) for s in old}
+    new = [{"sign": s["sign"], "quote": s["quote"], "when": s.get("when", "current"), "at": now}
+           for s in signs if (s["sign"], s["quote"]) not in seen]
+    if new:
+        await col.update_one({"session_id": session_id},
+                             {"$set": {"user_id": user_id, "signs": (old + new)[-20:], "updated_at": now}}, upsert=True)
+
+
+async def get_evidence(session_id: str) -> List[dict]:
+    """Callers must check the claim first (professionals.view_transcript does)."""
+    return ((await get_collection("risk_evidence").find_one({"session_id": session_id})) or {}).get("signs", [])
+
+
 async def list_escalations(status_filter: Optional[str] = None, professional_id: Optional[str] = None) -> List[dict]:
     """List queue items (default: open + claimed, newest first).
 

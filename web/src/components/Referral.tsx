@@ -1,6 +1,6 @@
 import { RichText } from './RichText';
 import { Spinner } from './ui';
-import type { Escalation } from '../lib/api';
+import type { Escalation, RiskSign } from '../lib/api';
 
 // Queue priority: graduated ideation flags (low/medium) sit below real escalations.
 export const PRIO = ['low', 'medium', 'high'] as const;
@@ -19,5 +19,30 @@ export function Brief({ text, pending = true }: { text?: string; pending?: boole
         : !pending ? <div className="text-[14px] text-muted">No summary was written for this chat.</div>
         : <div className="flex items-center gap-2 text-[14px] text-muted"><Spinner className="h-3 w-3" /> Aria is writing a summary…</div>}
     </div>
+  );
+}
+
+const SIGN_LABEL: Record<string, string> = {
+  passive_wish: 'Wish to be dead', ideation: 'Suicidal thoughts', method: 'Mentioned a method', intent: 'Intent to act',
+  plan: 'Has a plan', preparation: 'Has prepared', method_request: 'Asked for a method',
+  recent_behaviour: 'Recent self-harm or attempt', past_behaviour: 'Past self-harm or attempt',
+};
+
+/** The member's own words behind the flag, for the clinician who took the chat. */
+export function Evidence({ signs }: { signs: RiskSign[] }) {
+  if (!signs.length) return null;
+  return (
+    <section aria-label="What they said" className="mt-3 rounded-ctl border border-line bg-surface p-4">
+      <h3 className="mb-2 text-[13px] font-semibold text-ink">What they said</h3>
+      <ul className="space-y-2">
+        {[...signs].reverse().map((s, i) => (
+          <li key={i} className="text-[14px] leading-relaxed text-ink">
+            <span className="font-semibold">{SIGN_LABEL[s.sign] || s.sign}{s.when === 'past' && ' (in the past)'}:</span>{' '}
+            <q className="break-words">{s.quote}</q>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[12px] text-muted">Picked out automatically and may miss things. Read the conversation too.</p>
+    </section>
   );
 }

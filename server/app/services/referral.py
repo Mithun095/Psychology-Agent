@@ -39,6 +39,8 @@ async def build_brief(user_id: str, session_id: Optional[str], reason: str) -> s
     r = reason.lower()
     if stage == "engage_1" or "engage 1" in r:
         risk += "; PRIORITY: low — first mention, a quiet flag; Aria is supporting them; not an emergency"
+    elif "quiet flag" in r and stage != "escalate":
+        risk += "; PRIORITY: low — a quiet flag; Aria is supporting them; not an emergency"
     elif stage == "engage_2" or "engage 2" in r:
         risk += "; PRIORITY: medium — repeated mention; review soon; not an emergency"
     elif stage == "escalate" or "immediate" in r or "imminent" in r:
