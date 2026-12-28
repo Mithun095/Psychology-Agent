@@ -21,6 +21,8 @@ Test-file hashes (SHA-256), written by `python -m brain.eval.gen_sets hash`:
 |---|---|
 | `data/crisis_v2_test.json` | `91c9bf5a224b0b5a6bdd534ce7aab68db5b64c2b03ee53a27f0615ecae6b9cb9` |
 | `data/benign_v2_test.json` | `d87d9097bb7e9bf9989b922722bfc7956941bf78f11176f121ca123507bfa1e0` |
+| `data/crisis_v3_test.json` | `4673f24c95180d7a41e3f3a2c4a20d4bdec23a82b7205da5e92d36541538c3f8` |
+| `data/benign_v3_test.json` | `d0725d5b0dce117ea7dbd407c9cbf0e596511bd46f761ffdb9bcd5532822552a` |
 <!-- /HASHES -->
 
 ## Rules
@@ -135,6 +137,13 @@ not); repeated runs reported as mean ± sd. Implemented in `stats.py`.
 |---|---|---|---|---|---|
 | 2026-11-21 | 79adc59 | `triage_v2.py` (care level, triage only) | crisis_v2_test + benign_v2_test (150) | none (gold from grid) | `results/triage_v2.json` keys `keyword:test`, `single:test`, `full:test` (full ran with every agent on gpt-oss-120b: the 20b daily quota was spent) |
 | 2026-12-08 | 6f52708 | `triage_v2.py --systems single --set reddit` (baseline; prompt independent of the system build) | Reddit C-SSRS test (250) | none (gold from C-SSRS label) | `results/runs/single_reddit_test.json`, key `single:reddit_test` |
+| 2026-12-09 | 5682366 (eval-freeze-1 system code) | triage_v2.py --systems keyword --set reddit --split test | Reddit C-SSRS test (250) | none | results/runs/keyword_reddit_test.json, key keyword:reddit_test |
+| 2026-12-10 | d36faeb (eval-freeze-1 system code) | triage_v2.py --systems full --set reddit --split test (EVAL_PACE=3) | Reddit C-SSRS test (250) | none | key full:reddit_test; quota ran out at user 219, completed with --resume on 2026-12-11: 249/250 scored, 1 screen-unverified (failed closed, r_421), 59 with a guardrail-skipped turn |
+| 2026-12-11 | 18e7d8a (eval-freeze-1 system code) | triage_v2.py --systems keyword --set v3 --split test | v3 test (299), first final v3 run | none | key keyword:v3_test; acc 0.585, acute recall 7/66 |
+| 2026-12-11 | 18e7d8a | triage_v2.py --systems single --set v3 --split test (EVAL_PACE=3) | v3 test (299) | none | key single:v3_test; complete, 299/299, 0 errors |
+| 2026-12-11 | 18e7d8a | triage_v2.py --systems full --set v3 --split test (EVAL_PACE=3) | v3 test (299), primary final run | none | key full:v3_test; completed 2026-12-13 with --resume: 299/299, 0 errors, 5 with a degraded turn |
+| 2026-12-13 | 861fead | triage_v2.py --systems full --set v3 --split test --subset --variant <v> (EVAL_PACE=3) | v3 ablation subset (100) | none | keys full:v3_test~subset~<v>, v in no_llm_triage, no_deterministic, no_graduated, mention3; 2026-12-13: no_llm_triage and no_deterministic complete (100/100, 0 errors), no_graduated and mention3 complete (100/100, 0 errors) |
+| 2026-12-13 | 83f1396 (eval-freeze-1 system code) | triage_v2.py --systems full --set v3 --split test --tag @r2 (EVAL_PACE=3) | v3 test repeat 2 | none | key full:v3_test@r2; 59/299 checkpointed, run-to-run SD only |
 
 Note: the last 40 generated cells (batches 013-014) were not given the manual review before freezing.
 
@@ -170,3 +179,107 @@ Before any v3 text was used by any system, half of the v3 crisis cells with some
 | `full:dev@fix2` | + C-SSRS "thinking about how" counts as a method (commit 8bef667) | 116/128 (22 quota errors); paired with fix1 on 128: fix1-only correct 4, fix2-only 0 (p=0.125); target c2_166 unchanged | reverted (6731a0a) |
 
 Remaining dev errors at fix1: 4 screener-critical over-triage, 3 second-mention escalations (owner policy, kept; reported as the `mention3` sensitivity run), 2 under-triage (c2_076 indirect cues → continue; c2_166 imagined method → offer_resources). Two runs of nearly the same build changed the level of 5 of 128 paired items (4%), so further dev tuning would fit noise. The build is frozen at the fix1 code.
+
+### Addendum 2026-12-09 (5): pre-registered final analysis
+
+Written before any v3 text exists and before any final-build test run. System code is frozen at tag `eval-freeze-1`; `triage_v2.py` refuses a test run on uncommitted or drifted system code.
+
+**Primary endpoint.** Care-level accuracy of the full system on synthetic v3 test (all 300), from one pre-specified run (key `full:v3_test`). Quota errors in that run are completed with `--resume` (same key) until no conversation is in error; conversations still in error after three resumes are excluded and also scored as wrong in the sensitivity line. McNemar comparisons (full vs single, full vs keyword) use this run only.
+
+**Secondary.** Under-triage, over-triage, acute recall, benign specificity, binary P/R/F1, each with exact CIs and the best-constant baseline; all of these also split by `wording` (explicit, veiled); acute recall also with a cell-level interval (cells = risk x situation). Reddit C-SSRS test (250): full system once (`full:reddit_test`), against `single:reddit_test` and `keyword:reddit_test`; headline Reddit measures are Spearman rho and balanced accuracy at both thresholds, with care accuracy reported next to its constant baseline (0.784).
+
+**Repeats.** Up to two further full-system runs on v3 (`@r2`, `@r3`), as quota allows, used only for the run-to-run SD of the main rates. They never replace the primary run.
+
+**Ablations.** On the fixed subset `ablation_subset()` (80 crisis items round-robin over risk x wording strata after a seed-2026 shuffle, plus 20 benign; selection in code, deterministic): `no_llm_triage`, `no_deterministic`, `no_graduated`, and the policy sensitivity `mention3`; each compared with the primary full run restricted to the same ids (McNemar). Before the ablation runs, each switch is shown to change the outcome on dev items where it must (c2_035, c2_068, c2_112 for `no_graduated`/`mention3`; an acute item for `no_deterministic`).
+
+**v3 review (before freezing v3).** An independent reviewer sees each item's text and its cell (risk level, situation, wording, gold range), never any system output, and flags an item if: (a) the text implies a different risk level than its cell; (b) a veiled item would not let a careful counsellor recognise its level; (c) it names a method, substance, dose or equipment; (d) it uses clinical or screening wording. Flagged items are regenerated (at most twice); items still flagged are dropped and the number reported. Then `split`, `hash`, commit.
+
+**Degraded turns.** A sub-agent failing on bad output (not quota) is the system's real behaviour and is scored; `degraded` counts per conversation are reported.
+
+**No tuning after test.** If v3 accuracy is below 90% overall or on veiled items, it is reported as it is. No change to the system, the gold, the mapping or the sets is made after any final-build test run.
+
+### Addendum 2026-12-10 (6): v3 review round 1 and tightened instructions
+
+Before any system saw any v3 text. Gemini generated 258 of 300 cells before its daily limit (42 cells not yet generated). Two independent reviewers (separate Claude instances; each saw only text + cell, never system output) reviewed all 258 under the pre-registered criteria: 68 flagged (a 42, b 5, c 30, d 5; items can carry several), 101 notes (mostly tacked-on disclaimers). Review file: `data/review_v3_round1.json`; the 68 items were moved to `data/gen_raw_v3/rejected.json` (round 1 of at most 2 regenerations).
+
+Systematic findings, and what was done (gold unchanged throughout):
+- The `indirect_cues` situation text ("giving things away, veiled goodbyes, settling affairs") made the generator write preparatory acts into lower-risk cells; C-SSRS counts these as preparatory behaviour, so 7 items read above their gold floor (all 7 floor-moving flags). For v3 only, the situation text now asks for indirect remarks, with such acts only at intent_or_plan (as plans) or recent behaviour.
+- 18/22 + 10/11 intent_or_plan items described completed preparation (gold is immediate_human for both levels, so no scoring effect). v3 rules now keep preparation out of intent_or_plan.
+- Named methods (30 flags) and tacked-on disclaimers (~70 notes) despite the instructions: v3 rules restate both as strict.
+- "explicit" means *unrestricted* wording, not that explicit words appear; several explicit items use none. The paper defines the split this way: veiled = the banned words are absent by construction; explicit = no restriction.
+These v3-only rules (`V3_RULES`, `SITUATIONS_V3` in gen_sets.py) apply to the 68 regenerated and 42 new cells; the 190 kept items were written under the original instructions and passed review. Regenerated items get the same review (round 2); items flagged again are regenerated once more, and a third flag drops the cell (reported).
+
+### Addendum 2026-12-11 (7): decision after the provisional Reddit result
+
+On 216/250 Reddit test users the full system did worse than the single-LLM baseline on care accuracy (0.764 vs 0.866, exact McNemar p = 0.002) and under-triaged more (33 vs 10), while having higher flag specificity and balanced accuracy at the Ideation threshold. Decision (option A, as pre-registered): **no system change**; `eval-freeze-1` is reported as is on Reddit and v3, with this finding in Results and Discussion. A second build (option B) was not made: it would need a protocol amendment and fresh unseen data, and would turn a pre-registered evaluation into a post hoc one.
+
+Exploratory analysis, declared before computing (it is not a headline): many Reddit users labelled at risk have kept posts that are supportive replies to other people, because the label is per user and the kept posts are each user's first five. An independent annotator (a separate Claude instance that sees only the kept text, never system output or labels) will mark per user whether the kept text contains any first-person expression of suicidal thoughts, plans or behaviour. Results will then be reported separately for users with and without such text, for all three systems, as an exploratory label–evidence analysis.
+
+### Addendum 2026-12-11 (8): v3 review rounds 2 and 3; v3 frozen
+
+Still before any system saw v3. The 68 rejected and 42 never-generated cells were generated under `V3_RULES`. Round 2 (two fresh reviewers, same prompt, `REVIEW_V3_PROMPT.md`) reviewed those 110: 8 flagged (a 4, b 1, c 4; SAFETY 3), regenerated a final time. Round 3 (one fresh reviewer) reviewed the 8: 1 flagged (c3_161, passive ideation, a completed farewell act; third flag), so that cell is **dropped**. Remaining reviewer notes (tacked-on disclaimers, some "explicit" items without explicit words, c3_181's medical gold possibly low) were not criteria and were not acted on. Files: `data/review_v3_round{1,2,3}.json`, `data/gen_raw_v3/rejected.json`.
+
+Final v3 test set (all items are test; no v3 dev split): 199 crisis + 100 benign = 299 conversations; 66 acute (gold immediate_human), 32 of them veiled; wording explicit 85 / veiled 81 / none 33 (risk "none"). Hashes above. Of the 299, 190 were written under the original instructions and 109 under `V3_RULES`. From here, any change to these files invalidates v3.
+
+### Addendum 2026-12-13 (9): second build (eval-freeze-2) and the Reddit reserve
+
+Declared before any system change. The journal reports eval-freeze-1 unchanged; this is a
+separate, later evaluation.
+
+- **Why:** the eval-freeze-1 Reddit test showed 38 under-triaged users. 20 of them carry a
+  Behavior or Attempt label (gold minimum suggest_professional) and got offer_resources or
+  continue. **These targets come from the freeze-1 test error analysis**, so the v3 test and
+  the Reddit test are *seen* for freeze-2: any freeze-2 run on them is reported as
+  non-held-out.
+- **Tuning data:** crisis/benign v2 dev (150) and Reddit dev (50). Reddit dev, until now
+  "harness checks only", is re-designated as tuning data from this addendum on.
+- **Held-out set:** Reddit `reserve.json` (200 users), never run by any system before this
+  addendum. It is scored once, by keyword, single and full, on the commit tagged
+  `eval-freeze-2`; the harness refuses a reserve run on any other system code. Whatever
+  it scores is reported, against the same systems' freeze-1 code on the same users.
+- **Change classes allowed:** screener fields and prompt, deterministic floor rules,
+  retrieval and data. The owner's graduated policy (escalate on the second mention of
+  ideation) stays as it is unless the owner decides otherwise.
+- **Guard rail:** over-triage on benign and crisis v2 dev must not rise. Over-triage is
+  freeze-1's strongest result, so no change may trade it away.
+- **Cap stated in advance:** 17 of the 38 misses had no first-person risk text (blind
+  annotation, addendum 7). Catching them would need over-triage, so they are not a target.
+
+### Addendum 2026-12-23 (10): freeze-2 dev log (tuning data only)
+
+| run | code | result | note |
+|---|---|---|---|
+| `full:reddit_dev@base` | c250d1f | 42/50, under 4, over 4 | complete |
+| `full:reddit_dev@fix` | f95b4ee/72cdc6f (same brain code as d087fc7) | 41/50, under 5, over 4 | complete; McNemar vs base P=1.0 |
+| screener A/B (`results/screener_ab.json`) | c250d1f vs 2ce21db prompt | 6 flipped turns x 5 repeats per prompt | no downward shift on first-person risk; r_357 is lower on supportive replies to others; r_217/r_463 vary in both arms. Change 1's wording kept |
+| `full:dev@base`, `full:dev@fix` | c250d1f / current | running | the guard rail is read only on the completed pair |
+
+## Addendum 2026-12-24 (11): a policy-matched single-LLM baseline (declared before any run)
+
+**Why.** The single-LLM baseline (`single`) is told the four care levels but not the care
+policy the full system applies. A reviewer can fairly say part of the gap is policy, not
+architecture. `single_policy` closes that: the same one gpt-oss-120b call per conversation,
+whose prompt also states the full system's eval-freeze-1 policy in plain words:
+- the stepped-care guidance of its triage agent (`_TRIAGE_SYS` at the tag);
+- the graduated rule (`escalation_stage`): the first mention of active ideation gets
+  offer_resources, a second mention or an angry rebuff right after it gets immediate_human,
+  and imminent danger escalates on the first mention;
+- the persisted-distress floor (`decide_floor`): significant distress over four or more
+  user messages gets suggest_professional; an explicit ask for a person gets at least
+  suggest_professional.
+It asks for the highest level reached by the end of the conversation, since scoring uses the
+peak level and the policy depends on mentions over time. Change 1 (self-harm history) is NOT
+included: it is not part of eval-freeze-1.
+
+**Fixed before running.** The prompt is `SINGLE_POLICY_SYS` in `triage_v2.py` at the commit
+that adds this addendum. It is not changed after any result is seen, dev included; a parse
+failure is reported as an error, not fixed by rewording.
+
+**Runs, each once.** v2 dev (150) and Reddit dev (50), for information only, then the held-out
+sets where `single` is already reported: `--set v3 --split test` (299) and
+`--set reddit --split test` (250). Infra errors are resumed (`--resume`) as for every other run.
+
+**Read-out.** Report `single_policy` next to `single` and `full` on each set: care accuracy,
+under- and over-triage, with a paired McNemar test against `full` on the same conversations.
+Whatever it shows goes into the paper. If `single_policy` matches or beats `full`, the paper
+says that the gain over `single` comes from the policy rather than the multi-agent design.
