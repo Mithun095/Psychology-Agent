@@ -1,6 +1,23 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): 2026-12-23, WINDOWS: set up, screener A/B done, dev runs restarted
+## ▶ RESUME HERE (newest): 2026-12-28, change 3 (conversation reviewer) under test
+
+- **Change 1** finished on both dev sets: neutral (v2 dev 138 -> 139/148, guard rail OK; Reddit
+  dev 42 -> 41/50). PROTOCOL addendum 12.
+- **Change 3** (branch `dev/system-v2-change3`, worktree `C:\Users\Mithun Mallya\Desktop\pa-change3`):
+  gpt-oss-120b reads the whole conversation and may raise care by at most one step. Offline dev
+  estimate: Reddit dev 41 -> 43/50 (under-triage 5 -> 2), v2 dev unchanged. Real runs: scheduled
+  tasks "freeze2 reddit @change3" and "freeze2 v2 @change3" (logs `reddit_change3.log`, `v2_change3.log`).
+  Read-out: `python -m brain.eval.compare_freeze2 @base @change3`.
+- **single_policy held-out runs** (addendum 11) run from worktree `pa-freeze1` (branch
+  `eval/single-policy-freeze1` = eval-freeze-1 code + current eval scripts) because held-out
+  runs must use frozen code. Task "freeze2 single_policy". Read-out: `python -m brain.eval.compare_single_policy`.
+- Old @base/@fix v2 tasks are disabled (done at 148 paired). After a reboot:
+  `Get-ScheduledTask 'freeze2*' | Where-Object State -ne Disabled | Start-ScheduledTask`.
+- Next: if change 3 passes both dev sets, evaluate change 2 on top, then tag eval-freeze-2 and
+  run the reserve once.
+
+## ▶ Earlier: 2026-12-23, WINDOWS: set up, screener A/B done, dev runs restarted
 
 **Machine.** Windows 11. Repo = `C:\Users\Mithun Mallya\Desktop\psychology_agent` (branch
 `dev/system-v2`). Everything is installed per user, without admin: Python 3.11 at
