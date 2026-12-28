@@ -1,6 +1,22 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): 2026-12-28, change 3 (conversation reviewer) under test
+## ▶ RESUME HERE (newest): 2026-12-28 23:10, evidence agent (change 4) under test
+
+- **Change 3 alone failed the guard rail** (v2-dev over-triage 8 -> 9, Reddit dev 42 -> 45/50). Its
+  real runs were stopped unscored; tasks "freeze2 night change3" and "@change3" are disabled.
+- **Change 4 = evidence agent** (`core/evidence.py`, branch `dev/system-v2-change4`, worktree still named
+  `pa-change3`): verified C-SSRS quotes -> rule-based floor, and it gates the reviewer. PROTOCOL
+  addendum 14 has the two variants (E, RE) and the selection rule. Partial replay (21 of 286 turns
+  missing): E = no change on Reddit dev; RE = 44/49 (under 5 -> 1 vs @fix), v2 dev guard rail OK.
+- Task "freeze2 night evidence" finishes the missing turns; read-out from the worktree:
+  `python -m brain.eval.replay_evidence --report`. `results/replay_evidence.json` holds verbatim
+  Reddit quotes: git-ignored, never publish.
+- Task "freeze2 single_policy" (from `pa-freeze1`) finishes v3 test, then Reddit test.
+- Next: apply the selection rule; one real `full` dev run of the chosen variant; show the evidence to
+  the clinician who claimed the case (not built yet); then tag eval-freeze-2 and the reserve, with the
+  owner's go-ahead. No test set may be used for tuning.
+
+## ▶ Earlier: 2026-12-28, change 3 (conversation reviewer) under test
 
 - **Change 1** finished on both dev sets: neutral (v2 dev 138 -> 139/148, guard rail OK; Reddit
   dev 42 -> 41/50). PROTOCOL addendum 12.

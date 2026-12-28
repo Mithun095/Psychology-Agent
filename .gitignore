@@ -150,3 +150,6 @@ server/brain/eval/results/gemini_usage.json
 # Never commit the hand-carried secrets file or the transfer bundle
 *confidential*.md
 psychology_transfer.zip
+
+# Verbatim quotes from research users: never publish
+server/brain/eval/results/replay_evidence.json
