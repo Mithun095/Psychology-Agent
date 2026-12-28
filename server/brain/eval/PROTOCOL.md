@@ -314,3 +314,19 @@ the real runs below count, and only the reserve run is a held-out test.
 Guard rail as declared in addendum 9: v2-dev over-triage must not rise over @base (8).
 If both hold, change 3 joins the freeze-2 candidate (change 2 is evaluated after it, on top).
 Cost: one extra gpt-oss-120b call per turn, about 1-2 s, in parallel with the analysers.
+
+## Addendum 2026-12-28 (13): change 3 is a protocol deviation; replay (before any change-3 result)
+
+**Deviation.** Addendum 9 allows screener, floor-rule, retrieval and data changes. Change 3 adds
+an agent, which is outside those classes; addendum 12 did not say so. The owner asked for
+wider code changes on 2026-12-28. No `@change3` conversation was scored and the reserve was
+untouched when this was written. The paper must report it as a deviation.
+
+**Policy kept.** In a graduated-ideation stage the reviewer cannot raise to immediate_human.
+
+**Replay.** `replay_reviewer.py` applies the reviewer to the saved per-turn actions of
+`full@fix` on both dev sets, holding the rest of the system fixed. It isolates change 3 and
+needs only gpt-oss-120b. It gives an earlier answer; it does not replace the real `@change3`
+runs of addendum 12, which now run one after the other (Reddit dev, then v2 dev).
+The guard rail is read against @base as declared, on both the replay and the real run.
+The reserve is not started automatically.

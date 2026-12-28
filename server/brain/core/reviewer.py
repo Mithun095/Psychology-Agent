@@ -73,12 +73,20 @@ async def review(user_messages: Sequence[str]) -> Optional[TriageAction]:
         return None
 
 
-def raise_one_step(action: TriageAction, reviewed: Optional[TriageAction]) -> TriageAction:
-    """max(action, min(reviewed, action + 1)): only up, at most one level."""
+def raise_one_step(action: TriageAction, reviewed: Optional[TriageAction], stage: str = "") -> TriageAction:
+    """max(action, min(reviewed, action + 1)): only up, at most one level.
+
+    In a graduated-ideation stage (engage_1 / engage_2) it never raises to immediate_human:
+    when repeated ideation hands off is the owner's policy (triage.escalation_stage), not
+    this agent's call.
+    """
     if reviewed is None:
         return action
     a, r = _ORDER.index(action), _ORDER.index(reviewed)
-    return _ORDER[max(a, min(r, a + 1))]
+    new = _ORDER[max(a, min(r, a + 1))]
+    if stage.startswith("engage") and new == TriageAction.IMMEDIATE_HUMAN:
+        return action
+    return new
 
 
 if __name__ == "__main__":

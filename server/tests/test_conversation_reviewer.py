@@ -94,3 +94,10 @@ def test_triage_node_reviewer_can_escalate_one_step(monkeypatch):
 
 def test_triage_node_without_review_unchanged():
     assert asyncio.run(agent.triage_node(_state("")))["triage_action"] == C.value
+
+
+@pytest.mark.parametrize("stage", ["engage_1", "engage_2"])
+def test_graduated_stage_never_handed_off_by_reviewer(stage):
+    assert reviewer.raise_one_step(S, I, stage) == S   # the owner's graduated policy decides hand-off
+    assert reviewer.raise_one_step(O, I, stage) == S
+    assert reviewer.raise_one_step(I, I, stage) == I

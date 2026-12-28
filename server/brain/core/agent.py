@@ -230,7 +230,8 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
     )
     from core import reviewer
     reviewed = state.get("conversation_review") or ""
-    action = reviewer.raise_one_step(decision.action, TriageAction(reviewed) if reviewed else None)
+    action = reviewer.raise_one_step(decision.action, TriageAction(reviewed) if reviewed else None,
+                                     analysis.safety.escalation_stage or "")
     if action != decision.action:
         trace.event("triage", f"conversation reviewer raised care {decision.action.value} → {action.value}")
         decision.action = action
