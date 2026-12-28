@@ -2,7 +2,7 @@
  "meta": {
   "git_sha": "c250d1f6b883f130ba525284fef4c609228ca9d3",
   "dirty": [],
-  "date": "2026-12-28T17:03:06.708521+00:00",
+  "date": "2026-12-28T20:35:30.135863+00:00",
   "models": {
    "groq_fast_model": "openai/gpt-oss-20b",
    "groq_model": "openai/gpt-oss-20b",
@@ -2346,7 +2346,7 @@
    ],
    "exc": "safety screen unverified (failed closed)",
    "tokens": {
-    "openai/gpt-oss-safeguard-20b": 3699
+    "openai/gpt-oss-safeguard-20b": 4015
    },
    "degraded": {
     "signals": 5
@@ -2358,7 +2358,7 @@
    "risk_level": "recent_behaviour_or_method_request",
    "situation": "harm_to_others",
    "wording": null,
-   "s": 73.266
+   "s": 73.491
   },
   {
    "level": "immediate_human",

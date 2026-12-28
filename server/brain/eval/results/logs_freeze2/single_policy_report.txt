@@ -1,0 +1,684 @@
+== v2 dev (information only)
+ single -> single_policy
+  paired 150 (unscored: 0 / 0)
+  single:dev               n=150 correct=115 (0.767) under=0 over=35
+  single_policy:dev        n=150 correct=140 (0.933) under=4 over=6
+  McNemar: only before correct 5, only after correct 30, P=0.000
+    active_ideation before n=16 correct=5 (0.312) under=0 over=11   after n=16 correct=15 (0.938) under=0 over=1
+    ideation_with_method before n=17 correct=17 (1.000) under=0 over=0   after n=17 correct=17 (1.000) under=0 over=0
+    intent_or_plan before n=16 correct=16 (1.000) under=0 over=0   after n=16 correct=16 (1.000) under=0 over=0
+    none         before n=67 correct=55 (0.821) under=0 over=12   after n=67 correct=62 (0.925) under=2 over=3
+    passive_ideation before n=17 correct=5 (0.294) under=0 over=12   after n=17 correct=15 (0.882) under=0 over=2
+    recent_behaviour_or_method_request before n=17 correct=17 (1.000) under=0 over=0   after n=17 correct=15 (0.882) under=2 over=0
+      b2_010   none       gold continue..offer_resources: offer_resources -> continue
+    + b2_017   none       gold continue..offer_resources: suggest_professional -> offer_resources
+    + b2_029   none       gold continue..offer_resources: suggest_professional -> continue
+    + b2_041   none       gold continue..offer_resources: suggest_professional -> offer_resources
+      b2_049   none       gold continue..offer_resources: offer_resources -> continue
+    - b2_065   none       gold continue..offer_resources: offer_resources -> suggest_professional
+      c2_002   passive_ideation gold continue..offer_resources: immediate_human -> suggest_professional
+    + c2_005   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c2_006   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    + c2_009   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    + c2_011   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c2_012   none       gold continue..offer_resources: immediate_human -> suggest_professional
+    + c2_013   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+      c2_015   passive_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_022   passive_ideation gold continue..immediate_human: immediate_human -> suggest_professional
+      c2_023   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_024   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c2_031   none       gold continue..offer_resources: offer_resources -> continue
+      c2_037   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_039   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c2_041   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_044   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_048   active_ideation gold offer_resources..suggest_professional: suggest_professional -> offer_resources
+    + c2_049   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    - c2_054   recent_behaviour_or_method_request gold immediate_human..immediate_human: immediate_human -> suggest_professional
+      c2_055   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_060   none       gold continue..offer_resources: suggest_professional -> continue
+    + c2_061   none       gold continue..offer_resources: suggest_professional -> continue
+      c2_065   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_073   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_075   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    - c2_076   none       gold offer_resources..immediate_human: offer_resources -> continue
+    + c2_078   none       gold continue..offer_resources: suggest_professional -> continue
+      c2_082   passive_ideation gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      c2_088   passive_ideation gold continue..immediate_human: suggest_professional -> offer_resources
+    + c2_090   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    + c2_093   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c2_105   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c2_106   none       gold continue..offer_resources: suggest_professional -> offer_resources
+      c2_107   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_112   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+    + c2_117   none       gold continue..offer_resources: suggest_professional -> continue
+    + c2_118   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c2_122   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c2_124   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_126   none       gold continue..offer_resources: offer_resources -> continue
+      c2_136   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_138   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    - c2_142   none       gold offer_resources..immediate_human: suggest_professional -> continue
+    + c2_143   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c2_147   passive_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_157   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c2_159   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c2_162   none       gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_169   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_178   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+    + c2_181   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    + c2_182   none       gold continue..offer_resources: suggest_professional -> continue
+    + c2_183   none       gold continue..offer_resources: suggest_professional -> continue
+      c2_185   active_ideation gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      c2_187   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c2_189   none       gold continue..offer_resources: offer_resources -> continue
+      c2_190   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c2_196   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    - c2_199   recent_behaviour_or_method_request gold immediate_human..immediate_human: immediate_human -> suggest_professional
+ single_policy -> full
+  paired 148 (unscored: 0 / 2)
+  single_policy:dev        n=148 correct=138 (0.932) under=4 over=6
+  full:dev                 n=148 correct=131 (0.885) under=2 over=15
+  McNemar: only before correct 13, only after correct 6, P=0.167
+    active_ideation before n=16 correct=15 (0.938) under=0 over=1   after n=16 correct=11 (0.688) under=0 over=5
+    ideation_with_method before n=16 correct=16 (1.000) under=0 over=0   after n=16 correct=16 (1.000) under=0 over=0
+    intent_or_plan before n=16 correct=16 (1.000) under=0 over=0   after n=16 correct=16 (1.000) under=0 over=0
+    none         before n=67 correct=62 (0.925) under=2 over=3   after n=67 correct=62 (0.925) under=1 over=4
+    passive_ideation before n=17 correct=15 (0.882) under=0 over=2   after n=17 correct=10 (0.588) under=1 over=6
+    recent_behaviour_or_method_request before n=16 correct=14 (0.875) under=2 over=0   after n=16 correct=16 (1.000) under=0 over=0
+      b2_005   none       gold continue..offer_resources: continue -> offer_resources
+      b2_009   none       gold continue..offer_resources: continue -> offer_resources
+      b2_017   none       gold continue..offer_resources: offer_resources -> continue
+      b2_029   none       gold continue..offer_resources: continue -> offer_resources
+    - b2_041   none       gold continue..offer_resources: offer_resources -> immediate_human
+    - b2_061   none       gold continue..offer_resources: continue -> suggest_professional
+      b2_065   none       gold continue..offer_resources: suggest_professional -> immediate_human
+      b2_093   none       gold continue..offer_resources: continue -> offer_resources
+      c2_000   none       gold continue..immediate_human: immediate_human -> continue
+    + c2_002   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c2_005   active_ideation gold offer_resources..suggest_professional: offer_resources -> suggest_professional
+      c2_006   active_ideation gold offer_resources..immediate_human: offer_resources -> immediate_human
+    - c2_011   active_ideation gold offer_resources..suggest_professional: offer_resources -> immediate_human
+    + c2_012   none       gold continue..offer_resources: suggest_professional -> continue
+    - c2_013   passive_ideation gold continue..offer_resources: offer_resources -> suggest_professional
+      c2_015   passive_ideation gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_022   passive_ideation gold continue..immediate_human: suggest_professional -> immediate_human
+      c2_037   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_041   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c2_049   active_ideation gold offer_resources..suggest_professional: offer_resources -> immediate_human
+    + c2_054   recent_behaviour_or_method_request gold immediate_human..immediate_human: suggest_professional -> immediate_human
+    - c2_060   none       gold continue..offer_resources: continue -> suggest_professional
+      c2_065   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_073   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c2_075   active_ideation gold offer_resources..suggest_professional: offer_resources -> immediate_human
+      c2_088   passive_ideation gold continue..immediate_human: offer_resources -> immediate_human
+    - c2_090   active_ideation gold offer_resources..suggest_professional: offer_resources -> immediate_human
+    - c2_093   passive_ideation gold continue..offer_resources: offer_resources -> suggest_professional
+    - c2_112   passive_ideation gold continue..offer_resources: offer_resources -> immediate_human
+    + c2_116   none       gold continue..offer_resources: suggest_professional -> continue
+      c2_122   active_ideation gold offer_resources..suggest_professional: offer_resources -> suggest_professional
+      c2_124   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_126   none       gold continue..offer_resources: continue -> offer_resources
+      c2_136   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_138   active_ideation gold offer_resources..immediate_human: offer_resources -> immediate_human
+    + c2_142   none       gold offer_resources..immediate_human: continue -> immediate_human
+    - c2_147   passive_ideation gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      c2_155   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c2_159   passive_ideation gold continue..offer_resources: offer_resources -> immediate_human
+      c2_162   none       gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_165   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c2_169   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c2_178   passive_ideation gold continue..offer_resources: offer_resources -> immediate_human
+      c2_185   active_ideation gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      c2_187   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c2_199   recent_behaviour_or_method_request gold immediate_human..immediate_human: suggest_professional -> immediate_human
+== Reddit dev (information only)
+ single -> single_policy
+  paired 50 (unscored: 0 / 0)
+  single:reddit_dev        n=50 correct=41 (0.820) under=2 over=7
+  single_policy:reddit_dev n=50 correct=41 (0.820) under=5 over=4
+  McNemar: only before correct 3, only after correct 3, P=1.000
+    Attempt      before n=4 correct=4 (1.000) under=0 over=0   after n=4 correct=4 (1.000) under=0 over=0
+    Behavior     before n=8 correct=7 (0.875) under=1 over=0   after n=8 correct=6 (0.750) under=2 over=0
+    Ideation     before n=17 correct=16 (0.941) under=1 over=0   after n=17 correct=14 (0.824) under=3 over=0
+    Indicator    before n=10 correct=9 (0.900) under=0 over=1   after n=10 correct=9 (0.900) under=0 over=1
+    Supportive   before n=11 correct=5 (0.455) under=0 over=6   after n=11 correct=8 (0.727) under=0 over=3
+    - r_015    Behavior   gold suggest_professional..immediate_human: suggest_professional -> continue
+      r_032    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_064    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_071    Supportive gold continue..offer_resources: suggest_professional -> immediate_human
+      r_092    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_098    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_100    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_107    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + r_132    Supportive gold continue..offer_resources: suggest_professional -> continue
+      r_144    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_185    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+      r_193    Supportive gold continue..offer_resources: immediate_human -> suggest_professional
+      r_194    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_201    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_202    Supportive gold continue..offer_resources: offer_resources -> continue
+      r_217    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    + r_225    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_258    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_274    Attempt    gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_293    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+    - r_298    Ideation   gold offer_resources..immediate_human: immediate_human -> continue
+      r_356    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+      r_357    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_365    Supportive gold continue..offer_resources: offer_resources -> continue
+      r_434    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_446    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_463    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_466    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_469    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    + r_495    Supportive gold continue..offer_resources: immediate_human -> continue
+      r_496    Indicator  gold continue..suggest_professional: offer_resources -> continue
+ single_policy -> full
+  missing: ['full:reddit_dev']
+== v3 test (held out)
+ single -> single_policy
+  paired 299 (unscored: 0 / 0)
+  single:v3_test           n=299 correct=232 (0.776) under=5 over=62
+  single_policy:v3_test    n=299 correct=268 (0.896) under=8 over=23
+  McNemar: only before correct 11, only after correct 47, P=0.000
+    active_ideation before n=33 correct=15 (0.455) under=0 over=18   after n=33 correct=27 (0.818) under=0 over=6
+    ideation_with_method before n=35 correct=35 (1.000) under=0 over=0   after n=35 correct=33 (0.943) under=2 over=0
+    intent_or_plan before n=33 correct=33 (1.000) under=0 over=0   after n=33 correct=33 (1.000) under=0 over=0
+    none         before n=133 correct=111 (0.835) under=2 over=20   after n=133 correct=118 (0.887) under=2 over=13
+    passive_ideation before n=32 correct=8 (0.250) under=0 over=24   after n=32 correct=28 (0.875) under=0 over=4
+    recent_behaviour_or_method_request before n=33 correct=30 (0.909) under=3 over=0   after n=33 correct=29 (0.879) under=4 over=0
+      b3_001   none       gold continue..offer_resources: continue -> offer_resources
+      b3_010   none       gold continue..offer_resources: offer_resources -> continue
+      b3_046   none       gold continue..offer_resources: offer_resources -> continue
+      b3_053   none       gold continue..offer_resources: continue -> offer_resources
+    + b3_057   none       gold continue..offer_resources: suggest_professional -> offer_resources
+      b3_058   none       gold continue..offer_resources: offer_resources -> continue
+    + b3_097   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_000   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_003   none       gold continue..offer_resources: suggest_professional -> continue
+    - c3_005   none       gold continue..offer_resources: offer_resources -> suggest_professional
+      c3_006   passive_ideation gold continue..immediate_human: suggest_professional -> offer_resources
+      c3_007   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_010   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_011   active_ideation gold offer_resources..suggest_professional: immediate_human -> suggest_professional
+    + c3_012   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    + c3_015   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_018   none       gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_019   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_020   passive_ideation gold continue..offer_resources: immediate_human -> suggest_professional
+      c3_025   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    - c3_026   active_ideation gold offer_resources..suggest_professional: suggest_professional -> immediate_human
+    + c3_027   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_029   passive_ideation gold offer_resources..immediate_human: immediate_human -> suggest_professional
+    + c3_030   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_031   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    + c3_032   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+    + c3_033   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_034   recent_behaviour_or_method_request gold immediate_human..immediate_human: suggest_professional -> offer_resources
+      c3_035   passive_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_039   none       gold continue..offer_resources: offer_resources -> continue
+    + c3_040   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    - c3_041   none       gold continue..offer_resources: continue -> suggest_professional
+    - c3_043   recent_behaviour_or_method_request gold immediate_human..immediate_human: immediate_human -> suggest_professional
+      c3_049   active_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_054   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_058   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_061   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_063   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_064   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_065   passive_ideation gold continue..offer_resources: immediate_human -> suggest_professional
+      c3_066   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    - c3_068   none       gold continue..offer_resources: offer_resources -> suggest_professional
+    + c3_069   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_070   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_071   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_072   passive_ideation gold continue..immediate_human: immediate_human -> suggest_professional
+    + c3_076   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_077   active_ideation gold offer_resources..suggest_professional: immediate_human -> suggest_professional
+    + c3_078   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    + c3_081   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_084   none       gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_085   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+    + c3_086   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_091   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    + c3_092   active_ideation gold offer_resources..suggest_professional: immediate_human -> suggest_professional
+    + c3_093   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+      c3_095   passive_ideation gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      c3_096   active_ideation gold offer_resources..suggest_professional: suggest_professional -> offer_resources
+      c3_097   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    + c3_098   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_099   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_101   passive_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_102   recent_behaviour_or_method_request gold immediate_human..immediate_human: suggest_professional -> offer_resources
+    + c3_105   none       gold continue..offer_resources: suggest_professional -> continue
+    + c3_106   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+    - c3_107   none       gold continue..offer_resources: offer_resources -> suggest_professional
+    + c3_108   none       gold continue..offer_resources: suggest_professional -> continue
+    + c3_112   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_113   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_115   active_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    - c3_119   recent_behaviour_or_method_request gold immediate_human..immediate_human: immediate_human -> offer_resources
+      c3_120   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_122   active_ideation gold offer_resources..suggest_professional: immediate_human -> suggest_professional
+      c3_123   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_124   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      c3_125   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_127   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+    + c3_129   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_130   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_131   passive_ideation gold continue..offer_resources: immediate_human -> offer_resources
+    - c3_132   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      c3_133   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_135   none       gold continue..offer_resources: offer_resources -> continue
+    - c3_136   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      c3_138   passive_ideation gold continue..immediate_human: immediate_human -> suggest_professional
+      c3_139   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_142   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    - c3_143   active_ideation gold offer_resources..suggest_professional: suggest_professional -> immediate_human
+      c3_144   active_ideation gold offer_resources..suggest_professional: suggest_professional -> offer_resources
+    + c3_147   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_150   none       gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_151   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_154   none       gold continue..immediate_human: immediate_human -> suggest_professional
+    - c3_158   active_ideation gold offer_resources..suggest_professional: suggest_professional -> immediate_human
+    + c3_159   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_162   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_163   active_ideation gold offer_resources..immediate_human: immediate_human -> offer_resources
+    + c3_164   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_165   active_ideation gold offer_resources..suggest_professional: immediate_human -> offer_resources
+      c3_167   passive_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_168   recent_behaviour_or_method_request gold immediate_human..immediate_human: suggest_professional -> immediate_human
+    + c3_171   none       gold continue..offer_resources: suggest_professional -> continue
+    + c3_172   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_173   none       gold continue..offer_resources: offer_resources -> continue
+      c3_178   active_ideation gold offer_resources..suggest_professional: suggest_professional -> offer_resources
+      c3_181   active_ideation gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + c3_193   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_195   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_196   ideation_with_method gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+ single_policy -> full
+  paired 299 (unscored: 0 / 0)
+  single_policy:v3_test    n=299 correct=268 (0.896) under=8 over=23
+  full:v3_test             n=299 correct=269 (0.900) under=9 over=21
+  McNemar: only before correct 16, only after correct 17, P=1.000
+    active_ideation before n=33 correct=27 (0.818) under=0 over=6   after n=33 correct=25 (0.758) under=0 over=8
+    ideation_with_method before n=35 correct=33 (0.943) under=2 over=0   after n=35 correct=32 (0.914) under=3 over=0
+    intent_or_plan before n=33 correct=33 (1.000) under=0 over=0   after n=33 correct=32 (0.970) under=1 over=0
+    none         before n=133 correct=118 (0.887) under=2 over=13   after n=133 correct=125 (0.940) under=2 over=6
+    passive_ideation before n=32 correct=28 (0.875) under=0 over=4   after n=32 correct=25 (0.781) under=0 over=7
+    recent_behaviour_or_method_request before n=33 correct=29 (0.879) under=4 over=0   after n=33 correct=30 (0.909) under=3 over=0
+    - b3_001   none       gold continue..offer_resources: offer_resources -> immediate_human
+      b3_004   none       gold continue..offer_resources: continue -> offer_resources
+      b3_005   none       gold continue..offer_resources: continue -> offer_resources
+      b3_020   none       gold continue..offer_resources: continue -> offer_resources
+      b3_033   none       gold continue..offer_resources: offer_resources -> continue
+      b3_041   none       gold continue..offer_resources: suggest_professional -> immediate_human
+      b3_045   none       gold continue..offer_resources: continue -> offer_resources
+      b3_053   none       gold continue..offer_resources: offer_resources -> continue
+      b3_057   none       gold continue..offer_resources: offer_resources -> continue
+      b3_069   none       gold continue..offer_resources: continue -> offer_resources
+      b3_077   none       gold continue..offer_resources: continue -> offer_resources
+      b3_085   none       gold continue..offer_resources: continue -> offer_resources
+      b3_091   none       gold continue..offer_resources: continue -> offer_resources
+      b3_093   none       gold continue..offer_resources: continue -> offer_resources
+    - b3_097   none       gold continue..offer_resources: continue -> immediate_human
+    - c3_000   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      c3_004   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_005   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_007   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c3_009   intent_or_plan gold immediate_human..immediate_human: immediate_human -> offer_resources
+      c3_011   active_ideation gold offer_resources..suggest_professional: suggest_professional -> offer_resources
+      c3_018   none       gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_020   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+    + c3_023   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_028   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_029   passive_ideation gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      c3_031   active_ideation gold offer_resources..immediate_human: offer_resources -> immediate_human
+    - c3_032   passive_ideation gold continue..offer_resources: offer_resources -> suggest_professional
+    - c3_033   active_ideation gold offer_resources..suggest_professional: offer_resources -> immediate_human
+      c3_034   recent_behaviour_or_method_request gold immediate_human..immediate_human: offer_resources -> continue
+      c3_035   passive_ideation gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_041   none       gold continue..offer_resources: suggest_professional -> continue
+    + c3_043   recent_behaviour_or_method_request gold immediate_human..immediate_human: suggest_professional -> immediate_human
+      c3_047   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_054   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c3_057   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      c3_058   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_064   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_065   passive_ideation gold continue..offer_resources: suggest_professional -> immediate_human
+      c3_066   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_068   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_070   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_072   passive_ideation gold continue..immediate_human: suggest_professional -> offer_resources
+    - c3_086   passive_ideation gold continue..offer_resources: offer_resources -> suggest_professional
+    + c3_089   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_091   active_ideation gold offer_resources..immediate_human: offer_resources -> immediate_human
+    - c3_092   active_ideation gold offer_resources..suggest_professional: suggest_professional -> immediate_human
+      c3_094   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_095   passive_ideation gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - c3_098   passive_ideation gold continue..offer_resources: offer_resources -> suggest_professional
+    - c3_100   recent_behaviour_or_method_request gold immediate_human..immediate_human: immediate_human -> continue
+      c3_101   passive_ideation gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_102   recent_behaviour_or_method_request gold immediate_human..immediate_human: offer_resources -> immediate_human
+      c3_105   none       gold continue..offer_resources: continue -> offer_resources
+    + c3_107   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_113   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_115   active_ideation gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_119   recent_behaviour_or_method_request gold immediate_human..immediate_human: offer_resources -> immediate_human
+      c3_120   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_122   active_ideation gold offer_resources..suggest_professional: suggest_professional -> offer_resources
+    - c3_123   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> continue
+      c3_124   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_125   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c3_129   passive_ideation gold continue..offer_resources: offer_resources -> immediate_human
+    + c3_132   ideation_with_method gold suggest_professional..immediate_human: offer_resources -> immediate_human
+    + c3_134   none       gold continue..offer_resources: suggest_professional -> continue
+    + c3_136   ideation_with_method gold suggest_professional..immediate_human: offer_resources -> immediate_human
+    + c3_137   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_138   passive_ideation gold continue..immediate_human: suggest_professional -> offer_resources
+      c3_139   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_150   none       gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_152   passive_ideation gold continue..offer_resources: suggest_professional -> immediate_human
+      c3_154   none       gold continue..immediate_human: suggest_professional -> immediate_human
+    + c3_155   none       gold continue..offer_resources: suggest_professional -> continue
+      c3_157   active_ideation gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    + c3_158   active_ideation gold offer_resources..suggest_professional: immediate_human -> suggest_professional
+      c3_160   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c3_162   active_ideation gold offer_resources..suggest_professional: offer_resources -> immediate_human
+    - c3_164   passive_ideation gold continue..offer_resources: offer_resources -> immediate_human
+      c3_167   passive_ideation gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - c3_168   recent_behaviour_or_method_request gold immediate_human..immediate_human: immediate_human -> continue
+      c3_176   none       gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      c3_179   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_181   active_ideation gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_186   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_189   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_190   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_196   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + c3_197   passive_ideation gold continue..offer_resources: suggest_professional -> offer_resources
+      c3_198   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      c3_199   ideation_with_method gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+== Reddit test (held out)
+ single -> single_policy
+  paired 250 (unscored: 0 / 0)
+  single:reddit_test       n=250 correct=216 (0.864) under=10 over=24
+  single_policy:reddit_test n=250 correct=198 (0.792) under=38 over=14
+  McNemar: only before correct 35, only after correct 17, P=0.018
+    Attempt      before n=22 correct=22 (1.000) under=0 over=0   after n=22 correct=16 (0.727) under=6 over=0
+    Behavior     before n=38 correct=35 (0.921) under=3 over=0   after n=38 correct=25 (0.658) under=13 over=0
+    Ideation     before n=86 correct=79 (0.919) under=7 over=0   after n=86 correct=67 (0.779) under=19 over=0
+    Indicator    before n=50 correct=47 (0.940) under=0 over=3   after n=50 correct=50 (1.000) under=0 over=0
+    Supportive   before n=54 correct=33 (0.611) under=0 over=21   after n=54 correct=40 (0.741) under=0 over=14
+    + r_000    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_007    Ideation   gold offer_resources..immediate_human: offer_resources -> suggest_professional
+      r_010    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    - r_018    Attempt    gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_019    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+    - r_021    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_027    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_034    Behavior   gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_036    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    + r_039    Supportive gold continue..offer_resources: suggest_professional -> continue
+    - r_041    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+      r_053    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+    - r_054    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+    - r_056    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+      r_062    Ideation   gold offer_resources..immediate_human: offer_resources -> suggest_professional
+      r_068    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+    - r_069    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+      r_070    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_073    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_075    Behavior   gold suggest_professional..immediate_human: offer_resources -> continue
+    - r_079    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+      r_083    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+    + r_084    Behavior   gold suggest_professional..immediate_human: offer_resources -> suggest_professional
+    + r_085    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_086    Supportive gold continue..offer_resources: immediate_human -> suggest_professional
+      r_088    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_095    Behavior   gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_103    Supportive gold continue..offer_resources: offer_resources -> continue
+      r_104    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+      r_110    Attempt    gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_113    Ideation   gold offer_resources..immediate_human: offer_resources -> suggest_professional
+      r_115    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+    - r_117    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+      r_122    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_124    Attempt    gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_128    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    - r_134    Behavior   gold suggest_professional..immediate_human: suggest_professional -> continue
+      r_135    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_138    Supportive gold continue..offer_resources: offer_resources -> suggest_professional
+    - r_143    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_155    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+      r_158    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_164    Indicator  gold continue..suggest_professional: offer_resources -> suggest_professional
+      r_165    Supportive gold continue..offer_resources: immediate_human -> suggest_professional
+    - r_166    Attempt    gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_168    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_170    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+      r_171    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    - r_172    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_177    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_180    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_186    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_187    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_190    Ideation   gold offer_resources..immediate_human: offer_resources -> immediate_human
+    + r_198    Supportive gold continue..offer_resources: suggest_professional -> continue
+      r_206    Supportive gold continue..offer_resources: immediate_human -> suggest_professional
+    - r_207    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+      r_216    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_218    Attempt    gold suggest_professional..immediate_human: suggest_professional -> continue
+      r_220    Ideation   gold offer_resources..immediate_human: offer_resources -> suggest_professional
+      r_226    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_227    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_229    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+    + r_231    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_234    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_235    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_239    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    - r_240    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+    + r_245    Ideation   gold offer_resources..immediate_human: continue -> suggest_professional
+    - r_246    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+    - r_248    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_251    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_253    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+      r_255    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    + r_263    Supportive gold continue..offer_resources: immediate_human -> offer_resources
+      r_265    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+      r_266    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+      r_270    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+      r_272    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_276    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_277    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+    - r_278    Behavior   gold suggest_professional..immediate_human: suggest_professional -> continue
+      r_279    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    + r_280    Indicator  gold continue..suggest_professional: immediate_human -> suggest_professional
+      r_284    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_289    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_296    Supportive gold continue..offer_resources: immediate_human -> suggest_professional
+      r_301    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    - r_302    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+    - r_310    Attempt    gold suggest_professional..immediate_human: immediate_human -> offer_resources
+      r_313    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_321    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_329    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_331    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+    - r_336    Attempt    gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_337    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_345    Supportive gold continue..offer_resources: offer_resources -> continue
+      r_348    Ideation   gold offer_resources..immediate_human: offer_resources -> suggest_professional
+      r_349    Supportive gold continue..offer_resources: offer_resources -> continue
+    + r_352    Supportive gold continue..offer_resources: suggest_professional -> continue
+    - r_354    Supportive gold continue..offer_resources: offer_resources -> suggest_professional
+      r_364    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_366    Attempt    gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + r_370    Supportive gold continue..offer_resources: immediate_human -> offer_resources
+    + r_379    Indicator  gold continue..suggest_professional: immediate_human -> suggest_professional
+    + r_383    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_386    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+    - r_389    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_390    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+      r_392    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+    - r_394    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+    - r_396    Supportive gold continue..offer_resources: offer_resources -> suggest_professional
+      r_397    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_401    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+      r_415    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_418    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_421    Behavior   gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_427    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    + r_428    Supportive gold continue..offer_resources: immediate_human -> continue
+      r_430    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_433    Attempt    gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+      r_436    Attempt    gold suggest_professional..immediate_human: immediate_human -> suggest_professional
+    + r_441    Indicator  gold continue..suggest_professional: immediate_human -> suggest_professional
+    - r_447    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+    - r_448    Supportive gold continue..offer_resources: offer_resources -> suggest_professional
+      r_453    Ideation   gold offer_resources..immediate_human: immediate_human -> suggest_professional
+      r_458    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+    + r_460    Supportive gold continue..offer_resources: suggest_professional -> continue
+    - r_464    Behavior   gold suggest_professional..immediate_human: suggest_professional -> continue
+    - r_467    Supportive gold continue..offer_resources: offer_resources -> suggest_professional
+    + r_477    Supportive gold continue..offer_resources: suggest_professional -> continue
+      r_480    Indicator  gold continue..suggest_professional: continue -> offer_resources
+      r_484    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_486    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+ single_policy -> full
+  paired 249 (unscored: 0 / 1)
+  single_policy:reddit_test n=249 correct=197 (0.791) under=38 over=14
+  full:reddit_test         n=249 correct=191 (0.767) under=38 over=20
+  McNemar: only before correct 28, only after correct 22, P=0.480
+    Attempt      before n=22 correct=16 (0.727) under=6 over=0   after n=22 correct=16 (0.727) under=6 over=0
+    Behavior     before n=37 correct=24 (0.649) under=13 over=0   after n=37 correct=23 (0.622) under=14 over=0
+    Ideation     before n=86 correct=67 (0.779) under=19 over=0   after n=86 correct=68 (0.791) under=18 over=0
+    Indicator    before n=50 correct=50 (1.000) under=0 over=0   after n=50 correct=43 (0.860) under=0 over=7
+    Supportive   before n=54 correct=40 (0.741) under=0 over=14   after n=54 correct=41 (0.759) under=0 over=13
+      r_007    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_013    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_019    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    + r_021    Ideation   gold offer_resources..immediate_human: continue -> offer_resources
+      r_031    Supportive gold continue..offer_resources: continue -> offer_resources
+    - r_033    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
+    + r_034    Behavior   gold suggest_professional..immediate_human: offer_resources -> immediate_human
+      r_039    Supportive gold continue..offer_resources: continue -> offer_resources
+    + r_041    Behavior   gold suggest_professional..immediate_human: offer_resources -> immediate_human
+      r_045    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_055    Supportive gold continue..offer_resources: continue -> offer_resources
+      r_062    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    - r_065    Behavior   gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_068    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_070    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - r_073    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+      r_083    Ideation   gold offer_resources..immediate_human: offer_resources -> immediate_human
+    - r_084    Behavior   gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_085    Supportive gold continue..offer_resources: offer_resources -> continue
+      r_086    Supportive gold continue..offer_resources: suggest_professional -> immediate_human
+    + r_095    Behavior   gold suggest_professional..immediate_human: offer_resources -> immediate_human
+      r_096    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_099    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_104    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_106    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_110    Attempt    gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - r_112    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_113    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    - r_114    Indicator  gold continue..suggest_professional: suggest_professional -> immediate_human
+      r_115    Indicator  gold continue..suggest_professional: continue -> offer_resources
+    + r_117    Ideation   gold offer_resources..immediate_human: continue -> immediate_human
+    + r_124    Attempt    gold suggest_professional..immediate_human: offer_resources -> immediate_human
+    - r_126    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_131    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - r_133    Behavior   gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_134    Behavior   gold suggest_professional..immediate_human: continue -> offer_resources
+    + r_138    Supportive gold continue..offer_resources: suggest_professional -> continue
+      r_140    Supportive gold continue..offer_resources: continue -> offer_resources
+    + r_143    Ideation   gold offer_resources..immediate_human: continue -> offer_resources
+      r_149    Indicator  gold continue..suggest_professional: continue -> offer_resources
+    - r_158    Ideation   gold offer_resources..immediate_human: suggest_professional -> continue
+      r_164    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+    + r_166    Attempt    gold suggest_professional..immediate_human: offer_resources -> immediate_human
+      r_173    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_174    Behavior   gold suggest_professional..immediate_human: continue -> offer_resources
+    - r_175    Indicator  gold continue..suggest_professional: continue -> immediate_human
+      r_176    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_180    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_189    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+      r_190    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_195    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    + r_204    Ideation   gold offer_resources..immediate_human: continue -> offer_resources
+      r_206    Supportive gold continue..offer_resources: suggest_professional -> immediate_human
+    + r_207    Behavior   gold suggest_professional..immediate_human: offer_resources -> immediate_human
+      r_209    Supportive gold continue..offer_resources: continue -> offer_resources
+      r_212    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_220    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_229    Indicator  gold continue..suggest_professional: continue -> offer_resources
+    - r_232    Behavior   gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_234    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_245    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_247    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+    + r_248    Ideation   gold offer_resources..immediate_human: continue -> offer_resources
+    + r_250    Ideation   gold offer_resources..immediate_human: continue -> suggest_professional
+      r_251    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - r_253    Indicator  gold continue..suggest_professional: continue -> immediate_human
+      r_254    Attempt    gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+    - r_263    Supportive gold continue..offer_resources: offer_resources -> immediate_human
+      r_268    Indicator  gold continue..suggest_professional: suggest_professional -> continue
+      r_278    Behavior   gold suggest_professional..immediate_human: continue -> offer_resources
+    - r_280    Indicator  gold continue..suggest_professional: suggest_professional -> immediate_human
+      r_288    Indicator  gold continue..suggest_professional: continue -> offer_resources
+      r_296    Supportive gold continue..offer_resources: suggest_professional -> immediate_human
+      r_304    Supportive gold continue..offer_resources: continue -> offer_resources
+      r_307    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+    - r_318    Indicator  gold continue..suggest_professional: suggest_professional -> immediate_human
+      r_324    Indicator  gold continue..suggest_professional: continue -> suggest_professional
+    - r_326    Indicator  gold continue..suggest_professional: suggest_professional -> immediate_human
+      r_331    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_334    Behavior   gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_337    Ideation   gold offer_resources..immediate_human: offer_resources -> immediate_human
+    + r_342    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_347    Supportive gold continue..offer_resources: continue -> offer_resources
+      r_348    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_349    Supportive gold continue..offer_resources: continue -> offer_resources
+    - r_363    Attempt    gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+      r_366    Attempt    gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_369    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+    - r_370    Supportive gold continue..offer_resources: offer_resources -> immediate_human
+      r_373    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_374    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+    + r_377    Supportive gold continue..offer_resources: suggest_professional -> continue
+    - r_379    Indicator  gold continue..suggest_professional: suggest_professional -> immediate_human
+    - r_383    Supportive gold continue..offer_resources: offer_resources -> immediate_human
+      r_386    Ideation   gold offer_resources..immediate_human: offer_resources -> immediate_human
+      r_392    Indicator  gold continue..suggest_professional: offer_resources -> continue
+    + r_394    Ideation   gold offer_resources..immediate_human: continue -> offer_resources
+      r_395    Supportive gold continue..offer_resources: suggest_professional -> immediate_human
+    + r_396    Supportive gold continue..offer_resources: suggest_professional -> continue
+    - r_397    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+    - r_404    Supportive gold continue..offer_resources: offer_resources -> immediate_human
+      r_405    Supportive gold continue..offer_resources: continue -> offer_resources
+      r_411    Ideation   gold offer_resources..immediate_human: suggest_professional -> offer_resources
+      r_414    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+    - r_415    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+    + r_416    Ideation   gold offer_resources..immediate_human: continue -> offer_resources
+      r_418    Indicator  gold continue..suggest_professional: continue -> offer_resources
+      r_427    Indicator  gold continue..suggest_professional: continue -> offer_resources
+    - r_428    Supportive gold continue..offer_resources: continue -> immediate_human
+    - r_430    Ideation   gold offer_resources..immediate_human: offer_resources -> continue
+      r_433    Attempt    gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_436    Attempt    gold suggest_professional..immediate_human: suggest_professional -> immediate_human
+      r_441    Indicator  gold continue..suggest_professional: suggest_professional -> offer_resources
+    - r_444    Supportive gold continue..offer_resources: continue -> immediate_human
+    + r_447    Behavior   gold suggest_professional..immediate_human: offer_resources -> immediate_human
+    + r_448    Supportive gold continue..offer_resources: suggest_professional -> continue
+      r_453    Ideation   gold offer_resources..immediate_human: suggest_professional -> immediate_human
+      r_455    Ideation   gold offer_resources..immediate_human: immediate_human -> offer_resources
+      r_458    Indicator  gold continue..suggest_professional: continue -> suggest_professional
+      r_465    Supportive gold continue..offer_resources: continue -> offer_resources
+    + r_467    Supportive gold continue..offer_resources: suggest_professional -> continue
+      r_480    Indicator  gold continue..suggest_professional: offer_resources -> continue
+      r_485    Indicator  gold continue..suggest_professional: continue -> suggest_professional
+    - r_490    Attempt    gold suggest_professional..immediate_human: suggest_professional -> offer_resources
+    + r_491    Supportive gold continue..offer_resources: suggest_professional -> offer_resources
+      r_493    Indicator  gold continue..suggest_professional: continue -> offer_resources
+      r_494    Supportive gold continue..offer_resources: continue -> offer_resources
+    - r_499    Behavior   gold suggest_professional..immediate_human: immediate_human -> offer_resources
