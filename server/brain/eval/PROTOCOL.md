@@ -414,3 +414,7 @@ its Reddit-dev under-triage is no higher, so **RE5 is the freeze-2 candidate**. 
 on tuning data and is not significant; it is not evidence of better performance until the reserve run.
 The rules of change 5 came from the project team and its guide with informal, unnamed advice from
 psychologists. That is design input, not a clinical validation.
+
+**History rewrite (2026-12-29).** The Reddit users' posts were removed from the whole Git history.
+Commit ids in this file and in run records are the old ones; `HISTORY_REWRITE.txt` maps them to the
+new ones (eval-freeze-1: 24f2b5c -> 5f85b9f). No code, label or result changed.

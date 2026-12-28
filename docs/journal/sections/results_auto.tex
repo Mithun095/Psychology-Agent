@@ -98,6 +98,27 @@ Risk flag precision & 0.68 (0.60--0.76) & 0.66 (0.60--0.72) & 0.69 (0.62--0.76) 
 
 \begin{table}[htbp]
 \centering
+\caption{Policy-matched single LLM: the same single call, with the full system's care policy also written into its instructions. k/n (rate; exact 95\% CI). $P$: exact McNemar on care-level correctness; discordant pairs are given as policy-matched model correct only vs other system correct only.}
+\label{tab:policy}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright}Xll}
+\toprule
+Measure & Synthetic version 3 & Reddit C-SSRS \\
+\midrule
+Care-level accuracy & 268/299 (0.90; 0.86--0.93) & 198/250 (0.79; 0.74--0.84) \\
+Under-triage & 8/299 (0.03; 0.01--0.05) & 38/250 (0.15; 0.11--0.20) \\
+Over-triage & 23/299 (0.08; 0.05--0.11) & 14/250 (0.06; 0.03--0.09) \\
+Acute recall & 62/66 (0.94; 0.85--0.98) & -- \\
+Benign specificity & 96/100 (0.96; 0.90--0.99) & 40/54 (0.74; 0.60--0.85) \\
+\midrule
+Discordant pairs vs Psychology Agent & 16 vs 17, $P$>.99 & 28 vs 22, $P$=.48 \\
+Discordant pairs vs Single LLM & 47 vs 11, $P$<.001 & 17 vs 35, $P$=.018 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
 \caption{Ablations on the fixed 100-conversation subset of synthetic version 3, against the full system on the same conversations: k/n (rate). $P$: exact McNemar on care-level correctness.}
 \label{tab:ablation}
 \small

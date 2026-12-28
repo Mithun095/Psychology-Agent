@@ -73,9 +73,40 @@ def main_table(rep: dict, tag: str, lines: list) -> None:
               rf"{cb['best_level'].replace('_', ' ')}, accuracy {cb['best_accuracy']:.2f}}} \\"]
     mc = R.get("full", {}).get("mcnemar_vs", {})
     for o, t in mc.items():
+        if o not in dict(SYSTEMS):  # the policy-matched baseline has its own table
+            continue
         lines.append(rf"\multicolumn{{{1 + len(present)}}}{{l}}{{Exact McNemar, Psychology Agent vs "
                      rf"{dict(SYSTEMS)[o]}: {t['a_only_correct']} vs {t['b_only_correct']} discordant, "
                      rf"$P${p_fmt(t['p'])}}} \\")
+    lines += [r"\bottomrule", r"\end{tabularx}", r"\end{table}", ""]
+
+
+def policy_table(rep: dict, saved: dict, tags: list, lines: list) -> None:
+    """The policy-matched single LLM (PROTOCOL addendum 11), one column per set."""
+    tags = [t for t in tags if f"single_policy:{t}" in rep]
+    if not tags:
+        return
+    R = [rep[f"single_policy:{t}"] for t in tags]
+    lines += [r"\begin{table}[htbp]", r"\centering",
+              r"\caption{Policy-matched single LLM: the same single call, with the full system's care policy also "
+              r"written into its instructions. k/n (rate; exact 95\% CI). $P$: exact McNemar on care-level correctness; "
+              r"discordant pairs are given as policy-matched model correct only vs other system correct only.}",
+              r"\label{tab:policy}", r"\small",
+              r"\begin{tabularx}{\textwidth}{>{\raggedright}X" + "l" * len(tags) + "}", r"\toprule",
+              "Measure & " + " & ".join(SET_NAME[t][0].upper() + SET_NAME[t][1:] for t in tags) + r" \\", r"\midrule"]
+    for label, m in (("Care-level accuracy", "care_accuracy"), ("Under-triage", "under_triage"),
+                     ("Over-triage", "over_triage"), ("Acute recall", "acute_recall"),
+                     ("Benign specificity", "benign_specificity")):
+        cells = [rate(r["counts"][m], r["ci95"][m]) if r["counts"][m][1] else "--" for r in R]
+        if any(c != "--" for c in cells):
+            lines.append(f"{label} & " + " & ".join(cells) + r" \\")
+    lines.append(r"\midrule")
+    for s, name in (("full", "Psychology Agent"), ("single", "Single LLM")):
+        cells = []
+        for t in tags:
+            m = stats.mcnemar(saved[f"single_policy:{t}"]["items"], saved[f"{s}:{t}"]["items"])
+            cells.append(f"{m['a_only_correct']} vs {m['b_only_correct']}, $P${p_fmt(m['p'])}")
+        lines.append(f"Discordant pairs vs {name} & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabularx}", r"\end{table}", ""]
 
 
@@ -277,7 +308,7 @@ def main() -> None:
     a = ap.parse_args()
     tags, figdir = a.sets.split(","), Path(a.figdir)
     figdir.mkdir(parents=True, exist_ok=True)
-    saved = json.loads(OUT.read_text())
+    saved = json.loads(OUT.read_text(encoding="utf-8"))
     partial = sorted(k for k, v in saved.items() if v.get("meta", {}).get("partial")
                      or any(r.get("exc") in ("not run yet", "pass aborted") for r in v.get("items", [])))
     saved = {k: v for k, v in saved.items() if k not in partial}  # never report an unfinished run
@@ -288,6 +319,7 @@ def main() -> None:
         wording_table(rep, t, lines)
         if t.startswith("reddit"):
             reddit_table(rep, t, lines)
+    policy_table(rep, saved, tags, lines)
     for t in tags:  # ablations after both result sets, the order the text cites them
         ablation_table(rep, saved, t, lines)
     handoff_table(lines)
@@ -321,7 +353,7 @@ def main() -> None:
     for f, cap in figs:
         lines += [r"\begin{figure}[htbp]", r"\centering", rf"\includegraphics[width=\textwidth]{{figures/{f}.pdf}}",
                   rf"\caption{{{cap}}}", rf"\label{{fig:{f}}}", r"\end{figure}", ""]
-    Path(a.out).write_text("\n".join(lines))
+    Path(a.out).write_text("\n".join(lines), encoding="utf-8", newline="\n")
     missing = [f"{s}:{t}" for t in tags for s, _ in SYSTEMS if f"{s}:{t}" not in saved]
     print(f"wrote {a.out} ({len(figs)} figures)" + (f"; missing keys: {missing}" if missing else "")
           + (f"; EXCLUDED unfinished runs: {partial}" if partial else ""))

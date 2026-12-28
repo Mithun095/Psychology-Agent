@@ -1,6 +1,19 @@
 # Q1 Journal Effort — Handoff
 
-## ▶ RESUME HERE (newest): 2026-12-28 23:10, evidence agent (change 4) under test
+## ▶ RESUME HERE (newest): 2026-12-29, runs finished, history rewritten, paper text updated
+
+- **Evidence agent selected: RE5** (PROTOCOL addendum 16). Reddit dev 45/50, under 1; v2 dev 139/148, over 8,
+  guard rail OK. Tuning data, not significant. Merged into `dev/system-v2`.
+- **single_policy (held out) matches `full`**: v3 268 vs 269/299 (P=1.0), Reddit 198/250 vs 191/249 (P=.48),
+  both with 38 under-triaged. The paper now says the gain comes from the care policy, not the agents.
+- **Git history rewritten 2026-12-29** to remove Reddit posts; old -> new ids in
+  `server/brain/eval/HISTORY_REWRITE.txt`. eval-freeze-1 is now 5f85b9f. Ids below are the OLD ones.
+  Other clones must be re-cloned. Backups: `%USERPROFILE%\psychology-private\git-backup-20261229`.
+- **The PDF/DOCX in `journal_final/` predate these text changes**: rebuild (needs LaTeX + pandoc) before use.
+- The rule form was answered by the project team and guide with informal, unnamed advice: not a clinical validation.
+- Next: one real `full` dev run of RE5; owner's go-ahead; tag eval-freeze-2; reserve run once.
+
+## ▶ Earlier: 2026-12-28 23:10, evidence agent (change 4) under test
 
 - **Change 3 alone failed the guard rail** (v2-dev over-triage 8 -> 9, Reddit dev 42 -> 45/50). Its
   real runs were stopped unscored; tasks "freeze2 night change3" and "@change3" are disabled.
