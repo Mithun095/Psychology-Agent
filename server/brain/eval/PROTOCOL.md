@@ -330,3 +330,31 @@ needs only gpt-oss-120b. It gives an earlier answer; it does not replace the rea
 runs of addendum 12, which now run one after the other (Reddit dev, then v2 dev).
 The guard rail is read against @base as declared, on both the replay and the real run.
 The reserve is not started automatically.
+
+## Addendum 2026-12-28 (14): change 3 replay result; change 4 (evidence agent), before any run
+
+**Change 3 replay, complete.** Reddit dev: @base 42/50 (under 4, over 4) -> 45/50 (under 1, over 4),
+P=0.25. v2 dev (148 paired): 138 (under 2, over 8) -> 138 (under 1, over 9). **Guard rail BROKEN**
+(over-triage 8 -> 9; against @fix the one new error is c2_112, a passive wish raised to
+suggest_professional). Change 3 alone is therefore not a freeze-2 candidate. Its real `@change3`
+runs were stopped with 0 conversations scored, to save quota.
+
+**Change 4** (branch `dev/system-v2-change4`, `core/evidence.py`; owner approved more agents on
+2026-12-28; like change 3 it is outside addendum 9's change classes, a deviation to report). A
+gpt-oss-120b agent lists C-SSRS signs with exact quotes from the user's messages; code drops
+quotes that are not in the messages; fixed rules map signs to a care floor. It only raises care.
+The rules follow the app's policy. The C-SSRS mapping needs a clinician's confirmation.
+
+**Two variants, both reported:**
+- **E:** change 1 + evidence agent.
+- **RE:** change 1 + reviewer + evidence agent; the reviewer may go above offer_resources only
+  with verified evidence beyond a passive wish. The gate restates the existing policy line ("do not
+  suggest a professional for this alone") but was prompted by c2_112, so RE's v2-dev result is
+  optimistic.
+
+**Selection rule, fixed now.** Replay on both dev sets (`replay_evidence.py`, saved @fix turns).
+A variant is eligible only if v2-dev over-triage is not above @base on the paired conversations.
+Among eligible variants take the fewest under-triaged on Reddit dev, then the most correct on
+Reddit dev, then the simpler (E). If none is eligible, neither is frozen as it stands. Prompt and
+rules are not edited after results; any later version is a new, numbered change. 50 Reddit users
+are too few to prove a difference; the reserve is the test.

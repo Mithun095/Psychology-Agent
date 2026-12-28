@@ -97,6 +97,8 @@ class AgentState(TypedDict):
     region: str
     # Change 3: the conversation reviewer's level for this turn ('' = none / failed).
     conversation_review: str
+    # Change 4: verified risk signs with quotes (None = evidence agent off / failed).
+    evidence: Optional[List[dict]]
     # Orchestration verification
     verification_replans: int
     supervisor_feedback: str
@@ -142,11 +144,13 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
             "guard_allowed": True,
             "guard_category": GuardCategory.OK.value,
             "conversation_review": "",
+            "evidence": None,
         }
     guard_task = asyncio.create_task(guardrails.screen(message, history))
-    from core import reviewer
-    review_task = asyncio.create_task(reviewer.review(
-        [str(m.content) for m in messages if isinstance(m, HumanMessage)]))
+    from core import evidence, reviewer
+    user_messages = [str(m.content) for m in messages if isinstance(m, HumanMessage)]
+    review_task = asyncio.create_task(reviewer.review(user_messages))
+    evidence_task = asyncio.create_task(evidence.extract(user_messages))
     result = await analyze(message, history)
     try:
         # p50 ~0.5 s, so it has nearly always finished by now; don't let an outlier hold the reply.
@@ -203,8 +207,12 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
     reviewed = await review_task  # bounded by settings.review_timeout_seconds; None on failure
     if reviewed is not None:
         trace.event("reviewer", f"whole conversation → {reviewed.value} (may raise care one step)")
+    signs = await evidence_task  # same bound
+    if signs:  # names only: the quotes are sensitive and stay out of the trace / audit log
+        trace.event("evidence", "verified signs: " + ", ".join(sorted({s["sign"] for s in signs})))
     return {
         "conversation_review": reviewed.value if reviewed is not None else "",
+        "evidence": signs,
         "current_mood": result.signals.mood,
         "crisis_level": result.safety.risk_level,
         "requires_human": result.safety.requires_human,
@@ -228,14 +236,16 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
         supervisor_feedback=state.get("supervisor_feedback", ""),
         message=_latest_user_message(state.get("messages", [])),
     )
-    from core import reviewer
+    from core import evidence
     reviewed = state.get("conversation_review") or ""
-    action = reviewer.raise_one_step(decision.action, TriageAction(reviewed) if reviewed else None,
-                                     analysis.safety.escalation_stage or "")
+    latest = sum(isinstance(m, HumanMessage) for m in state.get("messages", []))
+    action = evidence.combine(decision.action, analysis.safety.escalation_stage or "", state.get("evidence"),
+                              latest, TriageAction(reviewed) if reviewed else None,
+                              gate=settings.enable_evidence_agent)
     if action != decision.action:
-        trace.event("triage", f"conversation reviewer raised care {decision.action.value} → {action.value}")
+        trace.event("triage", f"reviewer / evidence raised care {decision.action.value} → {action.value}")
         decision.action = action
-        decision.rationale += " The whole conversation warrants more support, so care was raised one step."
+        decision.rationale += " The conversation as a whole warrants more support, so care was raised."
     return {
         "triage_action": decision.action.value,
         "triage_rationale": decision.rationale,
@@ -474,6 +484,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         prefetch=None,
         prior_risk_mentions=0,
         conversation_review="",
+        evidence=None,
     )
 
 
@@ -541,6 +552,7 @@ async def run_agent(
         "guard_category": result.get("guard_category", GuardCategory.OK.value),
         "risk_stage": ((result.get("analysis") or {}).get("safety") or {}).get("escalation_stage", ""),
         "analysis": result.get("analysis", {}),
+        "evidence": result.get("evidence") or [],
         "trace": t.as_dict(),
         "state": result,
     }

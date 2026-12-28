@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     # one step per turn (core/reviewer.py). It runs beside the analysers; fails open.
     enable_conversation_review: bool = True
     review_timeout_seconds: float = 8.0
+    # Change 4 (eval-freeze-2): quotes the user's own words for each C-SSRS sign; code verifies
+    # the quotes and maps them to a care floor (core/evidence.py). Only raises care; fails open.
+    enable_evidence_agent: bool = True
+    evidence_timeout_seconds: float = 8.0
     # Graduated suicidal-ideation care: mentions in this rolling window count toward
     # escalation (1st: engage + low-priority flag, 2nd: medium, 3rd: escalate).
     risk_mention_window_days: int = 7

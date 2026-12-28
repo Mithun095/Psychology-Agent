@@ -38,3 +38,4 @@ def _no_conversation_reviewer(monkeypatch):
     """Change 3's reviewer is a live 120b call: off unless a test turns it on (test_conversation_reviewer)."""
     from core.config import settings
     monkeypatch.setattr(settings, "enable_conversation_review", False)
+    monkeypatch.setattr(settings, "enable_evidence_agent", False)
