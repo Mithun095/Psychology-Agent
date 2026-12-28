@@ -115,6 +115,8 @@ export interface Escalation {
   fallback_shown_at?: string | null;
   sla_breached?: boolean;
 }
+/** A risk sign with the member's own words; sent only to the clinician who claimed the chat. */
+export interface RiskSign { sign: string; quote: string; when: string; at: string }
 /** 'auto' = never set: on call only while the dashboard is open. */
 export type Availability = 'available' | 'busy' | 'away' | 'auto';
 
@@ -378,7 +380,7 @@ export function getClientProfile(userId: string): Promise<Profile> { return requ
 export function getClientSessions(userId: string): Promise<{ session_id: string; created_at: string; message_count: number }[]> {
   return request(`/api/v1/professionals/clients/${userId}/sessions`);
 }
-export function getTranscript(sessionId: string): Promise<{ session_id: string; user_id: string; messages: ChatMessage[] }> {
+export function getTranscript(sessionId: string): Promise<{ session_id: string; user_id: string; messages: ChatMessage[]; evidence?: RiskSign[] }> {
   return request(`/api/v1/professionals/sessions/${sessionId}/transcript`);
 }
 export function proSendMessage(sessionId: string, content: string): Promise<unknown> {

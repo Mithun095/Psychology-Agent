@@ -7,7 +7,7 @@ import * as api from '../../lib/api';
 import { Escalation, Client, Profile, ChatMessage, Appointment } from '../../lib/api';
 import { MoodTrend, ScreenerTrend } from '../../components/Trends';
 import { RichText } from '../../components/RichText';
-import { Brief, PRIO, PRIO_LABEL, PRIO_TONE } from '../../components/Referral';
+import { Brief, Evidence, PRIO, PRIO_LABEL, PRIO_TONE } from '../../components/Referral';
 import { enablePush } from '../../lib/push';
 import { ApplicationStatus } from '../../components/ApplicationStatus';
 import { CallBar, CallVideo, CareNotePanel, useCall } from '../../components/Call';
@@ -38,6 +38,7 @@ export default function ProDashboard() {
   const [appts, setAppts] = useState<Appointment[]>([]);
   const [sel, setSel] = useState<Selection>(null);
   const [transcript, setTranscript] = useState<ChatMessage[]>([]);
+  const [evidence, setEvidence] = useState<api.RiskSign[]>([]);
   const [clientProfile, setClientProfile] = useState<Profile | null>(null);
   const [input, setInput] = useState('');
   const [redeem, setRedeem] = useState('');
@@ -48,7 +49,7 @@ export default function ProDashboard() {
   const [alerts, setAlerts] = useState<Record<string, { esc: Escalation; step: number }>>({});
   const [pushOn, setPushOn] = useState(false);
   // Losing verification drops every claim: don't come back to a stale open panel.
-  useEffect(() => { if (!verified) { setSel(null); setTranscript([]); setAlerts({}); } }, [verified]);
+  useEffect(() => { if (!verified) { setSel(null); setTranscript([]); setEvidence([]); setAlerts({}); } }, [verified]);
   useEffect(() => { if (verified) api.getMyAvailability().then(r => setAvailability(r.availability)).catch(() => {}); }, [verified]);
   // One action at a time: a double-click must not claim, close or send twice.
   const [acting, setActing] = useState('');
@@ -185,10 +186,15 @@ export default function ProDashboard() {
     return () => { stopped = true; socket?.close(); };
   }, [verified, refresh, refreshUser]);
 
+  const showChat = (sid: string, chat: Awaited<ReturnType<typeof api.getTranscript>>) => {
+    const cur = selRef.current;
+    if (cur?.kind === 'escalation' && cur.esc.session_id !== sid) return; // they moved on to another case
+    setTranscript(chat.messages); setEvidence(chat.evidence || []);
+  };
   const openEscalation = async (esc: Escalation) => {
-    setSel({ kind: 'escalation', esc }); setClientProfile(null); setTranscript([]); setNote('');
+    setSel({ kind: 'escalation', esc }); setClientProfile(null); setTranscript([]); setEvidence([]); setNote('');
     if (esc.status === 'claimed' && esc.claimed_by === user?.id) {
-      try { setTranscript((await api.getTranscript(esc.session_id)).messages); } catch { /* needs claim */ }
+      try { showChat(esc.session_id, await api.getTranscript(esc.session_id)); } catch { /* needs claim */ }
     }
   };
   const claim = (esc: Escalation) => act(`claim:${esc.id}`, async () => {
@@ -196,7 +202,7 @@ export default function ProDashboard() {
       const updated = await api.claimEscalation(esc.id);
       setEscalations(p => p.map(e => e.id === esc.id ? updated : e));
       setSel({ kind: 'escalation', esc: updated });
-      setTranscript((await api.getTranscript(esc.session_id)).messages);
+      showChat(esc.session_id, await api.getTranscript(esc.session_id));
     } catch (e) { setNote(e instanceof Error ? e.message : 'Could not claim'); }
   });
   const close = (esc: Escalation) => act(`close:${esc.id}`, async () => {
@@ -429,7 +435,7 @@ export default function ProDashboard() {
               </div>
 
               {/* Once joined, the conversation is the main view: cap the brief so it can't squeeze the thread. */}
-              <div className={cx('shrink-0 border-b border-line p-4', sel.esc.status !== 'open' && 'scroll-soft max-h-[30%] overflow-y-auto')}><Brief text={sel.esc.brief} /></div>
+              <div className={cx('shrink-0 border-b border-line p-4', sel.esc.status !== 'open' && 'scroll-soft max-h-[30%] overflow-y-auto')}><Brief text={sel.esc.brief} />{sel.esc.status === 'claimed' && <Evidence signs={evidence} />}</div>
               {sel.esc.status === 'open' ? (
                 <div className="flex flex-1 items-center justify-center p-8 text-center text-[15px] leading-relaxed text-muted"><p className="max-w-[44ch]">Take over to read the conversation and respond in person. Aria steps back while you&apos;re here.</p></div>
               ) : (

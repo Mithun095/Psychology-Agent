@@ -44,7 +44,7 @@ from app.services.calls import care_notes_context
 from app.services.brain import process_message, to_metadata, to_orchestration, generate_greeting, risk_mention_window_days
 from core.background import spawn  # brain/ is on sys.path via app.services.brain
 from app.services.profile import update_profile_after_turn, get_profile, recent_risk_mentions, record_risk_mention, flush_card
-from app.services.escalation import brief_escalation, create_escalation
+from app.services.escalation import brief_escalation, create_escalation, save_evidence
 from app.utils.websocket import manager
 from app.utils.security import redeem_ws_ticket
 from app.utils.ratelimit import chat_limiter, transcribe_limiter, speak_limiter
@@ -161,11 +161,18 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
     if escalate:
         await mark_escalated(session_id)
     priority = "high" if escalate else _STAGE_PRIORITY.get(stage)
+    reason = "immediate_human" if escalate else f"suicidal ideation ({stage.replace('_', ' ')})"
+    signs = result.get("evidence") or []
+    if not priority and result.get("triage_action") == "suggest_professional" and any(
+            s["sign"] in ("passive_wish", "ideation", "method") and s.get("when") != "past" for s in signs):
+        # The screener saw no ideation, but verified words made Aria suggest a professional.
+        priority, reason = "low", "possible suicidal thoughts (quiet flag)"
     if priority:
         await _raise_escalation(
             session_id, user_id, priority,
-            reason="immediate_human" if escalate else f"suicidal ideation ({stage.replace('_', ' ')})",
+            reason=reason,
             mention_count=prior_mentions + (1 if stage else 0))
+        await save_evidence(session_id, user_id, signs)
 
 
 async def _raise_escalation(session_id: str, user_id: str, priority: str, reason: str,

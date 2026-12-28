@@ -54,6 +54,7 @@ async def create_indexes():
         ("card_pending", [("user_id", 1)]),                       # queued turns for the card
         ("credentials", [("user_id", 1)]),                        # a clinician's uploaded proof
         ("escalations", [("user_id", 1), ("status", 1)]),        # handoff-status, claimed-by
+        ("risk_evidence", [("session_id", 1)]),                  # quotes behind a flag
         ("consents", [("professional_id", 1), ("revoked", 1)]),  # a pro's client list
         ("access_logs", [("owner_user_id", 1), ("at", -1)]),
         ("mood_logs", [("user_id", 1), ("at", -1)]),

@@ -99,10 +99,8 @@ async def view_transcript(professional: dict, session_id: str) -> dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     owner_id = session["user_id"]
 
-    allowed = await consent_svc.has_consent(owner_id, professional["id"], SCOPE_TRANSCRIPT)
-    if not allowed:
-        allowed = await escalation_svc.is_session_claimed_by(professional["id"], session_id)
-    if not allowed:
+    claimed = await escalation_svc.is_session_claimed_by(professional["id"], session_id)
+    if not (claimed or await consent_svc.has_consent(owner_id, professional["id"], SCOPE_TRANSCRIPT)):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No consent to view this transcript",
@@ -110,7 +108,9 @@ async def view_transcript(professional: dict, session_id: str) -> dict:
     await consent_svc.log_access(professional["id"], professional.get("role", "professional"),
                                  owner_id, SCOPE_TRANSCRIPT, session_id=session_id)
     messages = await get_session_messages(session_id)
-    return {"session_id": session_id, "user_id": owner_id, "messages": messages}
+    # The words behind the flag are for the clinician handling it, not for everyone with consent.
+    evidence = await escalation_svc.get_evidence(session_id) if claimed else []
+    return {"session_id": session_id, "user_id": owner_id, "messages": messages, "evidence": evidence}
 
 
 async def list_client_sessions(professional: dict, user_id: str) -> List[dict]:
