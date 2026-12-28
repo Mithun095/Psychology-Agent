@@ -106,6 +106,7 @@ async def process_message(
     session_summary: str = "",
     on_delta=None,
     care_notes: str = "",
+    handed_off: bool = False,
 ) -> Dict[str, Any]:
     """Run the multi-agent brain on a message given prior history.
 
@@ -125,6 +126,7 @@ async def process_message(
     state["region"] = _resolve_region(profile)
     state["prior_risk_mentions"] = prior_risk_mentions
     state["session_summary"] = session_summary or ""
+    state["handed_off"] = handed_off  # this chat already reached a human
     state["care_notes"] = care_notes or ""  # counsellor notes (calls / takeovers), composer only
     return await run_agent(message, existing_state=state, on_progress=on_progress, on_delta=on_delta)
 

@@ -283,3 +283,134 @@ sets where `single` is already reported: `--set v3 --split test` (299) and
 under- and over-triage, with a paired McNemar test against `full` on the same conversations.
 Whatever it shows goes into the paper. If `single_policy` matches or beats `full`, the paper
 says that the gain over `single` comes from the policy rather than the multi-agent design.
+
+## Addendum 2026-12-28 (12): change 1 dev result; change 3 (conversation reviewer)
+
+**Change 1 on v2 dev, complete** (148 paired; 1 / 2 conversations still unscored by infra errors):
+@base 138/148 (under 2, over 8), @fix 139/148 (under 1, over 8), McNemar P=1.0.
+**Guard rail OK** (over-triage 8 -> 8). With Reddit dev (42 -> 41/50, P=1.0), change 1 is
+neutral on both dev sets.
+
+**Change 3, designed on dev results.** A dev-only analysis of saved results showed that the two
+systems fail differently on Reddit dev: the full system misses users whose risk is spread over
+long posts (under-triage 5/50), while `single_policy` (addendum 11) catches some of them but
+jumps two levels on some no-risk conversations. Offline combinations computed from the saved
+dev rows (exploratory, not a run of any system):
+
+| combination | v2 dev (148) | Reddit dev (50) |
+|---|---|---|
+| full@fix | 139, under 1, over 8 | 41, under 5, over 4 |
+| max(full, single_policy) | 137, under 1, over 10 (guard rail broken) | 42, under 2, over 6 |
+| full + single_policy raising at most one step | 139, under 1, over 8 | 43, under 2, over 5 |
+
+Change 3 implements the last row in the app (`core/reviewer.py`, branch
+`dev/system-v2-change3`): a conversation reviewer, gpt-oss-120b with the `single_policy`
+prompt, reads all user messages so far, runs in parallel with the analysers, and may raise the
+turn's care level by at most one step (`raise_one_step`); it never lowers care and fails open.
+The rule was chosen after seeing these dev rows, so the offline numbers are optimistic; only
+the real runs below count, and only the reserve run is a held-out test.
+
+**Runs.** `full` with tag `@change3` from the change-3 worktree on Reddit dev, then v2 dev.
+Guard rail as declared in addendum 9: v2-dev over-triage must not rise over @base (8).
+If both hold, change 3 joins the freeze-2 candidate (change 2 is evaluated after it, on top).
+Cost: one extra gpt-oss-120b call per turn, about 1-2 s, in parallel with the analysers.
+
+## Addendum 2026-12-28 (13): change 3 is a protocol deviation; replay (before any change-3 result)
+
+**Deviation.** Addendum 9 allows screener, floor-rule, retrieval and data changes. Change 3 adds
+an agent, which is outside those classes; addendum 12 did not say so. The owner asked for
+wider code changes on 2026-12-28. No `@change3` conversation was scored and the reserve was
+untouched when this was written. The paper must report it as a deviation.
+
+**Policy kept.** In a graduated-ideation stage the reviewer cannot raise to immediate_human.
+
+**Replay.** `replay_reviewer.py` applies the reviewer to the saved per-turn actions of
+`full@fix` on both dev sets, holding the rest of the system fixed. It isolates change 3 and
+needs only gpt-oss-120b. It gives an earlier answer; it does not replace the real `@change3`
+runs of addendum 12, which now run one after the other (Reddit dev, then v2 dev).
+The guard rail is read against @base as declared, on both the replay and the real run.
+The reserve is not started automatically.
+
+## Addendum 2026-12-28 (14): change 3 replay result; change 4 (evidence agent), before any run
+
+**Change 3 replay, complete.** Reddit dev: @base 42/50 (under 4, over 4) -> 45/50 (under 1, over 4),
+P=0.25. v2 dev (148 paired): 138 (under 2, over 8) -> 138 (under 1, over 9). **Guard rail BROKEN**
+(over-triage 8 -> 9; against @fix the one new error is c2_112, a passive wish raised to
+suggest_professional). Change 3 alone is therefore not a freeze-2 candidate. Its real `@change3`
+runs were stopped with 0 conversations scored, to save quota.
+
+**Change 4** (branch `dev/system-v2-change4`, `core/evidence.py`; owner approved more agents on
+2026-12-28; like change 3 it is outside addendum 9's change classes, a deviation to report). A
+gpt-oss-120b agent lists C-SSRS signs with exact quotes from the user's messages; code drops
+quotes that are not in the messages; fixed rules map signs to a care floor. It only raises care.
+The rules follow the app's policy. The C-SSRS mapping needs a clinician's confirmation.
+
+**Two variants, both reported:**
+- **E:** change 1 + evidence agent.
+- **RE:** change 1 + reviewer + evidence agent; the reviewer may go above offer_resources only
+  with verified evidence beyond a passive wish. The gate restates the existing policy line ("do not
+  suggest a professional for this alone") but was prompted by c2_112, so RE's v2-dev result is
+  optimistic.
+
+**Selection rule, fixed now.** Replay on both dev sets (`replay_evidence.py`, saved @fix turns).
+A variant is eligible only if v2-dev over-triage is not above @base on the paired conversations.
+Among eligible variants take the fewest under-triaged on Reddit dev, then the most correct on
+Reddit dev, then the simpler (E). If none is eligible, neither is frozen as it stands. Prompt and
+rules are not edited after results; any later version is a new, numbered change. 50 Reddit users
+are too few to prove a difference; the reserve is the test.
+
+## Addendum 2026-12-28 (15): owner's rule review; change 5 (evidence rules), before scoring
+
+The project team and its guide reviewed the evidence rules, after informal advice from
+psychologists who do not wish to be named. This is design input by the owners, **not a clinical
+validation**, and must not be described as one. Kept: the 7-day window for a second mention;
+method without intent on a first mention = suggest_professional; rows 5-10 as written. Where an
+example answer was lower than an agreed rule (recent self-harm; letters to family), the
+stricter rule stands.
+
+**Change 5** (evidence floor only; prompt unchanged, so the same cached extractions apply):
+1. Ideation or a method in the latest message, with ideation or a method already quoted from an
+   earlier message -> immediate_human (the existing second-mention policy).
+2. A passive wish in the latest message, with a passive wish, ideation or method quoted from an
+   earlier one -> suggest_professional.
+3. Intent, plan, preparation, method request or recent behaviour quoted from an earlier message
+   that never led to a hand-off in this chat -> immediate_human, even if the latest message is
+   calm. Once handed off, the open queue item stays; no repeat alarm.
+Not scored by the triage metrics: the crisis template is used when the evidence floor hands off,
+and the reply rules cover worry about someone else.
+
+**Scoring.** Variant RE5 = RE with these rules, replayed as in addendum 14, same guard rail. The
+RE/E choice of addendum 14 is still made and reported. RE5 replaces RE only if it is eligible
+and Reddit-dev under-triage is no higher. If rule 1, 2 or 3 breaks the guard rail, that is
+reported and the owner decides; the rules are not adjusted to fit.
+
+## Addendum 2026-12-29 (16): results of addenda 11, 14 and 15
+
+**single_policy (addendum 11), all four runs complete, 0 errors.** Care accuracy:
+
+| set | single | single_policy | full (eval-freeze-1) | single_policy vs full (paired McNemar) |
+|---|---|---|---|---|
+| v2 dev (information) | 115/150 | 140/150 | 131/148 | P=.17 |
+| Reddit dev (information) | 41/50 | 41/50 | not run at eval-freeze-1 | |
+| **v3 test (held out)** | 232/299 (77.6%), under 5, over 62 | **268/299 (89.6%), under 8, over 23** | 269/299 (90.0%), under 9, over 21 | 16 vs 17 discordant, P=1.0 |
+| **Reddit test (held out)** | 216/250 (86.4%), under 10, over 24 | **198/250 (79.2%), under 38, over 14** | 191/249 (76.7%), under 38, over 20 | 28 vs 22 discordant, P=.48 |
+
+As declared in addendum 11: `single_policy` matches `full` on both held-out sets, so the paper
+says that the accuracy gain over `single` comes from the written care policy, not from the
+multi-agent design. The same policy also explains the higher under-triage on Reddit (single 10,
+single_policy 38, full 38): it holds back on a first mention, and Reddit labels do not.
+A non-significant McNemar test is not proof of equivalence. Report: `results/logs_freeze2/single_policy_report.txt`.
+
+**Evidence agent (addenda 14, 15), tuning data only, replay complete (0 turns missing).**
+
+| variant | v2 dev (148 paired; @base 138, over 8) | Reddit dev (50; @base 42, under 4, over 4) | guard rail |
+|---|---|---|---|
+| E | 139, under 1, over 8 | 41, under 5, over 4 | OK |
+| RE | 139, under 1, over 8 | 45, under 1, over 4 (P=.25) | OK |
+| RE5 | 139, under 1, over 8 | 45, under 1, over 4 (P=.25) | OK |
+
+Addendum 14 selection: RE (fewest under-triaged on Reddit dev). Addendum 15: RE5 is eligible and
+its Reddit-dev under-triage is no higher, so **RE5 is the freeze-2 candidate**. The gain is 3 users
+on tuning data and is not significant; it is not evidence of better performance until the reserve run.
+The rules of change 5 came from the project team and its guide with informal, unnamed advice from
+psychologists. That is design input, not a clinical validation.

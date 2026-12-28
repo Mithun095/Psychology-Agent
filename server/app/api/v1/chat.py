@@ -458,6 +458,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
     result = await process_message(payload.content, history, profile, session_id=session_id,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
+                                   handed_off=bool((live_session or {}).get("escalated_to_professional")),
                                    care_notes=await care_notes_context(current_user["id"]))
     metadata = to_metadata(result)
 
@@ -589,6 +590,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
                                    session_id=session_id, on_progress=_progress,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
+                                   handed_off=bool((live_session or {}).get("escalated_to_professional")),
                                    on_delta=_delta, care_notes=await care_notes_context(user_id))
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
