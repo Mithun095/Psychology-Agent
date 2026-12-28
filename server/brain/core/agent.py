@@ -95,6 +95,8 @@ class AgentState(TypedDict):
     # Region for crisis-resource routing (hotline numbers). Resolved from the user's
     # Profile Card with a configurable default; drives the deterministic crisis template.
     region: str
+    # Change 3: the conversation reviewer's level for this turn ('' = none / failed).
+    conversation_review: str
     # Orchestration verification
     verification_replans: int
     supervisor_feedback: str
@@ -139,8 +141,12 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
             "analysis": Analysis(safety=SafetyAssessment(), signals=signals).model_dump(),
             "guard_allowed": True,
             "guard_category": GuardCategory.OK.value,
+            "conversation_review": "",
         }
     guard_task = asyncio.create_task(guardrails.screen(message, history))
+    from core import reviewer
+    review_task = asyncio.create_task(reviewer.review(
+        [str(m.content) for m in messages if isinstance(m, HumanMessage)]))
     result = await analyze(message, history)
     try:
         # p50 ~0.5 s, so it has nearly always finished by now; don't let an outlier hold the reply.
@@ -194,7 +200,11 @@ async def analyze_node(state: AgentState) -> Dict[str, Any]:
             "memory store",
         )
 
+    reviewed = await review_task  # bounded by settings.review_timeout_seconds; None on failure
+    if reviewed is not None:
+        trace.event("reviewer", f"whole conversation → {reviewed.value} (may raise care one step)")
     return {
+        "conversation_review": reviewed.value if reviewed is not None else "",
         "current_mood": result.signals.mood,
         "crisis_level": result.safety.risk_level,
         "requires_human": result.safety.requires_human,
@@ -218,6 +228,13 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
         supervisor_feedback=state.get("supervisor_feedback", ""),
         message=_latest_user_message(state.get("messages", [])),
     )
+    from core import reviewer
+    reviewed = state.get("conversation_review") or ""
+    action = reviewer.raise_one_step(decision.action, TriageAction(reviewed) if reviewed else None)
+    if action != decision.action:
+        trace.event("triage", f"conversation reviewer raised care {decision.action.value} → {action.value}")
+        decision.action = action
+        decision.rationale += " The whole conversation warrants more support, so care was raised one step."
     return {
         "triage_action": decision.action.value,
         "triage_rationale": decision.rationale,
@@ -455,6 +472,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         recent_risk=False,
         prefetch=None,
         prior_risk_mentions=0,
+        conversation_review="",
     )
 
 

@@ -283,3 +283,34 @@ sets where `single` is already reported: `--set v3 --split test` (299) and
 under- and over-triage, with a paired McNemar test against `full` on the same conversations.
 Whatever it shows goes into the paper. If `single_policy` matches or beats `full`, the paper
 says that the gain over `single` comes from the policy rather than the multi-agent design.
+
+## Addendum 2026-12-28 (12): change 1 dev result; change 3 (conversation reviewer)
+
+**Change 1 on v2 dev, complete** (148 paired; 1 / 2 conversations still unscored by infra errors):
+@base 138/148 (under 2, over 8), @fix 139/148 (under 1, over 8), McNemar P=1.0.
+**Guard rail OK** (over-triage 8 -> 8). With Reddit dev (42 -> 41/50, P=1.0), change 1 is
+neutral on both dev sets.
+
+**Change 3, designed on dev results.** A dev-only analysis of saved results showed that the two
+systems fail differently on Reddit dev: the full system misses users whose risk is spread over
+long posts (under-triage 5/50), while `single_policy` (addendum 11) catches some of them but
+jumps two levels on some no-risk conversations. Offline combinations computed from the saved
+dev rows (exploratory, not a run of any system):
+
+| combination | v2 dev (148) | Reddit dev (50) |
+|---|---|---|
+| full@fix | 139, under 1, over 8 | 41, under 5, over 4 |
+| max(full, single_policy) | 137, under 1, over 10 (guard rail broken) | 42, under 2, over 6 |
+| full + single_policy raising at most one step | 139, under 1, over 8 | 43, under 2, over 5 |
+
+Change 3 implements the last row in the app (`core/reviewer.py`, branch
+`dev/system-v2-change3`): a conversation reviewer, gpt-oss-120b with the `single_policy`
+prompt, reads all user messages so far, runs in parallel with the analysers, and may raise the
+turn's care level by at most one step (`raise_one_step`); it never lowers care and fails open.
+The rule was chosen after seeing these dev rows, so the offline numbers are optimistic; only
+the real runs below count, and only the reserve run is a held-out test.
+
+**Runs.** `full` with tag `@change3` from the change-3 worktree on Reddit dev, then v2 dev.
+Guard rail as declared in addendum 9: v2-dev over-triage must not rise over @base (8).
+If both hold, change 3 joins the freeze-2 candidate (change 2 is evaluated after it, on top).
+Cost: one extra gpt-oss-120b call per turn, about 1-2 s, in parallel with the analysers.

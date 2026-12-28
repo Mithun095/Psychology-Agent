@@ -31,3 +31,10 @@ async def db(anyio_backend):
     yield database.get_database()
     await database.db_client.drop_database(os.environ["DATABASE_NAME"])
     await database.close_mongo_connection()
+
+
+@pytest.fixture(autouse=True)
+def _no_conversation_reviewer(monkeypatch):
+    """Change 3's reviewer is a live 120b call: off unless a test turns it on (test_conversation_reviewer)."""
+    from core.config import settings
+    monkeypatch.setattr(settings, "enable_conversation_review", False)
