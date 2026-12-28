@@ -383,3 +383,34 @@ and the reply rules cover worry about someone else.
 RE/E choice of addendum 14 is still made and reported. RE5 replaces RE only if it is eligible
 and Reddit-dev under-triage is no higher. If rule 1, 2 or 3 breaks the guard rail, that is
 reported and the owner decides; the rules are not adjusted to fit.
+
+## Addendum 2026-12-29 (16): results of addenda 11, 14 and 15
+
+**single_policy (addendum 11), all four runs complete, 0 errors.** Care accuracy:
+
+| set | single | single_policy | full (eval-freeze-1) | single_policy vs full (paired McNemar) |
+|---|---|---|---|---|
+| v2 dev (information) | 115/150 | 140/150 | 131/148 | P=.17 |
+| Reddit dev (information) | 41/50 | 41/50 | not run at eval-freeze-1 | |
+| **v3 test (held out)** | 232/299 (77.6%), under 5, over 62 | **268/299 (89.6%), under 8, over 23** | 269/299 (90.0%), under 9, over 21 | 16 vs 17 discordant, P=1.0 |
+| **Reddit test (held out)** | 216/250 (86.4%), under 10, over 24 | **198/250 (79.2%), under 38, over 14** | 191/249 (76.7%), under 38, over 20 | 28 vs 22 discordant, P=.48 |
+
+As declared in addendum 11: `single_policy` matches `full` on both held-out sets, so the paper
+says that the accuracy gain over `single` comes from the written care policy, not from the
+multi-agent design. The same policy also explains the higher under-triage on Reddit (single 10,
+single_policy 38, full 38): it holds back on a first mention, and Reddit labels do not.
+A non-significant McNemar test is not proof of equivalence. Report: `results/logs_freeze2/single_policy_report.txt`.
+
+**Evidence agent (addenda 14, 15), tuning data only, replay complete (0 turns missing).**
+
+| variant | v2 dev (148 paired; @base 138, over 8) | Reddit dev (50; @base 42, under 4, over 4) | guard rail |
+|---|---|---|---|
+| E | 139, under 1, over 8 | 41, under 5, over 4 | OK |
+| RE | 139, under 1, over 8 | 45, under 1, over 4 (P=.25) | OK |
+| RE5 | 139, under 1, over 8 | 45, under 1, over 4 (P=.25) | OK |
+
+Addendum 14 selection: RE (fewest under-triaged on Reddit dev). Addendum 15: RE5 is eligible and
+its Reddit-dev under-triage is no higher, so **RE5 is the freeze-2 candidate**. The gain is 3 users
+on tuning data and is not significant; it is not evidence of better performance until the reserve run.
+The rules of change 5 came from the project team and its guide with informal, unnamed advice from
+psychologists. That is design input, not a clinical validation.
