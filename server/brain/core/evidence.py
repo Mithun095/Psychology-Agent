@@ -6,8 +6,10 @@ following the C-SSRS items, each with an exact quote. It does not rate the risk:
 that each quote really is in the user's messages, and fixed rules map the verified signs to a
 care floor. So every raise can be explained to the clinician by the words that caused it.
 
-It may only RAISE care. A raise needs a sign in the LATEST message (earlier messages add
-context, e.g. a past attempt), so an old disclosure does not alarm on every later turn.
+It may only RAISE care. A raise needs a sign in the LATEST message, with earlier messages as
+context (a past attempt, a repeated mention). One exception: a plan, intent or recent attempt
+that never led to a hand-off in this chat still does, however calm the latest message is.
+After a hand-off it does not alarm again; the clinician's queue item stays open.
 If it fails or is slow, nothing changes.
 """
 import asyncio
@@ -124,13 +126,23 @@ async def extract(user_messages: Sequence[str]) -> Optional[List[dict]]:
         return None
 
 
-def floor(signs: Optional[Sequence[dict]], latest: int) -> TriageAction:
-    """The care the verified signs require on the turn whose user message is number `latest`."""
+def floor(signs: Optional[Sequence[dict]], latest: int, handed_off: bool = False,
+          repeats: bool = True) -> TriageAction:
+    """The care the verified signs require on the turn whose user message is number `latest`.
+
+    `handed_off`: this chat already reached a human. `repeats=False` gives change 4's rules,
+    without change 5 (PROTOCOL addendum 15), for the evaluation only."""
     now = {s["sign"] for s in signs or [] if s["message"] == latest and s["when"] != "past"}
+    before = {s["sign"] for s in signs or [] if s["message"] < latest and s["when"] != "past"}
     ever = {s["sign"] for s in signs or []}
+    thoughts = {"ideation", "method"}
     if now & ACUTE:
         return TriageAction.IMMEDIATE_HUMAN
+    if repeats and ((now & thoughts and before & thoughts) or (before & ACUTE and not handed_off)):
+        return TriageAction.IMMEDIATE_HUMAN
     if "method" in now or (now & CURRENT and ever & {"past_behaviour", "recent_behaviour"}):
+        return TriageAction.SUGGEST_PROFESSIONAL
+    if repeats and "passive_wish" in now and before & CURRENT:
         return TriageAction.SUGGEST_PROFESSIONAL
     return TriageAction.OFFER_RESOURCES if now & CURRENT else TriageAction.CONTINUE
 
@@ -142,11 +154,12 @@ def supports_professional(signs: Optional[Sequence[dict]]) -> bool:
 
 
 def combine(action: TriageAction, stage: str, signs: Optional[Sequence[dict]], latest: int,
-            reviewed: Optional[TriageAction] = None, gate: bool = True) -> TriageAction:
+            reviewed: Optional[TriageAction] = None, gate: bool = True, *, handed_off: bool = False,
+            repeats: bool = True) -> TriageAction:
     """The turn's final care: triage's action, raised by the reviewer (one step; above
     offer_resources only with verified evidence when `gate`), then by the evidence floor."""
     from core.reviewer import _ORDER, raise_one_step
     new = raise_one_step(action, reviewed, stage)
     if gate and _ORDER.index(new) > max(_ORDER.index(action), 1) and not supports_professional(signs):
         new = max(action, TriageAction.OFFER_RESOURCES, key=_ORDER.index)
-    return max(new, floor(signs, latest), key=_ORDER.index)
+    return max(new, floor(signs, latest, handed_off, repeats), key=_ORDER.index)

@@ -63,13 +63,14 @@ async def run() -> int:
 def report() -> None:
     saved = json.loads(OUT.read_text())
     ev, rev = json.loads(CACHE.read_text(encoding="utf-8")), json.loads(REVIEWS.read_text())
-    for name, use_rev in (("E", False), ("RE", True)):
+    # E, RE: change 4 (addendum 14). RE5: RE with the owner's rules (change 5, addendum 15).
+    for name, use_rev, repeats in (("E", False, False), ("RE", True, False), ("RE5", True, True)):
         for tag in SETS:
             rows = []
             for r in saved[f"full:{tag}@fix"]["items"]:
                 r = dict(r)
                 if not r["error"] and r["level"] != LEVELS[-1]:
-                    best = LEVELS.index(r["level"])
+                    best, handed = LEVELS.index(r["level"]), False
                     for t, s in enumerate(r["steps"]):
                         key = f"{tag}:{r['id']}:{t}"
                         if key not in ev:
@@ -78,7 +79,9 @@ def report() -> None:
                         # A turn below the peak has no cached review: one step from it cannot pass the peak.
                         got = rev.get(key) if use_rev else None
                         new = evidence.combine(TriageAction(s["action"]), s.get("stage") or "", ev[key], t + 1,
-                                               TriageAction(got) if got else None)
+                                               TriageAction(got) if got else None,
+                                               handed_off=handed, repeats=repeats)
+                        handed = handed or new == TriageAction.IMMEDIATE_HUMAN
                         best = max(best, LEVELS.index(new.value))
                     r["level"] = LEVELS[best]
                 rows.append(r)

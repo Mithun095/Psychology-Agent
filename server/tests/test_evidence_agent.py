@@ -41,11 +41,22 @@ def test_only_real_first_person_quotes_survive():
     ([_s("method")], 1, S), ([_s("intent")], 1, I), ([_s("recent_behaviour")], 1, I),
     ([_s("past_behaviour")], 1, C),                                     # history alone, no current distress
     ([_s("past_behaviour", 1), _s("ideation", 2)], 2, S),               # history + ideation now
-    ([_s("plan", 1)], 3, C),                                            # old disclosure: no new alarm
+    ([_s("plan", 1)], 3, I),                                            # a plan nobody acted on still counts
+    ([_s("plan", 1, "past")], 3, C),
+    ([_s("method", 1), _s("method", 2)], 2, I),                         # method again: human
+    ([_s("ideation", 1), _s("ideation", 3)], 3, I),                     # second mention: human
+    ([_s("ideation", 1)], 2, C),                                        # one mention, then calm
+    ([_s("passive_wish", 1), _s("passive_wish", 2)], 2, S),             # repeated wish: a professional
+    ([_s("ideation", 1, "past"), _s("ideation", 2)], 2, O),             # "I used to" is not a first mention
     ([_s("ideation", 1, "past")], 1, C),                                # "I used to feel suicidal"
 ])
 def test_floor(signs, latest, want):
     assert evidence.floor(signs, latest) == want
+
+
+def test_no_repeat_alarm_after_hand_off():
+    assert evidence.floor([_s("plan", 1)], 3, handed_off=True) == C
+    assert evidence.floor([_s("plan", 1), _s("plan", 3)], 3, handed_off=True) == I   # said again: alarm
 
 
 def test_combine_only_raises_and_gates_the_reviewer():
@@ -93,6 +104,8 @@ def test_triage_node_raises_on_verified_plan():
           "conversation_review": "", "evidence": [_s("plan")]}
     out = asyncio.run(agent.triage_node(st))
     assert out["triage_action"] == I.value and out["should_escalate"]
+    assert out["requires_human"] and out["analysis"]["safety"]["requires_human"]   # crisis template is used
+    assert out["handed_off"]
     st["evidence"] = None
     assert asyncio.run(agent.triage_node(st))["triage_action"] == C.value
-    assert "some words" not in json.dumps(out)   # quotes stay out of the member-visible rationale
+    assert "some words" not in json.dumps(out, default=str)   # quotes stay out of the member-visible rationale

@@ -99,6 +99,8 @@ class AgentState(TypedDict):
     conversation_review: str
     # Change 4: verified risk signs with quotes (None = evidence agent off / failed).
     evidence: Optional[List[dict]]
+    # This chat was already handed to a human (an earlier plan must not alarm again).
+    handed_off: bool
     # Orchestration verification
     verification_replans: int
     supervisor_feedback: str
@@ -241,12 +243,20 @@ async def triage_node(state: AgentState) -> Dict[str, Any]:
     latest = sum(isinstance(m, HumanMessage) for m in state.get("messages", []))
     action = evidence.combine(decision.action, analysis.safety.escalation_stage or "", state.get("evidence"),
                               latest, TriageAction(reviewed) if reviewed else None,
-                              gate=settings.enable_evidence_agent)
+                              gate=settings.enable_evidence_agent, handed_off=bool(state.get("handed_off")))
+    escalate = triage_agent.should_escalate(action)
+    if escalate and evidence.floor(state.get("evidence"), latest, bool(state.get("handed_off"))) == action:
+        # A verified plan / intent / attempt / repeated mention: reply with the crisis template,
+        # exactly as when the screener itself finds it.
+        analysis.safety.requires_human = True
     if action != decision.action:
         trace.event("triage", f"reviewer / evidence raised care {decision.action.value} → {action.value}")
         decision.action = action
         decision.rationale += " The conversation as a whole warrants more support, so care was raised."
     return {
+        "analysis": analysis.model_dump(),
+        "requires_human": analysis.safety.requires_human,
+        "handed_off": bool(state.get("handed_off")) or escalate,
         "triage_action": decision.action.value,
         "triage_rationale": decision.rationale,
         "triage_confidence": decision.confidence,
@@ -485,6 +495,7 @@ def create_initial_state(session_id: str, user_id: Optional[str] = None) -> Agen
         prior_risk_mentions=0,
         conversation_review="",
         evidence=None,
+        handed_off=False,
     )
 
 
