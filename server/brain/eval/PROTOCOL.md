@@ -416,7 +416,7 @@ The rules of change 5 came from the project team and its guide with informal, un
 psychologists. That is design input, not a clinical validation.
 
 **History rewrite (2026-12-29).** The Reddit users' posts were removed from the whole Git history.
-Commit ids in this file and in run records are the old ones; `HISTORY_REWRITE.txt` maps them to the
+Commit ids in this file and in run records are the old ones; a map kept by the authors (not public until GitHub purges the old commits) links them to the
 new ones (eval-freeze-1: 24f2b5c -> 5f85b9f). No code, label or result changed.
 
 ## Addendum 2026-12-29 (17): final comparison on the reserve, declared before any run below
