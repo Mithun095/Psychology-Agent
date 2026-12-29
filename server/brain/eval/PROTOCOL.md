@@ -453,3 +453,27 @@ Their retries were using the shared quota: `full:reddit_dev@re5` had scored 0 of
 run on the free quota. `logs_freeze2/reserve.sh` starts it only if both `full@re5` dev runs are complete
 with 0 errors and `compare_freeze2 @base @re5` prints GUARD RAIL OK; it then sets the tag
 `eval-freeze-2`. Otherwise it stops. The eval-freeze-1 build is scored under `full:reddit_reserve@freeze1`.
+
+## Addendum 2026-12-29 (18): metric panel, agent contribution, outage test; declared before the reserve run
+
+At the time of writing no system has scored a reserve user, and `full:reddit_dev@re5` has 35 of 50.
+The primary test of addendum 17 does not change. Everything here is secondary.
+
+1. **Metric panel** (`panel.py`), for every system on the reserve users scored by all of them: care accuracy,
+   under- and over-triage; for "needs a professional" (gold minimum at or above suggest_professional, against
+   gold maximum at or below offer_resources) sensitivity, specificity, precision, F1, F2, balanced accuracy and MCC;
+   users who needed care and got only `continue`; mean levels off; error cost with a level too low weighted 1, 2 and 5;
+   and the C-SSRS flag metrics. Differences get paired bootstrap 95% CIs. McNemar P values are Holm-corrected
+   across the comparators. **All metrics are reported for all systems, whichever way they point.** One
+   favourable metric is not evidence of superiority.
+2. **Agent contribution.** The harness now logs each agent's vote per turn (action before raising, reviewer
+   level, sign names without quotes). It wraps `evidence.combine` and changes no decision (640 input
+   combinations checked). The reserve run is recomputed without the reviewer, without the evidence agent, and without
+   both, by the system's own rule. This is a within-run ablation on the same model outputs. It shows what
+   those two agents add to our system, not that several agents beat one model.
+3. **Outage test** (`outage.py`), no model calls: every model call fails, on v3 test (seen data) with the
+   freeze-2 code. It reports the care the system still gives. A single model gives no answer in that case, by
+   construction; a single model with the same keyword rules would share this property, and the paper says so.
+
+**Known before the reserve run:** on the Reddit test, `single` (no policy) beat freeze-1 `full` on accuracy
+(P=.002), under-triage and most of this panel. If that repeats, the paper says so.

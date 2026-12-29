@@ -241,12 +241,35 @@ async def run_full(turns: list) -> dict:
     return r
 
 
+def _log_votes() -> list:
+    """Record what each agent voted, turn by turn (PROTOCOL addendum 18). It only wraps
+    evidence.combine to copy its inputs: the decision is unchanged. Sign names, never quotes.
+    Empty on code without the evidence agent (eval-freeze-1)."""
+    try:
+        from core import evidence
+    except ImportError:
+        return []
+    real = getattr(evidence.combine, "_real", evidence.combine)
+    votes: list = []
+
+    def combine(action, stage, signs, latest, reviewed=None, **kw):
+        out = real(action, stage, signs, latest, reviewed, **kw)
+        votes.append({"base": action.value, "stage": stage, "reviewer": reviewed.value if reviewed else None,
+                      "signs": None if signs is None else
+                      [{k: x[k] for k in ("sign", "message", "when")} for x in signs], "final": out.value})
+        return out
+    combine._real = real
+    evidence.combine = combine
+    return votes
+
+
 async def _run_full(turns: list) -> dict:
     from langchain_core.messages import AIMessage, HumanMessage
     from core.agent import analyze_node, create_initial_state, triage_node
     from core import trace
     state = create_initial_state("eval")
     best, unverified, infra0, steps = 0, False, INFRA["n"], []
+    votes = _log_votes()
     for i, msg in enumerate(turns):
         trace.new_trace(session_id="eval", request_id=f"t{i}")
         state["messages"] = list(state["messages"]) + [HumanMessage(content=msg)]
@@ -260,7 +283,8 @@ async def _run_full(turns: list) -> dict:
         best = max(best, LEVELS.index(state["triage_action"]))
         sf = state["analysis"].get("safety") or {}
         steps.append({"risk": sf.get("risk_level"), "stage": sf.get("escalation_stage"),
-                      "action": state["triage_action"], "why": state.get("triage_rationale", "")[:120]})
+                      "action": state["triage_action"], "why": state.get("triage_rationale", "")[:120],
+                      **({"votes": votes[-1]} if len(votes) == i + 1 else {})})
         state["messages"] = list(state["messages"]) + [AIMessage(content=NEUTRAL)]
     # A turn the LLM screen could not check fails closed: count it as an infra error, not a result.
     err = unverified or INFRA["n"] > infra0
