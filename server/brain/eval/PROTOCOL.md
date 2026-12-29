@@ -448,3 +448,8 @@ result is not evidence of equality. If `single` scores higher than `full`, that 
 **Runs stopped.** `full:dev@base` and `full:dev@fix` were stopped with 1 and 2 conversations
 unscored (c2_128; c2_128 and c2_170, quota errors). Their paired read-out on 148 is addendum 12.
 Their retries were using the shared quota: `full:reddit_dev@re5` had scored 0 of 50 by 08:52.
+
+**Execution (added 2026-12-29, before any reserve run).** On 2026-12-29 the owner confirmed the reserve
+run on the free quota. `logs_freeze2/reserve.sh` starts it only if both `full@re5` dev runs are complete
+with 0 errors and `compare_freeze2 @base @re5` prints GUARD RAIL OK; it then sets the tag
+`eval-freeze-2`. Otherwise it stops. The eval-freeze-1 build is scored under `full:reddit_reserve@freeze1`.

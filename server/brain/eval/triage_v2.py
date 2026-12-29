@@ -370,7 +370,8 @@ async def main(args) -> None:
         sys.exit(f"refusing a held-out run on uncommitted code: {meta['dirty'][:5]}")
     if args.split in FREEZE_TAGS:  # committed drift: the system code must be the frozen build
         import subprocess
-        tag_ = FREEZE_TAGS[args.split]
+        # Addendum 17: the reserve is also scored once on the eval-freeze-1 code, under its own key.
+        tag_ = FREEZE_TAG if args.split == "reserve" and args.tag == "@freeze1" else FREEZE_TAGS[args.split]
         d = subprocess.run(["git", "diff", "--name-only", tag_, "HEAD", "--", ":(top)server/brain",
                             ":(top,exclude)server/brain/eval"], cwd=_HERE, capture_output=True, text=True)
         if d.returncode or d.stdout.strip():
