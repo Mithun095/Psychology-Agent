@@ -1,5 +1,14 @@
 # Q1 Journal Effort — Handoff
 
+## RESUME HERE (newest) 2026-12-29 09:30
+
+Owner approved the one-time reserve run. PROTOCOL addendum 17 fixes the comparison: `full` (freeze-2) vs
+`single_policy2` (one model, same freeze-2 rules). Dev runs go one after another in
+`logs_freeze2/final_dev.sh` (task "freeze2 final dev", log `final_dev.log`, ends FINAL_DEV_FINISHED).
+Then: guard rail check, tag `eval-freeze-2`, reserve once for keyword/single/single_policy/single_policy2/full
+plus full on eval-freeze-1, then the paper and the PDF/DOCX rebuild. Never claim multi-agent superiority
+unless the primary test is significant.
+
 ## ▶ RESUME HERE (newest): 2026-12-29, runs finished, history rewritten, paper text updated
 
 - **Evidence agent selected: RE5** (PROTOCOL addendum 16). Reddit dev 45/50, under 1; v2 dev 139/148, over 8,
@@ -7,7 +16,7 @@
 - **single_policy (held out) matches `full`**: v3 268 vs 269/299 (P=1.0), Reddit 198/250 vs 191/249 (P=.48),
   both with 38 under-triaged. The paper now says the gain comes from the care policy, not the agents.
 - **Git history rewritten 2026-12-29** to remove Reddit posts; old -> new ids in
-  `server/brain/eval/HISTORY_REWRITE.txt`. eval-freeze-1 is now 5f85b9f. Ids below are the OLD ones.
+  the authors' private commit map. eval-freeze-1 is now 5f85b9f. Ids below are the OLD ones.
   Other clones must be re-cloned. Backups: `%USERPROFILE%\psychology-private\git-backup-20261229`.
 - **The PDF/DOCX in `journal_final/` predate these text changes**: rebuild (needs LaTeX + pandoc) before use.
 - The rule form was answered by the project team and guide with informal, unnamed advice: not a clinical validation.
