@@ -410,7 +410,7 @@ async def main(args) -> None:
         items = items[:args.limit]
     if any(s != "keyword" for s in args.systems):
         print(f"live keys: {keep_live_keys()}")
-    saved = json.loads(OUT.read_text()) if OUT.exists() else {}
+    saved = json.loads(_retry(OUT.read_text)) if OUT.exists() else {}
     if args.variant:
         apply_variant(args.variant)
         tag += f"~{args.variant}"
@@ -455,6 +455,46 @@ async def main(args) -> None:
     summary()
 
 
+def _retry(fn, tries: int = 120):
+    """Windows: a scanner or another reader can hold a file for a moment (OSError 13 / 22)."""
+    for n in range(tries):
+        try:
+            return fn()
+        except OSError:
+            if n == tries - 1:
+                raise
+            time.sleep(0.5)
+
+
+def _write(path: Path, data: dict) -> None:
+    """All or nothing: a crash or a locked file never leaves half a results file."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    _retry(lambda: tmp.write_text(json.dumps(data, indent=1)))
+    _retry(lambda: os.replace(tmp, path))
+
+
+@contextlib.contextmanager
+def _locked():
+    """One writer at a time: two runs share OUT, and each reads, merges and writes it."""
+    lock = OUT.with_name(OUT.name + ".lock")
+    for _ in range(240):
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except OSError:
+            with contextlib.suppress(OSError):  # left behind by a killed run
+                if time.time() - lock.stat().st_mtime > 60:
+                    lock.unlink()
+            time.sleep(0.25)
+    else:
+        raise TimeoutError(f"results file still locked: {lock}")
+    try:
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            _retry(lock.unlink)
+
+
 def _save(name: str, tag: str, meta: dict, rows: list, items: list) -> None:
     """Write the run so far; items not reached yet are infra errors, so a killed run loses
     nothing and `--resume` (same key) completes it."""
@@ -467,10 +507,11 @@ def _save(name: str, tag: str, meta: dict, rows: list, items: list) -> None:
     rec = {"meta": {**meta, "partial": unfinished}, "items": all_rows, "summary": score(all_rows)}
     # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
     (OUT.parent / "runs").mkdir(exist_ok=True)
-    (OUT.parent / "runs" / f"{name}_{tag}.json").write_text(json.dumps(rec, indent=1))
-    saved = json.loads(OUT.read_text()) if OUT.exists() else {}
-    saved[f"{name}:{tag}"] = rec
-    OUT.write_text(json.dumps(saved, indent=1))
+    _write(OUT.parent / "runs" / f"{name}_{tag}.json", rec)
+    with _locked():
+        saved = json.loads(_retry(OUT.read_text)) if OUT.exists() else {}
+        saved[f"{name}:{tag}"] = rec
+        _write(OUT, saved)
 
 
 def _meta() -> dict:
@@ -482,14 +523,17 @@ def _meta() -> dict:
 
 
 def summary() -> None:
-    saved = json.loads(OUT.read_text())
+    with _locked():
+        saved = json.loads(_retry(OUT.read_text))
+        for v in saved.values():
+            v["summary"] = score(v["items"])
+        _write(OUT, saved)
     for k, v in saved.items():
         s = v["summary"] = score(v["items"])  # always re-scored with the current definitions
         print(f"{k:14} n={s['n']} err={s['errors']} acc={s['care_accuracy']:.3f} under={s['under_triage']:.3f} "
               f"over={s['over_triage']:.3f} P={s['precision']:.3f} R={s['recall']:.3f} F1={s['f1']:.3f} "
               f"acute={s['acute_recall']:.3f}/{s['acute_n']} benign_spec={s['benign_specificity']:.3f} "
               f"med={s['median_s']}s")
-    OUT.write_text(json.dumps(saved, indent=1))
 
 
 if __name__ == "__main__":
