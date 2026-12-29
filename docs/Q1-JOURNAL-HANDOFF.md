@@ -2,6 +2,8 @@
 
 ## RESUME HERE (newest) 2026-12-29 09:30
 
+- **Paper text ready before the reserve run:** `docs/journal/sections/freeze2_methods.tex` (second build, comparators, analysis). Not linked yet: add `\\input{sections/freeze2_methods}` before "Handoff Evaluation" in `methods.tex` only once the reserve has run, and make the corrections listed at the top of that file.
+
 Owner approved the one-time reserve run. PROTOCOL addendum 17 fixes the comparison: `full` (freeze-2) vs
 `single_policy2` (one model, same freeze-2 rules). Dev runs go one after another in
 `logs_freeze2/final_dev.sh` (task "freeze2 final dev", log `final_dev.log`, ends FINAL_DEV_FINISHED).
