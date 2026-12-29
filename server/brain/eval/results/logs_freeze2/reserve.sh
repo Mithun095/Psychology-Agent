@@ -1,6 +1,7 @@
 #!/bin/bash
 # PROTOCOL addendum 17: the one-time reserve run. Starts only after the dev runs and the guard rail.
 R="C:/Users/Mithun Mallya/Desktop"; L="$R/psychology_agent/server/brain/eval/results/logs_freeze2"
+exec > /dev/null 2>&1 < /dev/null  # headless conhost gives no valid stdout: without this every `grep -q` fails
 export PYTHONIOENCODING=utf-8; LOG="$L/reserve.log"
 until grep -q "FINAL_DEV_FINISHED" "$L/final_dev.log" 2>/dev/null; do sleep 300; done
 for k in "full:reddit_dev@re5" "full:dev@re5"; do

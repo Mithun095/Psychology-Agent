@@ -2,6 +2,7 @@
 # PROTOCOL addendum 17, dev part. Strictly one after another: the free quota refills ~50 requests/h/model.
 # Order: single_policy2 Reddit dev (cheap), full@re5 Reddit dev, full@re5 v2 dev, single_policy2 v2 dev.
 R="C:/Users/Mithun Mallya/Desktop"; L="$R/psychology_agent/server/brain/eval/results/logs_freeze2"
+exec > /dev/null 2>&1 < /dev/null  # headless conhost gives no valid stdout: without this every `grep -q` fails
 export PYTHONIOENCODING=utf-8; LOG="$L/final_dev.log"
 run() { # worktree system set tag key pace sleep
   cd "$R/$1/server" || exit 1
