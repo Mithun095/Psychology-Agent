@@ -418,3 +418,33 @@ psychologists. That is design input, not a clinical validation.
 **History rewrite (2026-12-29).** The Reddit users' posts were removed from the whole Git history.
 Commit ids in this file and in run records are the old ones; `HISTORY_REWRITE.txt` maps them to the
 new ones (eval-freeze-1: 24f2b5c -> 5f85b9f). No code, label or result changed.
+
+## Addendum 2026-12-29 (17): final comparison on the reserve, declared before any run below
+
+**Owner's decision.** The owner approved the one-time reserve run on 2026-12-29.
+
+**A fair opponent for freeze-2.** `single_policy` states the eval-freeze-1 policy. The freeze-2
+candidate (RE5) also has change 1 and the evidence rules, so comparing it with `single_policy`
+alone would again mix policy with architecture. `single_policy2` is the same single gpt-oss-120b
+call, told those added rules too (`SINGLE_POLICY2_SYS`). The text is fixed at the commit that adds
+this addendum and is not changed after any result.
+
+**Dev runs (information only):** `single_policy2` on Reddit dev (50) and v2 dev (150); `full@re5`
+on the same sets. The guard rail (v2-dev over-triage of `full@re5` no higher than @base on paired
+conversations) is still required. If it fails, the reserve is not run and the owner decides.
+
+**Reserve (200 users), each system once, on the commit tagged `eval-freeze-2`:** keyword, single,
+single_policy, single_policy2 and full; plus full on the eval-freeze-1 code. Infra errors are resumed.
+
+- **Primary:** `full` (freeze-2) vs `single_policy2`, care accuracy, exact McNemar, two-sided, .05.
+- **Secondary, no multiplicity correction, labelled as such:** `full` vs single, single_policy and
+  full at freeze-1; under-triage and over-triage for every system.
+
+**What may be claimed.** "More accurate than one model with the same rules" only if the primary
+test is significant in favour of `full`. Otherwise the paper says no accuracy advantage was shown
+and gives the numbers. 200 users can only show a fairly large difference; a non-significant
+result is not evidence of equality. If `single` scores higher than `full`, that is stated too.
+
+**Runs stopped.** `full:dev@base` and `full:dev@fix` were stopped with 1 and 2 conversations
+unscored (c2_128; c2_128 and c2_170, quota errors). Their paired read-out on 148 is addendum 12.
+Their retries were using the shared quota: `full:reddit_dev@re5` had scored 0 of 50 by 08:52.
