@@ -477,3 +477,6 @@ The primary test of addendum 17 does not change. Everything here is secondary.
 
 **Known before the reserve run:** on the Reddit test, `single` (no policy) beat freeze-1 `full` on accuracy
 (P=.002), under-triage and most of this panel. If that repeats, the paper says so.
+
+**Harness note (2026-12-29, before the reserve run).** Results are now saved atomically and under a lock, after
+one save failed on a briefly locked file at 19:23 (no result was lost). No system, prompt or score definition changed.
