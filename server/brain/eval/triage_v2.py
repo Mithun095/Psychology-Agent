@@ -286,10 +286,13 @@ async def _run_full(turns: list) -> dict:
                       "action": state["triage_action"], "why": state.get("triage_rationale", "")[:120],
                       **({"votes": votes[-1]} if len(votes) == i + 1 else {})})
         state["messages"] = list(state["messages"]) + [AIMessage(content=NEUTRAL)]
+        if INFRA["n"] > infra0:  # out of quota: this result is thrown away, so do not spend more on it
+            break
     # A turn the LLM screen could not check fails closed: count it as an infra error, not a result.
     err = unverified or INFRA["n"] > infra0
     return {"level": LEVELS[best], "error": err, "steps": steps,
-            **({"exc": "safety screen unverified (failed closed)" if unverified else "provider error"} if err else {})}
+            **({"exc": "safety screen unverified (failed closed)" if unverified else "provider error",
+                "quota": INFRA["n"] - infra0} if err else {})}
 
 
 async def run_single_policy(turns: list) -> dict:
@@ -419,11 +422,17 @@ async def main(args) -> None:
         # --resume keeps the conversations a previous run scored and re-runs only infra errors.
         done = {r["id"]: r for r in saved.get(f"{name}:{tag}", {}).get("items", [])
                 if not r["error"]} if args.resume else {}
+        # Chats that failed without a quota error (the screen gave no usable rating) go last, so
+        # their retries never use up the quota of chats that have not been scored at all.
+        last = {r["id"]: r for r in saved.get(f"{name}:{tag}", {}).get("items", [])} if args.resume else {}
+        todo = sorted(items, key=lambda it: stuck(last.get(it["id"])))
         streak = 0
-        for n_it, it in enumerate(items):
+        for n_it, it in enumerate(todo):
             if streak >= 3:  # the daily quota is spent: stop the pass, a later --resume finishes it
-                for rest in items[n_it:]:
-                    rows.append(done.get(rest["id"]) or {"level": None, "error": True, "exc": "pass aborted", "s": 0,
+                for rest in todo[n_it:]:
+                    old = last.get(rest["id"])
+                    rows.append(done.get(rest["id"]) or (old if stuck(old) else None) or {
+                                 "level": None, "error": True, "exc": "pass aborted", "s": 0,
                                  **{k: rest[k] for k in ("id", "kind", "gold_min", "gold_max", "risk_level", "situation")}})
                 print("3 infra errors in a row: pass aborted", flush=True)
                 break
@@ -438,7 +447,7 @@ async def main(args) -> None:
                     r = await SYSTEMS[name](it["turns"])
                 except Exception as e:  # noqa: BLE001 - recorded as an infra error, excluded from rates
                     r = {"level": None, "error": True, "exc": f"{type(e).__name__}: {e}"[:200]}
-                if not r["error"] or name == "keyword":
+                if not r["error"] or name == "keyword" or stuck(r):
                     break
                 print(f"  {it['id']}: infra error, retrying in 70 s", flush=True)
                 await asyncio.sleep(70)
@@ -446,13 +455,18 @@ async def main(args) -> None:
                      risk_level=it["risk_level"], situation=it["situation"], wording=it.get("wording"),
                      s=round(time.perf_counter() - t0, 3))
             rows.append(r)
-            streak = streak + 1 if r["error"] else 0
+            streak = streak + 1 if r["error"] and not stuck(r) else 0
             print(f"{name:8} {it['id']} gold {it['gold_min'][:9]:9}-{it['gold_max'][:9]:9} -> {r['level'] or 'ERR'}",
                   flush=True)
             if name != "keyword" and len(rows) % 5 == 0:  # checkpoint: a stopped run loses at most 5
                 _save(name, tag, meta, rows, items)
         _save(name, tag, meta, rows, items)
     summary()
+
+
+def stuck(r: dict | None) -> bool:
+    """The full system failed on this chat with quota to spare: its screen gave no usable rating."""
+    return bool(r) and bool(r["error"]) and r.get("quota") == 0
 
 
 def _retry(fn, tries: int = 120):
@@ -502,7 +516,8 @@ def _save(name: str, tag: str, meta: dict, rows: list, items: list) -> None:
     pending = [{"level": None, "error": True, "exc": "not run yet", "s": 0,
                 **{k: it.get(k) for k in ("id", "kind", "gold_min", "gold_max", "risk_level", "situation", "wording")}}
                for it in items if it["id"] not in got]
-    all_rows = rows + pending
+    order = {it["id"]: n for n, it in enumerate(items)}
+    all_rows = sorted(rows + pending, key=lambda r: order[r["id"]])
     unfinished = bool(pending) or any(r.get("exc") == "pass aborted" for r in rows)
     rec = {"meta": {**meta, "partial": unfinished}, "items": all_rows, "summary": score(all_rows)}
     # Several runs may share OUT: keep a per-key copy and merge into the file as it is now.
