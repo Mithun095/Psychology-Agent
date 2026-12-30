@@ -28,21 +28,26 @@ const SIGN_LABEL: Record<string, string> = {
   recent_behaviour: 'Recent self-harm or attempt', past_behaviour: 'Past self-harm or attempt',
 };
 
+// Most urgent first: the panel scrolls, so what is seen without scrolling must matter most.
+const SIGN_ORDER = ['plan', 'intent', 'preparation', 'recent_behaviour', 'method_request', 'method', 'ideation',
+  'passive_wish', 'past_behaviour'];
+const rank = (s: RiskSign) => (s.when === 'past' ? 100 : 0) + (SIGN_ORDER.indexOf(s.sign) + 1 || 99);
+
 /** The member's own words behind the flag, for the clinician who took the chat. */
 export function Evidence({ signs }: { signs: RiskSign[] }) {
   if (!signs.length) return null;
   return (
-    <section aria-label="What they said" className="mt-3 rounded-ctl border border-line bg-surface p-4">
-      <h3 className="mb-2 text-[13px] font-semibold text-ink">What they said</h3>
-      <ul className="space-y-2">
-        {[...signs].reverse().map((s, i) => (
-          <li key={i} className="text-[14px] leading-relaxed text-ink">
-            <span className="font-semibold">{SIGN_LABEL[s.sign] || s.sign}{s.when === 'past' && ' (in the past)'}:</span>{' '}
+    <section aria-label="What they said" className="mb-3 rounded-ctl border border-line bg-surface px-4 py-3">
+      <h3 className="mb-1 text-[13px] font-semibold text-ink">What they said</h3>
+      <ul className="space-y-1">
+        {[...signs].reverse().sort((a, b) => rank(a) - rank(b)).map((s, i) => (
+          <li key={i} className="text-[14px] leading-snug text-ink">
+            <span className="font-semibold">{SIGN_LABEL[s.sign] || s.sign}{s.when === 'past' && s.sign !== 'past_behaviour' && ' (in the past)'}:</span>{' '}
             <q className="break-words">{s.quote}</q>
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[12px] text-muted">Picked out automatically and may miss things. Read the conversation too.</p>
+      <p className="mt-1.5 text-[12px] text-muted">Picked out automatically and may miss things. Read the conversation too.</p>
     </section>
   );
 }

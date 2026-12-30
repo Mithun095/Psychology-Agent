@@ -435,7 +435,7 @@ export default function ProDashboard() {
               </div>
 
               {/* Once joined, the conversation is the main view: cap the brief so it can't squeeze the thread. */}
-              <div className={cx('shrink-0 border-b border-line p-4', sel.esc.status !== 'open' && 'scroll-soft max-h-[30%] overflow-y-auto')}><Brief text={sel.esc.brief} />{sel.esc.status === 'claimed' && <Evidence signs={evidence} />}</div>
+              <div className={cx('shrink-0 border-b border-line p-4', sel.esc.status !== 'open' && 'scroll-soft max-h-[30%] overflow-y-auto')}>{sel.esc.status === 'claimed' && <Evidence signs={evidence} />}<Brief text={sel.esc.brief} /></div>
               {sel.esc.status === 'open' ? (
                 <div className="flex flex-1 items-center justify-center p-8 text-center text-[15px] leading-relaxed text-muted"><p className="max-w-[44ch]">Take over to read the conversation and respond in person. Aria steps back while you&apos;re here.</p></div>
               ) : (
