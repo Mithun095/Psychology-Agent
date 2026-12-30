@@ -465,8 +465,15 @@ async def main(args) -> None:
 
 
 def stuck(r: dict | None) -> bool:
-    """The full system failed on this chat with quota to spare: its screen gave no usable rating."""
-    return bool(r) and bool(r["error"]) and r.get("quota") == 0
+    """The model answered but gave no usable rating (full system: no quota failure in the chat;
+    single model: an answer that cannot be read), so waiting for quota does not help."""
+    return bool(r) and bool(r["error"]) and (r.get("quota") == 0 or "raw" in r)
+
+
+def complete(key: str) -> bool:
+    """Every chat is scored, or got its last try and is `stuck` (PROTOCOL addendum 20)."""
+    rec = json.loads(_retry(OUT.read_text)).get(key) if OUT.exists() else None
+    return bool(rec and rec["items"]) and all(not r["error"] or stuck(r) for r in rec["items"])
 
 
 def _retry(fn, tries: int = 120):
@@ -563,6 +570,9 @@ if __name__ == "__main__":
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--resume", action="store_true", help="re-run only the items that errored last time")
     ap.add_argument("--selfcheck", action="store_true")
+    ap.add_argument("--complete", metavar="KEY", help="exit 0 if this saved run has nothing left to score")
     a = ap.parse_args()
+    if a.complete:
+        sys.exit(0 if complete(a.complete) else 1)
     a.systems = a.systems.split(",")
     selfcheck() if a.selfcheck else summary() if a.summary else asyncio.run(main(a))
