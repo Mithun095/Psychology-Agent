@@ -50,6 +50,14 @@ def test_unscorable_chat_goes_last_once_and_quota_errors_stop_the_pass(harness):
     calls, items = harness(lambda i: STUCK if i == "a" else OK)
     assert calls == list("efghab")
     assert [r["id"] for r in items if r["error"]] == ["a"]
+    assert T.complete("full:dev") and not T.complete("full:dev@other")
+
+
+def test_run_is_not_complete_while_a_chat_waits_for_quota(harness):
+    harness(lambda i: STUCK if i == "a" else QUOTA if i == "h" else OK)
+    assert not T.complete("full:dev")
+    harness(lambda i: STUCK if i == "a" else OK)
+    assert T.complete("full:dev")
 
 
 def test_a_chat_stops_at_the_first_quota_failure(monkeypatch):

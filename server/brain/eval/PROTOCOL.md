@@ -493,3 +493,19 @@ in full and twice, which cut the chats scored per pass from 13 to 5.
 **Changed (`triage_v2.py`, all worktrees).** A chat stops at its first quota failure, because its result is
 discarded anyway. A chat that failed without a quota failure is tried once per pass, after all the others.
 Rows with a failure now store the number of quota failures (`quota`). Tests: `tests/test_eval_resume.py`.
+
+## Addendum 2026-12-30 (20): chats without a usable rating; owner's decision, before any reserve run
+
+No system has scored a reserve user. The owner decided this on 2026-12-30, on the grounds given here.
+
+Addendum 17 starts the reserve only when both `full@re5` dev runs have 0 errors. c2_128 and c2_170 (addendum 19)
+may never be scored, so that rule could block the reserve for ever. **New rule:** a run is complete when every
+chat is scored, except chats where the model answered without a usable rating and which got one last try after
+all others. It holds for every system, on the dev sets and on the reserve (for a single model: an answer that
+cannot be read). A chat that failed for lack of quota still has to be scored.
+
+- **Guard rail unchanged.** It is still read on the paired conversations and must still print GUARD RAIL OK. These two
+  chats cannot affect it: their only acceptable level is a hand-off, so they cannot be over-triaged.
+- **Reporting.** Such users are excluded from the main figures, as for eval-freeze-1. Their number is reported for each
+  system, and the primary comparison is repeated with them counted for and against the second build.
+- **Primary test unchanged:** users scored by both systems, exact McNemar, two-sided, .05.

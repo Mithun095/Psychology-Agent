@@ -14,11 +14,12 @@ git rev-parse -q --verify refs/tags/eval-freeze-2 > /dev/null || git tag -a eval
 echo "START $(date '+%d %H:%M') tag $(git rev-parse --short eval-freeze-2^{commit})" >> "$LOG"
 run() { # worktree system tag pace sleep
   local key="$2:reddit_reserve$3" raw="$L/reserve_$2$3.log" line
+  grep -qxF "DONE $key" "$LOG" && return 0  # finished before a restart
   cd "$R/$1/server" || return 1
   for pass in $(seq 1 80); do
     EVAL_PACE=$4 venv/Scripts/python.exe -m brain.eval.triage_v2 --systems $2 --set reddit --split reserve ${3:+--tag $3} --resume >> "$raw" 2>&1
     line=$(grep "^$key " "$raw" | tail -n 1); echo "$(date '+%d %H:%M') ${line:-no summary: $(tail -n 1 "$raw" | cut -c1-150)}" >> "$LOG"
-    echo "$line" | grep -q " err=0 " && { echo "DONE $key" >> "$LOG"; return 0; }
+    { echo "$line" | grep -q " err=0 " || venv/Scripts/python.exe -m brain.eval.triage_v2 --complete "$key"; } && { echo "DONE $key" >> "$LOG"; return 0; }
     sleep $5
   done
   echo "GAVE_UP $key" >> "$LOG"
