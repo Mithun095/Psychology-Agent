@@ -480,3 +480,16 @@ The primary test of addendum 17 does not change. Everything here is secondary.
 
 **Harness note (2026-12-29, before the reserve run).** Results are now saved atomically and under a lock, after
 one save failed on a briefly locked file at 19:23 (no result was lost). No system, prompt or score definition changed.
+
+## Addendum 2026-12-30 (19): harness no longer spends quota on chats it cannot score; before any reserve run
+
+No system has scored a reserve user. No system code, prompt, rule or score definition changed.
+
+**Found.** In `full:dev@re5`, c2_128 and c2_170 fail with quota to spare: the screening model returns no usable
+rating, the system fails closed (hand-off to a human), and the harness counts the chat as an infra error, as it
+always has. Both were also the unscored chats of `@base` / `@fix` (addendum 12). Each pass retried them first,
+in full and twice, which cut the chats scored per pass from 13 to 5.
+
+**Changed (`triage_v2.py`, all worktrees).** A chat stops at its first quota failure, because its result is
+discarded anyway. A chat that failed without a quota failure is tried once per pass, after all the others.
+Rows with a failure now store the number of quota failures (`quota`). Tests: `tests/test_eval_resume.py`.
