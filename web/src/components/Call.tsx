@@ -34,7 +34,7 @@ export function tuneOpus(sdp = ''): string {
     return head + [...kept, ...Object.entries(OPUS).map(([k, v]) => `${k}=${v}`)].join(';');
   });
 }
-const MIC_BLOCKED = 'Calls need your microphone. Allow it in the browser (and use https or localhost).';
+const MIC_BLOCKED = 'Calls need your microphone. Allow it for this site in your browser settings, then try again. You can keep chatting here meanwhile.';
 // Plain boolean on purpose: an inferred type guard would wrongly narrow stateRef.current across awaits.
 const active = (s: CallState): boolean => s !== 'idle' && s !== 'ended';
 
@@ -311,7 +311,7 @@ export function CallBar({ call, peer, className }: { call: Call; peer: string; c
           <div className="flex gap-2">{controls(call, 'plain')}</div>
         </div>
       )}
-      {state === 'ended' && call.error && <Banner tone="info" className="mb-3">{call.error}</Banner>}
+      {(state === 'ended' || state === 'idle') && call.error && <Banner tone="info" className="mb-3">{call.error}</Banner>}
     </div>
   );
 }

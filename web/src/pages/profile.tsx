@@ -153,7 +153,10 @@ export default function ProfilePage() {
             <Card className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className={title}>Rolling summary</h2>
-                <Chip tone={riskTone(profile?.current_risk)}>Current risk: {profile?.current_risk || 'none'}</Chip>
+                {/* Member-facing: no clinical risk label on someone's own card (clinicians see the real level). */}
+                {profile?.current_risk && !['none', 'low'].includes(profile.current_risk) && (
+                  <Chip tone="warm">{profile.current_risk === 'medium' ? 'Checking in on you' : 'Taking extra care'}</Chip>
+                )}
               </div>
               <p className="mt-3 max-w-[68ch] text-[16px] leading-relaxed text-ink-2">
                 {profile?.rolling_summary || 'Nothing yet. After a few messages, a quiet summary of what you’re going through will appear here.'}

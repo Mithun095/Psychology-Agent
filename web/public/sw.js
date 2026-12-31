@@ -3,7 +3,7 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data && event.data.text() }; }
   event.waitUntil(self.registration.showNotification(data.title || 'Aria', {
-    body: data.body || '', data: { url: data.url || '/' }, requireInteraction: true, tag: 'handoff',
+    body: data.body || '', data: { url: data.url || '/' }, requireInteraction: true, tag: 'handoff', renotify: true, // a second alert must sound again, not silently replace the first
   }));
 });
 

@@ -141,7 +141,7 @@ export default function Landing() {
                   <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-signal" />In danger right now?
                 </span>
                 <p className="text-[15.5px] text-ink">
-                  Call <b>Tele-MANAS 14416</b> (free, 24 hours) or <b>112</b> in India, or your local emergency number. Aria shows these the moment you need them.
+                  Call <a href="tel:14416" className="font-bold underline underline-offset-2">Tele-MANAS 14416</a> (free, 24 hours) or <a href="tel:112" className="font-bold underline underline-offset-2">112</a> in India, or your local emergency number. Aria shows these the moment you need them.
                 </p>
               </div>
             </div>
@@ -221,8 +221,8 @@ export default function Landing() {
           <div>
             <h3 className="mb-3 text-[14px] font-semibold text-muted">Need help now</h3>
             <ul className="space-y-2.5 text-[15.5px] text-ink">
-              <li>Tele-MANAS: <b>14416</b></li>
-              <li>Emergency (India): <b>112</b></li>
+              <li>Tele-MANAS: <a href="tel:14416" className="font-bold underline underline-offset-2">14416</a></li>
+              <li>Emergency (India): <a href="tel:112" className="font-bold underline underline-offset-2">112</a></li>
               <li className="text-muted">Elsewhere, call your local emergency number.</li>
             </ul>
           </div>

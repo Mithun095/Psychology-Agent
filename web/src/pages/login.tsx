@@ -57,7 +57,7 @@ export default function LoginPage() {
             </form>
 
             <p className="mt-5 rounded-ctl bg-surface-2 px-4 py-3 text-[14px] leading-relaxed text-muted">
-              In danger right now? Call <b className="text-ink">Tele-MANAS 14416</b> or <b className="text-ink">112</b> in India, or your local emergency number. You don&apos;t need an account for that.
+              In danger right now? Call <a href="tel:14416" className="font-bold text-ink underline underline-offset-2">Tele-MANAS 14416</a> or <a href="tel:112" className="font-bold text-ink underline underline-offset-2">112</a> in India, or your local emergency number. You don&apos;t need an account for that.
             </p>
           </div>
           <p className="mt-6 text-center text-[15px] text-muted">

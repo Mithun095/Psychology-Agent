@@ -22,7 +22,8 @@ export function EmaWidget({ onComplete }: { onComplete: () => void }) {
     try {
       await api.submitScreener(q.id, [score]);
       setSubmitted(true);
-      setTimeout(onComplete, 4000);
+      // A hard day gets a supportive note with a link to talk: leave it on screen to be read.
+      if (score < 4) setTimeout(onComplete, 4000);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your check-in. Please try again.');
     } finally {

@@ -134,13 +134,8 @@ export function AgentOrchestra({ trace, live, thinking }: { trace?: Trace; live?
               </div>
             ))}
           </div>
-          {trace.events.length > 0 && (
-            <div className="space-y-0.5 pt-1">
-              {trace.events.map((e, i) => (
-                <div key={i} className="text-[12px] text-muted"><b className="font-semibold text-ink-2">{e.agent}</b>: {e.detail}</div>
-              ))}
-            </div>
-          )}
+          {/* The raw event notes are written for clinicians and developers ("ideation, mention 1 ->
+              engage"): the person in the conversation is not shown them. */}
           <div className="pt-1 text-[12px] text-muted">
             {trace.llm_calls} model calls. Models: {trace.models.map(shortModel).join(', ')}
           </div>

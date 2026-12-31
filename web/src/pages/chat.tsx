@@ -11,13 +11,14 @@ import { SkillExercise } from '../components/SkillExercise';
 import { CallBar, CallVideo, useCall } from '../components/Call';
 import { ChatsDrawer, chatWhen } from '../components/ChatsDrawer';
 import { useAuth, homeForRole } from '../lib/auth';
-import { createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
+import { ApiError, OFFLINE_MESSAGE, createSession, chatWsUrl, getGreeting, getHandoffStatus, getHistory, getMyProfile, getSkillModules, listSessions, sendChatMessage, Trace } from '../lib/api';
 import type { CallSignal, DbtModule, HandoffStatus, LiveStages, SuggestedSkill } from '../lib/api';
 
 type Sender = 'user' | 'agent' | 'professional';
 // serverId: the persisted agent message id, so a practice can be linked to the reply that suggested it.
 // streaming: Aria's draft arriving word by word; the final (reviewed) reply replaces it.
-interface Msg { id: string; sender: Sender; content: string; mood?: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean; streaming?: boolean }
+// failed: the member's own message did not reach the server (shown with a retry, never as sent).
+interface Msg { id: string; sender: Sender; content: string; mood?: string; isVoice?: boolean; skill?: SuggestedSkill | null; serverId?: string; practised?: boolean; streaming?: boolean; failed?: boolean }
 const dropDraft = (m: Msg[]) => (m.some(x => x.streaming) ? m.filter(x => !x.streaming) : m);
 interface Insight {
   mood?: string; crisis_level?: string; intent?: string;
@@ -123,13 +124,18 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
     if (!el) return;
     if (!atBottomRef.current && messages[messages.length - 1]?.sender !== 'user') return;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollTo({ top: el.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
+    const streaming = messages[messages.length - 1]?.streaming;
+    el.scrollTo({ top: el.scrollHeight, behavior: calm || streaming ? 'auto' : 'smooth' });
     atBottomRef.current = true;
   }, [messages, thinking]);
 
   // Pull clinician messages the socket missed (poll fallback, and after every reconnect).
   const seenProRef = useRef<Set<string>>(new Set());
   const lastSentRef = useRef('');
+  const lastBeatRef = useRef(0);       // last time the socket said anything for this chat
+  const restPendingRef = useRef(false);
+  // A send that failed, or a reply that never came: one calm status line above the composer.
+  const [sendError, setSendError] = useState('');
   const syncPro = async (sid: string) => {
     try {
       const { messages: hist } = await getHistory(sid);
@@ -157,7 +163,8 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
       }, delay);
     } else {
       setReconnecting(false);
-      setFatal('Connection lost. Please refresh to continue.');
+      // Not a dead end: messages still go over plain HTTP, and we reconnect when the network is back.
+      setFatal("Connection lost. You can keep writing; we'll reconnect when you're back online.");
     }
   };
 
@@ -190,6 +197,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
       let data: Record<string, unknown>;
       try { data = JSON.parse(ev.data); } catch { return; }
       const type = data.type as string;
+      lastBeatRef.current = Date.now();
       // The server fans out to every socket this user has open; ignore other tabs' sessions,
       // except that a counsellor moving on the member's crisis chat must reach every tab.
       if (data.session_id && data.session_id !== sessionRef.current) {
@@ -201,6 +209,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
         const hc = Boolean(data.human_controlled);
         setHumanControlled(hc);
         if (hc) { setThinking(false); syncPro(sid); }
+        refreshHandoff(); // a "counsellor delayed, here are the helplines" sent while offline must not be missed
       } else if (type === 'agent_progress') {
         const agent = String(data.agent || ''), status = String(data.status || '');
         // A late "done" must not overwrite a richer outcome (e.g. critic: revised).
@@ -247,7 +256,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
         const hc = Boolean(data.human_controlled);
         // Hand-back: say so, instead of the clinician just silently disappearing.
         if (humanControlledRef.current && !hc) setMessages(m => [...m, { id: uid(), sender: 'agent',
-          content: "Your clinician has handed the conversation back to me. I'm still here with you, and you can keep talking whenever you're ready." }]);
+          content: "Your counsellor has handed the conversation back to me. I'm still here with you, and you can keep talking whenever you're ready." }]);
         setHumanControlled(hc);
         if (hc) { setThinking(false); setMessages(dropDraft); }
         else callRef.current.drop('The call ended because your counsellor handed the chat back to Aria.');
@@ -377,11 +386,13 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
   };
 
   useEffect(() => {
-    const heal = () => { if (!document.hidden) reconnect(); };
+    const heal = () => { if (!document.hidden) { reconnect(); if (sessionRef.current) refreshHandoff(); } };
     window.addEventListener('focus', heal);
+    window.addEventListener('online', heal);
     document.addEventListener('visibilitychange', heal);
     return () => {
       window.removeEventListener('focus', heal);
+      window.removeEventListener('online', heal);
       document.removeEventListener('visibilitychange', heal);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -391,8 +402,10 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
   // is still connecting), REST otherwise, so a blocked socket never drops a message.
   const sendRest = async (text: string) => {
     if (!humanControlled) setThinking(true);
+    restPendingRef.current = true;
     try {
       const reply = await sendChatMessage(text, sessionRef.current);
+      restPendingRef.current = false;
       setThinking(false);
       if (reply.human_controlled) {
         setHumanControlled(true);
@@ -416,16 +429,88 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
           clinical_categories: reply.clinical_categories,
         });
         if (reply.orchestration) setTrace(reply.orchestration);
-        if (isCrisis(reply)) setEscalated(true);
+        if (isCrisis(reply)) { setEscalated(true); refreshHandoff(); }
       }
-    } catch {
+    } catch (e) {
+      restPendingRef.current = false;
       setThinking(false);
-      const id = uid();
-      const content = "Sorry, I couldn't reach the server. Please check your connection and try again.";
-      setMessages(m => [...m, { id, sender: 'agent', content }]);
-      setAriaReply({ text: content, id });
+      // Say what happened (a rate limit is not a lost connection), keep the words, offer a retry.
+      setSendError(e instanceof ApiError && e.status !== 0 ? e.message : OFFLINE_MESSAGE);
+      setMessages(m => { const i = m.map(x => x.sender).lastIndexOf('user'); return i < 0 ? m : m.map((x, j) => (j === i ? { ...x, failed: true } : x)); });
     }
   };
+
+  const retry = (msg: Msg) => {
+    if (thinking) return;
+    setSendError('');
+    setMessages(m => m.map(x => (x.id === msg.id ? { ...x, failed: false } : x)));
+    deliver(msg.content);
+  };
+
+  // The reply (already saved by the server) that a dropped socket never delivered.
+  const pullReply = async (): Promise<boolean> => {
+    const sid = sessionRef.current;
+    if (!sid) return false;
+    try {
+      const { messages: hist } = await getHistory(sid);
+      const iu = hist.map(h => h.sender_type).lastIndexOf('user');
+      if (iu < 0 || hist[iu].content !== lastSentRef.current) return false;
+      const replies = hist.slice(iu + 1).filter(h => h.sender_type === 'agent' || h.sender_type === 'professional');
+      if (!replies.length) return false;
+      setThinking(false);
+      setMessages(m => [...dropDraft(m), ...replies
+        .filter(r => !m.some(x => x.serverId === r.id || (x.sender !== 'user' && x.content === r.content)))
+        .map(r => ({ id: uid(), sender: (r.sender_type === 'professional' ? 'professional' : 'agent') as Sender, content: r.content, serverId: r.id }))]);
+      refreshHandoff();
+      return true;
+    } catch { return false; }
+  };
+  const pullReplyRef = useRef(pullReply);
+  pullReplyRef.current = pullReply;
+
+  // "Aria is writing" must never stick. While waiting on the live socket, if it goes quiet or
+  // drops, look for the reply in the saved history; after 75 s give the composer back.
+  useEffect(() => {
+    if (!thinking) return;
+    const started = Date.now();
+    lastBeatRef.current = started;
+    const timer = setInterval(async () => {
+      if (restPendingRef.current) return; // the HTTP request has its own timeout and error path
+      const s = socketRef.current;
+      const live = !!s && s.readyState === WebSocket.OPEN && Date.now() - lastBeatRef.current < 20000;
+      const waited = Date.now() - started;
+      if (live && waited < 90000) return;
+      if (await pullReplyRef.current()) return;
+      // A dead socket gets 75 s; a live one that is merely slow (busy models) gets 2 minutes.
+      if (waited >= (s && s.readyState === WebSocket.OPEN ? 120000 : 75000)) {
+        setThinking(false);
+        setMessages(dropDraft);
+        setSendError("Aria's reply didn't arrive. Your message is saved; send it again, or write something new, when you're ready.");
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [thinking]);
+
+  // While a counsellor is on the way, keep the status current even if a socket event is missed.
+  useEffect(() => {
+    if (!handoff || handoff.state === 'joined') return;
+    const timer = setInterval(refreshHandoff, 15000);
+    return () => clearInterval(timer);
+  }, [handoff, refreshHandoff]);
+
+  // Signed out while this tab was open (the session lasts a day): keep the draft, go sign in.
+  useEffect(() => {
+    if (loading || user || !sessionRef.current) return;
+    try { if (input.trim()) sessionStorage.setItem('aria-draft', input); } catch { /* private mode */ }
+    router.replace(`/login?next=${encodeURIComponent(router.asPath)}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loading]);
+  useEffect(() => {
+    try {
+      const d = sessionStorage.getItem('aria-draft');
+      if (d) { setInput(t => t || d); sessionStorage.removeItem('aria-draft'); }
+    } catch { /* private mode */ }
+  }, []);
 
   const deliver = (text: string, waited = 0) => {
     lastSentRef.current = text; // restored to the composer if the server refuses it
@@ -463,10 +548,22 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
     if (!text || thinking || text.length > MAX_MESSAGE) return;
     setMessages(m => [...m, { id: uid(), sender: 'user', content: text }]);
     setInput('');
+    setSendError('');
+    // From the first message on, a reload must come back to THIS chat, not open an empty one.
+    // (No router call: that would remount the view.)
+    if (!sessionParam && sessionRef.current && !window.location.search.includes('session=')) {
+      const url = `/chat?session=${encodeURIComponent(sessionRef.current)}`;
+      try { window.history.replaceState({ ...window.history.state, as: url, url }, '', url); } catch { /* keep going */ }
+    }
     deliver(text);
   };
 
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+  // Enter sends, but never while an input method is composing (Hindi, Kannada, Chinese...):
+  // there Enter only confirms the candidate.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault(); send();
+  };
 
   // Voice transcript: always auto-send, mark as voice, queue auto-read of reply.
   const onTranscript = useCallback((text: string) => {
@@ -518,6 +615,9 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
     }]);
   };
 
+  // The number behind the banner's call button: the regional line once the server has told us, else Tele-MANAS / the emergency number.
+  const firstLine = handoff?.resources?.[0]?.contact.match(/\+?\d[\d\s-]{2,}\d/)?.[0]?.replace(/[\s-]/g, '');
+  const crisisNumber = region === 'india' ? '14416' : (firstLine || handoff?.emergency || '112');
   const crisisBanner = (
         <Banner tone="signal" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -525,10 +625,17 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
               <strong>You don't have to handle this alone.</strong> A real person can help right now. In immediate
               danger, call your local emergency number.{' '}
               {region === 'india'
-                ? <>In India, call <b>Tele-MANAS 14416</b>, free and open 24 hours.</>
+                ? <>In India, call <a href="tel:14416" className="font-bold underline underline-offset-2">Tele-MANAS 14416</a>, free and open 24 hours.</>
                 : <>The helplines in Aria&apos;s message above are for your region.</>}
             </div>
-            <Button size="sm" variant="danger" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <a href={`tel:${crisisNumber}`}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-ctl bg-signal px-4 text-[15px] font-semibold text-surface hover:opacity-90">
+                <Icon name="phone" />Call {crisisNumber} now
+              </a>
+              <a href="/safety-plan" className="font-semibold underline underline-offset-2">Open my safety plan</a>
+              <button onClick={() => setShowConsult(true)} className="font-semibold underline underline-offset-2">Book a session</button>
+            </div>
           </div>
         </Banner>
   );
@@ -560,15 +667,15 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              Talking with a real consultant can help more than I can on my own. You can book a session with one
+              Talking with a counsellor can help more than I can on my own. You can book a session with one
               whenever you&apos;re ready.
               <span className="mt-1.5 block text-[14px] opacity-90">
                 {region === 'india'
-                  ? <>Need someone right now? Call <b>Tele-MANAS 14416</b> or <b>Vandrevala 1860-2662-345</b>, both open 24 hours.</>
+                  ? <>Need someone right now? Call <a href="tel:14416" className="font-bold underline underline-offset-2">Tele-MANAS 14416</a> or <a href="tel:18602662345" className="font-bold underline underline-offset-2">Vandrevala 1860-2662-345</a>, both open 24 hours.</>
                   : <>Need someone right now? Call your local emergency number or crisis line.</>}
               </span>
             </div>
-            <Button size="sm" variant="warm" onClick={() => setShowConsult(true)}>Talk to a consultant</Button>
+            <Button size="sm" variant="warm" onClick={() => setShowConsult(true)}>Book a session</Button>
           </div>
         </Banner>
       )}
@@ -576,7 +683,7 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
       {humanControlled && (call.state === 'idle' || call.state === 'ended') && (
         <Banner tone="warm" className="mb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>A clinician has joined this conversation and is responding personally.</span>
+            <span>A counsellor has joined this conversation and is replying personally.</span>
             <span className="flex gap-2">
               <Button size="sm" variant="ok" onClick={() => sessionRef.current && call.start(sessionRef.current)}><Icon name="phone" />Voice call</Button>
               <Button size="sm" variant="mind" onClick={() => sessionRef.current && call.start(sessionRef.current, true)}><Icon name="video" />Video call</Button>
@@ -630,19 +737,26 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
       {reconnecting && !fatal && (
         <Banner tone="warm" className="mb-3">Connection lost. Reconnecting…</Banner>
       )}
-      {fatal && <Banner tone="signal" className="mb-3">{fatal}</Banner>}
+      {fatal && (
+        <Banner tone="warm" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{fatal}</span>
+            {sessionRef.current && <Button size="sm" variant="outline" onClick={reconnect}>Try again</Button>}
+          </div>
+        </Banner>
+      )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Conversation */}
         <div className="flex min-h-0 min-w-0 flex-col">
-          <div ref={scrollerRef} onScroll={onScroll} className="scroll-soft flex-1 space-y-5 overflow-y-auto px-1 pb-2" aria-live="polite" aria-atomic="false">
+          <div ref={scrollerRef} onScroll={onScroll} className="scroll-soft flex-1 space-y-5 overflow-y-auto px-1 pb-2" role="log" aria-label="Conversation" aria-busy={messages.some(m => m.streaming)}>
             {messages.map(m => (
-              <div key={m.id} className={cx('flex', m.sender === 'user' ? 'justify-end' : 'justify-start')}>
-                <div className={cx('msg-in max-w-[86%] sm:max-w-[78%]', m.sender === 'user' ? 'origin-bottom-right' : 'origin-bottom-left',
+              <div key={m.id} className={cx('flex', m.sender === 'user' ? 'flex-col items-end' : 'justify-start')}>
+                <div className={cx('msg-in max-w-[86%] sm:max-w-[78%]', m.sender === 'user' ? 'origin-bottom-right' : 'origin-bottom-left', m.failed && 'opacity-70',
                   m.sender === 'user' && 'rounded-card rounded-br-md bg-pill px-4 py-3 text-[16px] leading-[1.5] text-pill-on',
                   m.sender === 'agent' && 'rounded-card rounded-bl-md border border-line bg-surface px-5 py-4 font-display text-[17.5px] leading-[1.55] text-ink shadow-warm-1',
                   m.sender === 'professional' && 'rounded-card rounded-bl-md border border-warm/30 bg-warm-soft px-5 py-4 text-[16px] leading-[1.55] text-ink')}>
-                  {m.sender === 'professional' && <div className="mb-1 text-[13px] font-semibold text-warm-deep">Your clinician</div>}
+                  {m.sender === 'professional' && <div className="mb-1 text-[13px] font-semibold text-warm-deep">Your counsellor</div>}
                   {m.sender === 'user'
                     ? (
                       <p className="whitespace-pre-wrap">
@@ -680,6 +794,12 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
                       </div>
                     )}
                 </div>
+                {m.failed && (
+                  <button onClick={() => retry(m)} disabled={thinking}
+                    className="mt-1.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2 text-[14px] font-semibold text-warm-deep underline underline-offset-2 disabled:opacity-50">
+                    Not sent. Tap to try again
+                  </button>
+                )}
               </div>
             ))}
             {(thinking || (greetingLoading && !fatal)) && !messages.some(m => m.streaming) && (
@@ -706,17 +826,18 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
                     ? 'Share what is on your mind…'
                     : (reconnecting ? 'Reconnecting…' : 'Connecting…')
                 }
-                disabled={!!fatal}
+                disabled={!sessionRef.current && !!fatal}
                 className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 [field-sizing:content] sm:px-3 text-[16px] text-ink placeholder:text-muted focus:outline-none focus-visible:outline-none"
               />
               <VoiceConversation
                 onTranscript={onTranscript}
                 ariaReply={ariaReply}
-                disabled={!!fatal}
+                disabled={!sessionRef.current && !!fatal}
                 banner={escalated ? crisisBanner : null}
               />
-              <Button onClick={send} disabled={!input.trim() || thinking || !!fatal || input.trim().length > MAX_MESSAGE} aria-label="Send">Send</Button>
+              <Button onClick={send} disabled={!input.trim() || thinking || (!sessionRef.current && !!fatal) || input.trim().length > MAX_MESSAGE} aria-label="Send">Send</Button>
             </div>
+            {sendError && <p role="status" className="mt-1.5 px-1 text-[14px] font-semibold text-warm-deep">{sendError}</p>}
             {input.length > MAX_MESSAGE - 500 && (
               <p role="status" className={cx('mt-1 text-right text-[13px]', input.trim().length > MAX_MESSAGE ? 'font-semibold text-warm-deep' : 'text-muted')}>
                 {input.trim().length} / {MAX_MESSAGE} characters{input.trim().length > MAX_MESSAGE ? ': please shorten it a little, or send it in two parts' : ''}
@@ -751,8 +872,14 @@ function ChatView({ ready, sessionParam, explicitNew, onNewChat, onOpenChat }:
             )}
             {insight.triage_rationale && (
               <div className="mt-3 border-t border-line pt-3">
-                <div className="text-[13px] font-semibold text-muted">Triage decision</div>
-                <p className="mt-1 text-[14.5px] leading-relaxed text-ink">{insight.triage_rationale}</p>
+                <div className="text-[13px] font-semibold text-muted">Why Aria replied this way</div>
+                {/* The internal reason is written for clinicians ("quietly flagged", "acute risk"): a member
+                    at raised risk reads a plain, kind line instead. */}
+                <p className="mt-1 text-[14.5px] leading-relaxed text-ink">
+                  {insight.crisis_level && !['none', 'low'].includes(insight.crisis_level)
+                    ? 'Aria is taking extra care with this conversation, and making sure you can reach a person.'
+                    : insight.triage_rationale}
+                </p>
               </div>
             )}
             {!insight.mood && !insight.triage_rationale && (

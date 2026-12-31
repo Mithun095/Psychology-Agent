@@ -25,7 +25,8 @@ let orpheusOff = false;
 let current: { stop: () => void } | null = null;
 
 export function cleanForSpeech(text: string): string {
-  return text.replace(/[#*`_~\[\]>]/g, '').replace(/\(?https?:\/\/\S+\)?/g, '').replace(/\s+/g, ' ').trim();
+  // Drop link targets first, so "[14416](tel:14416)" is read as "14416", not with its address.
+  return text.replace(/\]\((?:tel|sms|mailto|https?):[^)]*\)/gi, ']').replace(/[#*`_~\[\]>]/g, '').replace(/\(?https?:\/\/\S+\)?/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /** Split into sentence chunks of at most MAX_CHUNK chars (FIRST_CHUNK for the first one);

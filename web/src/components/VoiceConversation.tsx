@@ -77,6 +77,9 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
   const [cvs, setCvs]           = useState<CVS>('idle');
   const [bars, setBars]         = useState<number[]>(Array(BAR_COUNT).fill(0));
   const [ttsError, setTtsError] = useState(false);
+  // The recording could not be turned into text (server busy, signed out, offline): say so,
+  // or the person just sees "listening" again and concludes Aria cannot hear them.
+  const [sttError, setSttError] = useState(false);
   const [supported, setSupported] = useState(false);
   const [muted, setMuted]       = useState(false);
   const [phrase, setPhrase]     = useState('');
@@ -141,10 +144,11 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
       if (res.ok) {
         const { text } = (await res.json()) as { text: string };
         if (cvsRef.current !== 'processing') return; // closed while transcribing
+        setSttError(false);
         const trimmed = text?.trim();
         if (trimmed) { setC('waiting'); onTranscript(trimmed); return; }
-      }
-    } catch { /* network error — fall through to ready */ }
+      } else setSttError(true);
+    } catch { setSttError(true); }
     if (cvsRef.current === 'processing') setC('ready'); // empty / error → keep listening
   }, [onTranscript]);
 
@@ -344,8 +348,8 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
       const msg = (e instanceof Error ? e.message : '').toLowerCase();
       alert(
         msg.includes('denied') || msg.includes('permission')
-          ? 'Microphone access denied — allow mic in browser settings and try again.'
-          : 'Could not open microphone.',
+          ? 'Voice needs your microphone. Allow it for this site in your browser settings, then try again. You can keep typing meanwhile.'
+          : 'The microphone could not be opened. You can keep typing instead.',
       );
     }
   }, [disabled]);
@@ -506,6 +510,11 @@ export function VoiceConversation({ onTranscript, ariaReply, disabled, banner }:
           {hint && <p className="text-[13px] text-muted">{hint}</p>}
         </div>
 
+        {sttError && (
+          <p role="status" className="max-w-sm rounded-xl bg-warm-soft px-4 py-2 text-center text-[13px] text-warm-deep">
+            I couldn&apos;t catch that. Try once more, or close voice and type instead.
+          </p>
+        )}
         {ttsError && (
           <p className="max-w-sm rounded-xl bg-warm-soft px-4 py-2 text-center text-[12px] text-warm-deep">
             Voice reply unavailable — your browser is blocking audio. Aria will still reply in text.

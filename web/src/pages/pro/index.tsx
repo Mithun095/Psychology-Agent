@@ -22,6 +22,15 @@ function Initial({ name }: { name: string }) {
 }
 type Selection = { kind: 'escalation'; esc: Escalation } | { kind: 'client'; client: Client } | null;
 
+/** "just now", "12 min", "3 h", "2 days": how long ago, short enough for a queue row. */
+function since(iso: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return 'under a minute';
+  if (mins < 60) return `${mins} min`;
+  if (mins < 60 * 48) return `${Math.round(mins / 60)} h`;
+  return `${Math.round(mins / 1440)} days`;
+}
+
 export default function ProDashboard() {
   const { user, refresh: refreshUser } = useRequireAuth(['professional']);
   const verified = !!user?.is_verified;
@@ -33,6 +42,9 @@ export default function ProDashboard() {
   }, [user, verified, refreshUser]);
 
   const [tab, setTab] = useState<'queue' | 'clients' | 'requests'>('queue');
+  // Waiting times in the queue are relative: redraw them twice a minute.
+  const [, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 30000); return () => clearInterval(t); }, []);
   const [escalations, setEscalations] = useState<Escalation[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [appts, setAppts] = useState<Appointment[]>([]);
@@ -135,7 +147,17 @@ export default function ProDashboard() {
     if (stopped) return;
     socket = new WebSocket(url);
     wsRef.current = socket;
-    socket.onopen = () => { if (attempts > 0) refresh(); attempts = 0; setFeedDown(false); };
+    socket.onopen = () => {
+      if (attempts > 0) {
+        refresh();
+        // Messages the member wrote while this feed was down never arrived: reload the open conversation.
+        const cur = selRef.current;
+        if (cur?.kind === 'escalation' && cur.esc.status === 'claimed') {
+          api.getTranscript(cur.esc.session_id).then(c => showChat(cur.esc.session_id, c)).catch(() => {});
+        }
+      }
+      attempts = 0; setFeedDown(false);
+    };
     // 1008 = policy, e.g. verification revoked: re-read the account so the page drops to
     // the pending screen (which stops this feed) instead of looping on "reconnecting".
     socket.onclose = (ev) => { if (ev.code === 1008) refreshUser(); retry(); };
@@ -144,6 +166,11 @@ export default function ProDashboard() {
       if (d.type === 'escalation_queue') {
         const items = (d.items as Escalation[]) || [];
         setEscalations(items);
+        // The banners follow the queue: someone still waiting unanswered shows up after a reload too,
+        // and an alert that was answered elsewhere goes away.
+        setAlerts(a => Object.fromEntries(items
+          .filter(i => i.status === 'open' && !i.acked_at && (i.priority || 'high') === 'high')
+          .map(i => [i.id, a[i.id] || { esc: i, step: 1 }])));
         // On (re)connect the open panel may be stale (e.g. a claim released while offline).
         setSel(cur => { const fresh = cur?.kind === 'escalation' && items.find(i => i.id === cur.esc.id); return fresh ? { kind: 'escalation', esc: fresh } : cur; });
       }
@@ -224,13 +251,21 @@ export default function ProDashboard() {
   const openClient = async (client: Client) => {
     setSel({ kind: 'client', client }); setTranscript([]); setClientProfile(null); setNote('');
     setClientSessions([]); setOpenSessionId('');
-    if (client.transcript_access) { api.getClientSessions(client.user_id).then(setClientSessions).catch(() => {}); }
-    if (client.profile_access) { try { setClientProfile(await api.getClientProfile(client.user_id)); } catch (e) { setNote(e instanceof Error ? e.message : 'No access'); } }
+    // A slow answer for one person must never land under another person's name.
+    const still = () => { const cur = selRef.current; return cur?.kind === 'client' && cur.client.user_id === client.user_id; };
+    if (client.transcript_access) { api.getClientSessions(client.user_id).then(s => { if (still()) setClientSessions(s); }).catch(() => {}); }
+    if (client.profile_access) {
+      try { const p = await api.getClientProfile(client.user_id); if (still()) setClientProfile(p); }
+      catch (e) { if (still()) setNote(e instanceof Error ? e.message : 'No access'); }
+    }
   };
+  const openSessionRef = useRef('');
   const openClientSession = async (sid: string) => {
-    setOpenSessionId(sid);
-    try { setTranscript((await api.getTranscript(sid)).messages); }
-    catch (e) { setTranscript([]); setNote(e instanceof Error ? e.message : 'No access'); }
+    setOpenSessionId(sid); openSessionRef.current = sid;
+    const owner = selRef.current;
+    const still = () => selRef.current === owner && openSessionRef.current === sid;
+    try { const t = (await api.getTranscript(sid)).messages; if (still()) setTranscript(t); }
+    catch (e) { if (still()) { setTranscript([]); setNote(e instanceof Error ? e.message : 'No access'); } }
   };
   const doRedeem = () => act('redeem', async () => {
     if (!redeem.trim()) return;
@@ -247,7 +282,7 @@ export default function ProDashboard() {
     );
   }
 
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendTakeover(); } };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendTakeover(); } };
   const mine = sel?.kind === 'escalation' && sel.esc.claimed_by === user.id;
   const callActive = !['idle', 'ended'].includes(call.state);
   const videoHere = call.video && (call.state === 'connecting' || call.state === 'live');
@@ -325,7 +360,11 @@ export default function ProDashboard() {
                       </div>
                       <div className="mt-2 text-[14px] font-semibold text-ink">Session <span className="font-mono text-[13px] font-normal">{e.session_id.slice(-6)}</span></div>
                       {e.reason !== 'immediate_human' && <div className="mt-0.5 text-[14px] text-ink-2">{e.reason}</div>}
-                      <div className="mt-0.5 text-[13px] text-muted">{new Date(e.created_at).toLocaleString()}</div>
+                      {/* What matters at a glance is how long this person has been waiting, not a timestamp. */}
+                      <div className={cx('mt-0.5 text-[13px]', e.status === 'open' && (e.priority || 'high') === 'high' ? 'font-semibold text-signal' : 'text-muted')}
+                        title={new Date(e.created_at).toLocaleString()}>
+                        {e.status === 'open' ? `Waiting ${since(e.created_at)}` : `Raised ${since(e.created_at)} ago`}
+                      </div>
                     </div>
                   </button>
                 </li>

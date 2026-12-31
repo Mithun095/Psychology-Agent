@@ -268,7 +268,6 @@ function ScreenerPicker({
                 <Chip tone={SEVERITY_TONE[r.severity] || 'neutral'}>
                   {r.score}{r.max_score ? ` of ${r.max_score}` : ''}, {r.severity}
                 </Chip>
-                {r.flagged && <Chip tone="signal">Flagged</Chip>}
                 <span className="ml-auto text-[14px] text-muted">{day(r.created_at)}</span>
               </li>
             ))}

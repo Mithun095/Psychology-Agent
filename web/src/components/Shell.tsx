@@ -83,7 +83,7 @@ export function Shell({ children, mainClassName, fullHeight }: { children: React
   }, []);
 
   return (
-    <div className={cx('flex flex-col', fullHeight ? 'h-screen overflow-hidden' : 'min-h-screen')}>
+    <div className={cx('flex flex-col', fullHeight ? 'h-screen h-[100dvh] overflow-hidden' : 'min-h-screen')}>
       <a href="#main" className="sr-only z-50 rounded-ctl bg-pill px-4 py-2 font-semibold text-pill-on focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <header className="sticky top-3 z-30 mx-auto mt-3 w-[min(1120px,100%-24px)] sm:w-[min(1120px,100%-48px)]">
         <div className="mx-auto flex max-w-[1040px] items-center gap-1 rounded-full border border-line bg-surface-2/95 py-[6px] pl-4 pr-[6px] shadow-warm-2 backdrop-blur">
@@ -112,7 +112,7 @@ export function Shell({ children, mainClassName, fullHeight }: { children: React
           <ThemeToggle />
           {user ? (
             <div className="relative">
-              <button onClick={() => setMenu(v => !v)} aria-expanded={menu} aria-haspopup="menu"
+              <button onClick={() => setMenu(v => !v)} aria-expanded={menu} aria-haspopup="menu" aria-label="Menu and account"
                 className="flex items-center gap-2 rounded-full border border-line-2 bg-surface p-[3px] pr-3 transition-colors hover:bg-surface-2 active:bg-canvas-2">
                 <Avatar name={user.display_name || user.username} tone={user.role === 'professional' ? 'warm' : user.role === 'admin' ? 'mind' : 'primary'} />
                 <span className="hidden text-left sm:block">

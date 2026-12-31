@@ -374,6 +374,10 @@ export function getVapidKey(): Promise<{ key: string | null }> { return request(
 export function savePushSubscription(sub: PushSubscriptionJSON): Promise<unknown> {
   return request('/api/v1/push/subscriptions', { method: 'POST', body: sub });
 }
+/** `token`: the session being signed out (it is cleared locally before this request is sent). */
+export function deletePushSubscription(endpoint: string, token: string): Promise<unknown> {
+  return request('/api/v1/push/subscriptions', { method: 'DELETE', body: { endpoint }, auth: false, headers: { Authorization: `Bearer ${token}` } });
+}
 export function closeEscalation(id: string): Promise<Escalation> { return request(`/api/v1/professionals/escalations/${id}/close`, { method: 'POST', body: {} }); }
 export function getClients(): Promise<Client[]> { return request('/api/v1/professionals/clients'); }
 export function getClientProfile(userId: string): Promise<Profile> { return request(`/api/v1/professionals/clients/${userId}/profile`); }

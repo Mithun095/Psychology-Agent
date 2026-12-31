@@ -17,7 +17,8 @@ const linkClass =
 function Link({ href, children, k }: { href: string; children: React.ReactNode; k: string }) {
   if (!SAFE_SCHEME.test(href.trim())) return <React.Fragment key={k}>{children}</React.Fragment>;
   return (
-    <a key={k} href={href.trim()} target="_blank" rel="noopener noreferrer" className={linkClass}>
+    // Only web links open a new tab: a helpline's tel:/sms: link must dial straight away.
+    <a key={k} href={href.trim()} {...(/^https?:/i.test(href.trim()) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={linkClass}>
       {children}
     </a>
   );

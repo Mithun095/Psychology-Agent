@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { useRouter } from 'next/router';
 import * as api from './api';
 import { User, Role } from './api';
+import { disablePush } from './push';
 
 interface AuthState {
   user: User | null;
@@ -48,7 +49,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const u = await api.loginAnonymous(displayName); signingOut = false; setUser(u); return u;
   }, []);
   const refresh = useCallback(async () => { try { setUser(await api.fetchMe()); } catch { /* ignore */ } }, []);
-  const logout = useCallback(() => { signingOut = true; api.logout(); setUser(null); }, []);
+  const logout = useCallback(() => {
+    signingOut = true;
+    disablePush(api.getToken()); // with the token of the session being closed
+    api.logout();
+    setUser(null);
+  }, []);
 
   // The sign-out's own navigation has landed: guard protected pages normally again.
   const router = useRouter();
