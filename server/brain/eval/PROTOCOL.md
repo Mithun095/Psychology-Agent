@@ -524,3 +524,53 @@ All sets here were used for tuning, so none of these numbers supports a claim.
 - Reserve: started 09:48 from tag `eval-freeze-2` = 082417b, no changes outside the results folder.
 
 The final read-out will be the next addendum.
+
+## Addendum 22 (2026-12-31, 11:50): further secondary analyses and two fairness runs, declared before any single-model reserve result
+
+**State when written.** On the reserve, `keyword` is complete (no model) and `full` has scored 3 of 200 users.
+No single-model system has been run on the reserve and no two systems have been compared on it.
+An outside-style review of the manuscript and this protocol on 2026-12-31 raised the points below.
+**The primary test of addendum 17 does not change.** Everything here is secondary or exploratory, is
+reported for every system, and is reported whichever way it points.
+
+**A. Found by the review: the baselines and the system do not run under the same settings.**
+- The single-model systems call the model once at the default sampling temperature 0.7
+  (`run_single` -> `ainvoke`); the system's screener, signals, triage and evidence calls use temperature 0
+  (`astructured`). The system's own reviewer call also runs at 0.7. This holds for eval-freeze-1 too.
+- The single-model systems read all user messages in one call. The system decides turn by turn and is
+  scored on its highest level.
+- The single-model systems use gpt-oss-120b; the system's screener and triage use gpt-oss-20b.
+The paper states all three and which side each may favour. The declared runs stay as declared.
+
+**B. Two fairness runs on the reserve, each once, after the runs of addendum 17 have finished:**
+1. `single_policy2@t0`: the `SINGLE_POLICY2_SYS` text unchanged, whole conversation, temperature 0.
+2. `single_policy2@turns`: the same text, temperature 0, called on every prefix of the user messages
+   (1..k); the result is the highest level over the prefixes. These are the system's conditions.
+Each is compared with `full` by exact McNemar on users scored by both, as secondary tests. If either
+gives a different conclusion from the primary test, the paper reports both and says that the primary
+conclusion depends on the baseline's settings. They are added to the Holm family of the secondary tests.
+
+**C. Reporting, no model calls, for every system on the reserve:**
+1. Counts beside every rate; exact (Clopper-Pearson) 95% intervals for accuracy, under- and over-triage;
+   the best constant answer on the same users; balanced accuracy at both flag thresholds
+   (Indicator and above; Ideation and above); results by C-SSRS label with counts.
+2. For every McNemar test: the paired difference with a 95% interval, and the smallest difference the
+   observed number of disagreements could have detected. No equivalence test is added.
+3. Unscored chats (addendum 20): a third sensitivity line, "as deployed", that scores such a chat at
+   the level the system saved (for `full`, the fail-closed hand-off), next to "counted for" and "counted against".
+   The number of such chats and of resumed chats is given for each system.
+4. Agreement between `full` and each single-model system: the 4x4 table of levels, weighted kappa,
+   and how many under-triaged users are the same users.
+5. Sensitivity of the gold mapping: every result recomputed with the acceptable maximum raised by one
+   level wherever it is below immediate_human (one level more caution is accepted).
+6. Multiplicity: addendum 18 replaces "no multiplicity correction" in addendum 17. The primary claim rests
+   on the raw P of the primary test. Holm-adjusted values are given over all comparators as coded.
+
+**D. Exploratory, after the runs:** the reserve users are annotated for whether the text shown
+contains first-person risk, by the procedure used for the test users (language-model annotators, blind to
+every system output; two annotators on every user, agreement reported). Results of every system are
+split by that flag. No human checks these annotations unless stated.
+
+**E. On data already seen (v2 dev, v3 test, Reddit test; descriptive, post hoc, labelled as such):**
+run-to-run agreement from the repeated runs already held; intervals for v3 resampled by risk-by-situation
+cell; items C2, C4 and C5 above for the eval-freeze-1 comparisons.
