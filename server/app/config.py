@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     HANDOFF_REALERT_S: int = 120
     HANDOFF_EXPIRE_S: int = 1800
     HANDOFF_ACK_CLAIM_S: int = 180
+    # A claimed chat goes back on the queue (and to Aria) when the member has waited this
+    # long for a reply while the counsellor who claimed it is not connected.
+    HANDOFF_CLAIM_IDLE_S: int = 90
     HANDOFF_MEDIUM_ADMIN_S: int = 900
 
     # App Settings
@@ -78,8 +81,9 @@ class Settings(BaseSettings):
             "dev-only-insecure-change-me",
             "your-secret-key-change-this-in-production",
             "your-super-secret-key-change-me",
+            "change-me-to-a-long-random-string",  # the .env.example placeholder
         }
-        if self.ENVIRONMENT == "production" and self.JWT_SECRET in weak:
+        if self.ENVIRONMENT == "production" and (self.JWT_SECRET in weak or len(self.JWT_SECRET) < 32):
             raise ValueError(
                 "JWT_SECRET must be set to a strong, unique value when "
                 "ENVIRONMENT=production (set it in your .env)."

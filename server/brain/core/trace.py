@@ -174,16 +174,22 @@ def record_audit(model: str, messages: list, response: Any, latency_ms: int) -> 
         import asyncio
         import json
         
-        # very basic sanitization/serialization for the audit
+        # What a call looked like, not a second copy of the conversation: the fixed system
+        # prompt is dropped and every text is clipped. (The full text was 30-60 KB a turn, kept
+        # for ever, and included the member's words and the evidence agent's quotes.)
+        def _clip(x: Any, n: int) -> str:
+            x = x if isinstance(x, str) else str(x)
+            return x if len(x) <= n else f"{x[:n]}… [{len(x)} chars]"
         try:
-            sanitized_in = str([{ "type": getattr(m, "type", "unknown"), "content": getattr(m, "content", "") } for m in messages])
+            sanitized_in = str([{"type": getattr(m, "type", "unknown"), "content": _clip(getattr(m, "content", ""), 300)}
+                                for m in messages if getattr(m, "type", "") != "system"])
         except Exception:
-            sanitized_in = str(messages)
-            
+            sanitized_in = _clip(messages, 300)
+
         try:
-            sanitized_out = response.content if hasattr(response, "content") else str(response)
+            sanitized_out = _clip(response.content if hasattr(response, "content") else response, 500)
         except Exception:
-            sanitized_out = str(response)
+            sanitized_out = _clip(response, 500)
             
         audit = ModelAuditLogModel(
             request_id=t.request_id,

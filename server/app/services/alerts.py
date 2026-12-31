@@ -48,7 +48,10 @@ async def _push(user_id: str, payload: dict) -> List[tuple]:
             await asyncio.to_thread(
                 webpush, subscription_info={"endpoint": sub["endpoint"], "keys": sub.get("keys", {})},
                 data=json.dumps(payload), vapid_private_key=settings.VAPID_PRIVATE_KEY,
-                vapid_claims={"sub": settings.VAPID_SUBJECT})
+                vapid_claims={"sub": settings.VAPID_SUBJECT},
+                # Without a timeout one dead endpoint blocks its caller for ever. TTL 0 (the library's
+                # default) drops the alert if the phone is offline at that instant: hold it for 10 min.
+                timeout=10, ttl=600, headers={"Urgency": "high"})
             out.append((True, ""))
         except WebPushException as e:
             if getattr(getattr(e, "response", None), "status_code", None) in (404, 410):

@@ -7,7 +7,8 @@ services:
     plan: free
     rootDir: server
     buildCommand: pip install -r requirements-render.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # --ws-max-size: chat frames are tiny; the 16 MiB default lets one client exhaust a 512 MB instance.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --ws-max-size 65536
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
@@ -28,3 +29,21 @@ services:
         sync: false
       - key: ADMIN_BOOTSTRAP_SECRET
         generateValue: true
+      # Counsellor alerts when the dashboard is closed. Without at least one of these two
+      # channels a crisis alert reaches only counsellors who have the dashboard open.
+      - key: VAPID_PRIVATE_KEY   # web push
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_SUBJECT       # mailto:you@example.org
+        sync: false
+      - key: SMTP_HOST           # email
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false

@@ -17,7 +17,7 @@ class _Gone(Exception):
 def channels(monkeypatch):
     log = {"push": [], "email": [], "ws": [], "push_fail": set(), "gone": set()}
 
-    def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+    def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims, **_opts):
         ep = subscription_info["endpoint"]
         if ep in log["gone"]:
             raise alerts.WebPushException("gone", response=type("R", (), {"status_code": 410})())

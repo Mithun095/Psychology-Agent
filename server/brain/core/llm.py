@@ -398,7 +398,9 @@ class LLMRouter:
                 return schema(**data)
             except Exception as e:  # noqa: BLE001
                 last_err = e
-                print(f"⚠ structured parse {'retry' if attempt == 0 else 'failed'} ({name}): {e}")
+                # Validation errors quote the model's output (the member's words): log the kind only.
+                why = str(e) if type(e) is ValueError else type(e).__name__
+                print(f"⚠ structured parse {'retry' if attempt == 0 else 'failed'} ({name}): {why}")
                 # One stricter retry with more room for the reasoning tokens.
                 msgs = msgs + [HumanMessage(content=(
                     "Your previous reply could not be parsed. Respond with ONLY a single "

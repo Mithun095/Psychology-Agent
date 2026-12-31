@@ -151,15 +151,8 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
     """After a brain turn (WebSocket and REST alike): session flags, the user's ideation
     counter, and the clinician queue — a quiet low/medium flag for early mentions of
     suicidal thoughts, a full escalation only for imminent danger or repeated mentions."""
-    if _flags_crisis(result):
-        await mark_crisis_detected(session_id)
     stage = result.get("risk_stage") or ""
-    if stage:
-        # Count this turn before replying, so a fast follow-up message sees it.
-        await record_risk_mention(user_id)
     escalate = bool(result.get("should_escalate"))
-    if escalate:
-        await mark_escalated(session_id)
     priority = "high" if escalate else _STAGE_PRIORITY.get(stage)
     reason = "immediate_human" if escalate else f"suicidal ideation ({stage.replace('_', ' ')})"
     signs = result.get("evidence") or []
@@ -167,12 +160,28 @@ async def _apply_safety(session_id: str, user_id: str, result: dict, prior_menti
             s["sign"] in ("passive_wish", "ideation", "method") and s.get("when") != "past" for s in signs):
         # The screener saw no ideation, but verified words made Aria suggest a professional.
         priority, reason = "low", "possible suicidal thoughts (quiet flag)"
+
+    async def step(what: str, coro) -> None:
+        # Each step on its own: a failed write must never skip the alert to a human, and must
+        # never stop the reply (which may carry the helplines) from reaching the member.
+        try:
+            await coro
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ safety step failed ({what}) for session {session_id}: {type(e).__name__}: {e}")
+
+    if priority:  # the alert first: it is the one step a person's safety depends on
+        await step("escalation", _raise_escalation(
+            session_id, user_id, priority, reason=reason,
+            mention_count=prior_mentions + (1 if stage else 0)))
+    if _flags_crisis(result):
+        await step("crisis flag", mark_crisis_detected(session_id))
+    if stage:
+        # Counted before the next turn starts (turns are serialised per user).
+        await step("risk mention", record_risk_mention(user_id))
+    if escalate:
+        await step("escalated flag", mark_escalated(session_id))
     if priority:
-        await _raise_escalation(
-            session_id, user_id, priority,
-            reason=reason,
-            mention_count=prior_mentions + (1 if stage else 0))
-        await save_evidence(session_id, user_id, signs)
+        await step("evidence", save_evidence(session_id, user_id, signs))
 
 
 async def _raise_escalation(session_id: str, user_id: str, priority: str, reason: str,
@@ -193,12 +202,8 @@ async def _raise_escalation(session_id: str, user_id: str, priority: str, reason
     return True
 
 
-async def _keyword_escalation(session_id: str, user_id: str, message: str, prior_mentions: int) -> bool:
-    """Keyword fast-path, BEFORE the brain: if the deterministic net alone already means
-    "escalate now" (imminent danger, or a repeated ideation mention), alert a human
-    immediately, so crisis alert latency never depends on the LLM provider. Uses the same
-    graduated-care rule as the brain (first and second ideation mentions are not escalated
-    here). The post-turn _apply_safety then finds the escalation and does not re-alert."""
+def _keyword_says_escalate(message: str, prior_mentions: int) -> bool:
+    """The deterministic net alone already means "a human now" (no model call)."""
     from core import triage
     from core.analysis import imminence_cues
     from core.enums import CrisisLevel, max_crisis
@@ -208,8 +213,76 @@ async def _keyword_escalation(session_id: str, user_id: str, message: str, prior
     # The brain's own deterministic rule: a plan / means cue with risk >= medium is imminent.
     if level in (CrisisLevel.MEDIUM, CrisisLevel.HIGH) and imminence_cues(message, kw.hints, kw.keywords_found):
         level = max_crisis(level, CrisisLevel.CRITICAL)
-    stage = triage.escalation_stage(level, level == CrisisLevel.CRITICAL, prior_mentions)
-    if stage != triage.ESCALATE:
+    return triage.escalation_stage(level, level == CrisisLevel.CRITICAL, prior_mentions) == triage.ESCALATE
+
+
+async def _relay_to_counsellor(session_id: str, user_id: str, session: dict, content: str) -> bool:
+    """A counsellor holds this chat: pass the member's message on to them.
+
+    Nobody may sit unheard behind an abandoned claim. If the counsellor is not connected,
+    they are alerted on their other channels, and the sweeper reopens the alert after
+    HANDOFF_CLAIM_IDLE_S. If the message itself says danger, the alert is reopened at once
+    and this returns False: the chat is Aria's again and the caller runs a normal turn."""
+    from app.services.escalation import note_member_waiting, reopen_claim
+    pro = session.get("taken_over_by")
+    online = bool(pro) and pro in manager.active_connections
+    if not online:
+        prior = recent_risk_mentions(await get_profile(user_id), risk_mention_window_days())
+        if _keyword_says_escalate(content, prior) and await reopen_claim(
+                session_id, "member in danger while the counsellor was not connected"):
+            return False
+    await manager.send_personal_message(
+        {"type": "user_message", "sender": "user", "content": content, "session_id": session_id}, pro)
+    if await note_member_waiting(session_id) and not online:
+        from app.services.handoff import alert_claimer
+        spawn(alert_claimer(session_id), "claimer alert")
+    return True
+
+
+async def _save_reply(session_id: str, text: str, metadata: dict) -> Optional[str]:
+    """Store Aria's reply. A failed write is logged, not raised: the member still gets the
+    reply (it may carry the helplines); only its place in the history is lost."""
+    try:
+        return str((await save_message(session_id, "agent", text, metadata=metadata)).id)
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ reply not saved for session {session_id}: {type(e).__name__}: {e}")
+        return None
+
+
+def _trouble_message(user_message: str) -> str:
+    """What the member sees when a turn fails. If their words carry risk, the helplines go with it."""
+    msg = "I'm having trouble responding right now — please try again."
+    try:
+        from prompts.templates import top_crisis_lines
+        from tools.crisis import detect_crisis
+        if detect_crisis(user_message).level.value in ("medium", "high", "critical"):
+            msg += ("\n\nIf you are in danger or need someone now, please reach a person straight away:\n"
+                    + top_crisis_lines(_brain_region()))
+    except Exception:  # noqa: BLE001 - never fail while reporting a failure
+        pass
+    return msg
+
+
+def _brain_region() -> str:
+    from core.config import settings as brain_settings
+    return brain_settings.default_region
+
+
+async def _handed_off(session_id: str, session: Optional[dict]) -> bool:
+    """Has this chat reached a human? Not if its last alert expired unanswered or was dismissed."""
+    if not (session or {}).get("escalated_to_professional"):
+        return False
+    from app.services.escalation import handoff_lapsed
+    return not await handoff_lapsed(session_id)
+
+
+async def _keyword_escalation(session_id: str, user_id: str, message: str, prior_mentions: int) -> bool:
+    """Keyword fast-path, BEFORE the brain: if the deterministic net alone already means
+    "escalate now" (imminent danger, or a repeated ideation mention), alert a human
+    immediately, so crisis alert latency never depends on the LLM provider. Uses the same
+    graduated-care rule as the brain (first and second ideation mentions are not escalated
+    here). The post-turn _apply_safety then finds the escalation and does not re-alert."""
+    if not _keyword_says_escalate(message, prior_mentions):
         return False
     await mark_crisis_detected(session_id)
     await mark_escalated(session_id)
@@ -433,7 +506,14 @@ async def post_chat_message(
     # One turn per user at a time: two quick messages would otherwise both read the
     # same suicidal-ideation count and both be treated as a first mention.
     async with _turn_lock(current_user["id"]):
-        return await _rest_turn(session_id, current_user, payload)
+        try:
+            return await _rest_turn(session_id, current_user, payload)
+        except HTTPException:
+            raise
+        except Exception as e:  # noqa: BLE001 - same promise as the WebSocket path
+            print(f"⚠ REST turn failed for session {session_id}: {type(e).__name__}: {e}")
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail=_trouble_message(payload.content))
 
 
 async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRequest) -> dict:
@@ -443,16 +523,14 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
     # If a professional has taken over this session, relay to them — don't run the bot.
     live_session = await get_session(session_id)
     if live_session and live_session.get("human_controlled"):
-        await manager.send_personal_message(
-            {"type": "user_message", "sender": "user", "content": payload.content, "session_id": session_id},
-            live_session.get("taken_over_by"),
-        )
-        return {
-            "session_id": session_id,
-            "response": None,
-            "human_controlled": True,
-            "notice": "A professional is currently with you in this conversation.",
-        }
+        if await _relay_to_counsellor(session_id, current_user["id"], live_session, payload.content):
+            return {
+                "session_id": session_id,
+                "response": None,
+                "human_controlled": True,
+                "notice": "A professional is currently with you in this conversation.",
+            }
+        live_session = await get_session(session_id)  # handed back: Aria answers this message
 
     # Gather history (excluding the just-sent message), then run the brain.
     # The just-sent message + the verbatim window; older turns arrive via the chat summary.
@@ -465,7 +543,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
     result = await process_message(payload.content, history, profile, session_id=session_id,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
-                                   handed_off=bool((live_session or {}).get("escalated_to_professional")),
+                                   handed_off=await _handed_off(session_id, live_session),
                                    care_notes=await care_notes_context(current_user["id"]))
     metadata = to_metadata(result)
 
@@ -485,7 +563,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
             "notice": "A professional is currently with you in this conversation.",
         }
 
-    saved = await save_message(session_id, "agent", result["response"], metadata=metadata)
+    message_id = await _save_reply(session_id, result["response"], metadata)
 
     # Fire-and-forget safety audit
     spawn(_audit_and_score(
@@ -516,7 +594,7 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
     return {
         "session_id": session_id,
         "response": result["response"],
-        "message_id": str(saved.id),
+        "message_id": message_id,
         **metadata,
         "orchestration": orchestration,
     }
@@ -524,6 +602,13 @@ async def _rest_turn(session_id: str, current_user: dict, payload: ChatMessageRe
 
 async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     """One WebSocket chat turn: save, relay or run the brain, reply."""
+    # The chat may have been deleted in another tab while this socket stayed open: writing
+    # to it would leave messages (and alerts) that nothing can ever show or delete.
+    if not await get_session(session_id):
+        await manager.send_personal_message(
+            {"type": "error", "message": "This chat was deleted. Start a new chat to keep talking.",
+             "session_id": session_id, "unsaved": True}, user_id)
+        return
     # Save user message
     await save_message(session_id, "user", user_message)
 
@@ -543,14 +628,11 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
     if live_session and live_session.get("human_controlled"):
         # Tell this member too: a tab that missed the control frame is otherwise stuck
         # on the typing indicator with Send disabled.
-        await manager.send_personal_message(
-            {"type": "control", "human_controlled": True, "session_id": session_id}, user_id)
-        await manager.send_personal_message(
-            {"type": "user_message", "sender": "user", "content": user_message,
-             "session_id": session_id},
-            live_session.get("taken_over_by"),
-        )
-        return
+        if await _relay_to_counsellor(session_id, user_id, live_session, user_message):
+            await manager.send_personal_message(
+                {"type": "control", "human_controlled": True, "session_id": session_id}, user_id)
+            return
+        live_session = await get_session(session_id)  # handed back: Aria answers this message
 
     # Get conversation history
     messages = await get_session_messages(session_id, limit=CONTEXT_RECENT + 1)  # same window as REST: transport must not change what Aria remembers
@@ -597,7 +679,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
                                    session_id=session_id, on_progress=_progress,
                                    prior_risk_mentions=prior_mentions,
                                    session_summary=(live_session or {}).get("context_summary", ""),
-                                   handed_off=bool((live_session or {}).get("escalated_to_professional")),
+                                   handed_off=await _handed_off(session_id, live_session),
                                    on_delta=_delta, care_notes=await care_notes_context(user_id))
     agent_message = result.get("response", "I'm having trouble responding right now.")
     metadata = to_metadata(result)
@@ -618,7 +700,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
         return
 
     # Save agent response with analysis metadata
-    saved = await save_message(session_id, "agent", agent_message, metadata=metadata)
+    message_id = await _save_reply(session_id, agent_message, metadata)
 
     # Session flags, ideation counter, clinician queue (graduated).
     await _apply_safety(session_id, user_id, result, prior_mentions)
@@ -631,7 +713,7 @@ async def _ws_turn(session_id: str, user_id: str, user_message: str) -> None:
             "sender": "agent",
             "content": agent_message,
             "session_id": session_id,
-            "message_id": str(saved.id),
+            "message_id": message_id,
             "metadata": metadata,
             "orchestration": orchestration,
         },
@@ -730,8 +812,7 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
             except Exception as e:  # noqa: BLE001
                 print(f"⚠ WS turn failed for session {session_id}: {e}")
                 await manager.send_personal_message(
-                    {"type": "error", "message": "I'm having trouble responding right now — please try again.",
-                     "session_id": session_id},
+                    {"type": "error", "message": _trouble_message(user_message), "session_id": session_id},
                     user_id,
                 )
 
@@ -763,6 +844,15 @@ async def websocket_chat(websocket: WebSocket, session_id: str):
 
 
 _MAX_AUDIO_BYTES = 10 * 1024 * 1024
+_voice_clients: dict = {}  # one HTTP client per event loop: a new TLS handshake per chunk costs 0.2-1.9 s
+
+
+def _voice_http() -> httpx.AsyncClient:
+    loop = id(asyncio.get_running_loop())
+    client = _voice_clients.get(loop)
+    if client is None or client.is_closed:
+        client = _voice_clients[loop] = httpx.AsyncClient(timeout=30.0)
+    return client
 
 
 @router.post("/transcribe")
@@ -795,7 +885,8 @@ async def transcribe_audio(
     content_type = file.content_type or "audio/webm"
     fname = file.filename or "audio.webm"
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    client = _voice_http()
+    if True:
         for key in keys:
             try:
                 resp = await client.post(
@@ -806,12 +897,17 @@ async def transcribe_audio(
                 )
                 if resp.status_code == 429:
                     continue  # rate-limited — try next key
+                if resp.status_code in (400, 413, 415, 422):
+                    # The audio itself is the problem: the next key would say the same.
+                    raise HTTPException(status_code=400, detail="I couldn't read that recording. Please try again.")
                 resp.raise_for_status()
                 text = resp.json().get("text", "").strip()
                 # Whisper turns noise into "." / "..." — nothing a person said.
                 if not any(c.isalnum() for c in text):
                     text = ""
                 return {"text": text}
+            except HTTPException:
+                raise
             except httpx.HTTPStatusError:
                 continue
             except Exception as e:
@@ -872,12 +968,13 @@ async def speak_text(
         "response_format": "wav",
     }
     last = 503
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    client = _voice_http()
+    if True:
         for key in keys:
             try:
                 resp = await client.post(
                     "https://api.groq.com/openai/v1/audio/speech",
-                    headers={"Authorization": f"Bearer {key}"}, json=payload,
+                    headers={"Authorization": f"Bearer {key}"}, json=payload, timeout=20.0,
                 )
             except httpx.HTTPError as e:
                 print(f"⚠ tts error with key: {e}")

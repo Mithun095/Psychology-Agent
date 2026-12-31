@@ -20,6 +20,7 @@ from app.models.escalation import (
     STATUS_CLAIMED,
     STATUS_CLOSED,
     STATUS_DISMISSED,
+    STATUS_EXPIRED,
     PRIORITY_ORDER,
 )
 from app.utils.database import get_collection
@@ -156,22 +157,31 @@ async def claim_escalation(escalation_id: str, professional_id: str) -> dict:
     escalations = get_collection("escalations")
     doc = await _get(escalation_id)
     # Atomic: only one professional can win an open escalation (re-claim is idempotent).
-    claimed = await escalations.find_one_and_update(
-        {"_id": doc["_id"], "$or": [
-            {"status": STATUS_OPEN},
-            {"status": STATUS_CLAIMED, "claimed_by": professional_id},
-        ]},
-        [{"$set": {"status": STATUS_CLAIMED, "claimed_by": professional_id, "claimed_at": "$$NOW",
-                   # Claim implies ack; keep an earlier ack (by anyone) as the time-to-ack.
-                   "acked_at": {"$ifNull": ["$acked_at", "$$NOW"]},
-                   "acked_by": {"$ifNull": ["$acked_by", professional_id]},
-                   "first_acked_at": {"$ifNull": ["$first_acked_at", "$$NOW"]}}}],
-        return_document=ReturnDocument.AFTER,
-    )
+    try:
+        claimed = await escalations.find_one_and_update(
+            {"_id": doc["_id"], "$or": [
+                {"status": STATUS_OPEN},
+                # A missed (expired) alert can still be picked up late: better late than never.
+                {"status": STATUS_EXPIRED},
+                {"status": STATUS_CLAIMED, "claimed_by": professional_id},
+            ]},
+            [{"$set": {"status": STATUS_CLAIMED, "claimed_by": professional_id, "claimed_at": "$$NOW",
+                       "member_waiting_since": None,
+                       # Claim implies ack; keep an earlier ack (by anyone) as the time-to-ack.
+                       "acked_at": {"$ifNull": ["$acked_at", "$$NOW"]},
+                       "acked_by": {"$ifNull": ["$acked_by", professional_id]},
+                       "first_acked_at": {"$ifNull": ["$first_acked_at", "$$NOW"]}}}],
+            return_document=ReturnDocument.AFTER,
+        )
+    except DuplicateKeyError:  # late claim of an expired alert, but the session has a newer one
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="This member has a newer alert in the queue. Please take that one.")
     if not claimed:
         doc = await _get(escalation_id)
-        detail = ("Escalation already closed" if doc["status"] == STATUS_CLOSED
-                  else "Already claimed by another professional")
+        detail = {STATUS_CLOSED: "This escalation is already closed",
+                  STATUS_DISMISSED: "This escalation was dismissed by an admin",
+                  STATUS_CLAIMED: "Already claimed by another professional"}.get(
+                      doc["status"], f"This escalation is {doc['status']}")
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
     await _set_session_control(claimed["session_id"], True, professional_id)
     return _clean(claimed)
@@ -282,6 +292,70 @@ async def release_professional(professional_id: str) -> None:
         doc.update({"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None,
                     **_ladder_start(now, doc.get("priority", "high"))})
         await manager.notify_professionals({"type": "escalation", "item": _clean(doc)})
+
+
+# --- a claimed chat whose counsellor has gone ---------------------------------
+async def note_member_waiting(session_id: str) -> bool:
+    """The member wrote in a chat a counsellor holds. Remember since when they are waiting
+    for a reply. True the first time (so the caller alerts the counsellor once)."""
+    res = await get_collection("escalations").update_one(
+        {"session_id": session_id, "status": STATUS_CLAIMED, "member_waiting_since": None},
+        {"$set": {"member_waiting_since": datetime.utcnow()}})
+    return res.modified_count > 0
+
+
+async def clear_member_waiting(session_id: str) -> None:
+    """The counsellor replied: the member is no longer waiting."""
+    await get_collection("escalations").update_one(
+        {"session_id": session_id, "status": STATUS_CLAIMED, "member_waiting_since": {"$ne": None}},
+        {"$set": {"member_waiting_since": None}})
+
+
+async def _reopen(doc: dict, why: str) -> bool:
+    """Put one claimed item back on the open queue with a fresh ladder and give the chat back
+    to Aria. False if someone changed it first."""
+    now, pro = datetime.utcnow(), doc.get("claimed_by")
+    fresh = {"status": STATUS_OPEN, "claimed_by": None, "claimed_at": None, "member_waiting_since": None,
+             "reopened_at": now, "reopened_reason": why, **_ladder_start(now, doc.get("priority", "high"))}
+    res = await get_collection("escalations").update_one(
+        {"_id": doc["_id"], "status": STATUS_CLAIMED, "claimed_by": pro}, {"$set": fresh})
+    if not res.modified_count:
+        return False
+    if await _release_session(doc["session_id"], pro):
+        await manager.send_personal_message(
+            {"type": "control", "human_controlled": False, "session_id": doc["session_id"]}, doc["user_id"])
+    await manager.notify_professionals({"type": "escalation", "item": _clean({**doc, **fresh})})
+    _kick_ladder(str(doc["_id"]))
+    return True
+
+
+async def reopen_claim(session_id: str, why: str) -> bool:
+    """Reopen the session's claimed item now (the member is in danger and the claimer is offline)."""
+    doc = await get_collection("escalations").find_one({"session_id": session_id, "status": STATUS_CLAIMED})
+    return bool(doc) and await _reopen(doc, why)
+
+
+async def reopen_abandoned(now: Optional[datetime] = None) -> int:
+    """Reopen claimed items whose member has waited HANDOFF_CLAIM_IDLE_S for a reply while the
+    counsellor is not connected. A connected counsellor is left alone (they may be on a call)."""
+    from app.config import settings
+    cutoff = (now or datetime.utcnow()) - timedelta(seconds=settings.HANDOFF_CLAIM_IDLE_S)
+    docs = await get_collection("escalations").find(
+        {"status": STATUS_CLAIMED, "member_waiting_since": {"$ne": None, "$lte": cutoff}}).to_list(length=200)
+    n = 0
+    for doc in docs:
+        if doc.get("claimed_by") in manager.active_connections:
+            continue
+        n += await _reopen(doc, "counsellor not connected while the member waited")
+    return n
+
+
+async def handoff_lapsed(session_id: str) -> bool:
+    """True if the session's latest alert ended with no human (expired unanswered, or dismissed).
+    Such a chat has NOT reached a person, so the next message must be able to raise a new alert."""
+    last = await get_collection("escalations").find_one(
+        {"session_id": session_id}, {"status": 1}, sort=[("created_at", -1), ("_id", -1)])
+    return bool(last) and last.get("status") in (STATUS_EXPIRED, STATUS_DISMISSED)
 
 
 async def is_session_claimed_by(professional_id: str, session_id: str) -> bool:

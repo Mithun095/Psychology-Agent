@@ -140,6 +140,8 @@ async def send_message(professional: dict, session_id: str, content: str) -> dic
 
     await save_message(session_id, "professional", content,
                        metadata={"professional_id": professional["id"]})
+    from app.services.escalation import clear_member_waiting
+    await clear_member_waiting(session_id)  # the member has their reply
     # Push live to the user if they're connected.
     await manager.send_personal_message(
         {

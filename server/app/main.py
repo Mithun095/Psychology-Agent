@@ -92,6 +92,20 @@ async def lifespan(app: FastAPI):
     # Handoff ladder: re-alert / fallback / expiry for open escalations (restart-safe).
     from app.services.handoff import run_sweeper
     sweeper = asyncio.create_task(run_sweeper())
+
+    # The database may have been unreachable at boot. Without its indexes there is no unique
+    # username and no "one active alert per chat": keep trying until one pass succeeds.
+    async def _ensure_indexes():
+        from app.utils import database
+        delay = 30
+        while not database.indexes_ok:
+            await asyncio.sleep(delay)
+            await database.create_indexes()
+            delay = min(delay * 2, 600)
+    spawn(_ensure_indexes(), "index retry")
+    if settings.ENVIRONMENT == "production" and not (settings.VAPID_PRIVATE_KEY or settings.SMTP_HOST):
+        print("🚨 No alert channel is configured (VAPID_* for push, SMTP_* for email). A crisis alert "
+              "reaches only counsellors who have the dashboard open at that moment.")
     yield
     # Shutdown
     print("👋 Shutting down Psychology Backend...")

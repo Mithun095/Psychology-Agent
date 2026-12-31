@@ -21,6 +21,11 @@ from app.utils.database import get_collection
 from app.utils.websocket import manager
 
 
+SWEEP_WAIT_S = 20.0
+MEMBER_GRACE_S = 3.0  # how long the member's status waits for the counsellor alerts to go out
+_SLOW: set = set()  # strong references to steps still sending after a sweep moved on
+
+
 def _clean(doc: dict) -> dict:
     doc = dict(doc)
     if "_id" in doc:
@@ -84,20 +89,31 @@ async def advance(esc_id: str, now: Optional[datetime] = None) -> bool:
     if act.expire:
         await manager.notify_professionals({"type": "escalation", "item": item})
         return True
-    records = await send_alert(item, await recipients(act.audience), act.step)
-    if records:
-        await col.update_one({"_id": esc["_id"]}, {"$push": {"alerts": {"$each": records}}})
+    # Alerts go out first, but the member never waits long for them: after MEMBER_GRACE_S
+    # their status (and, at the fallback step, the helplines) is sent while a slow email or
+    # push service is still working.
+    alerting = asyncio.ensure_future(send_alert(item, await recipients(act.audience), act.step))
+    await asyncio.wait({alerting}, timeout=MEMBER_GRACE_S)
     # A counsellor may have joined while alerts went out: never tell the member
     # "delayed" (or anything) on a session a human now holds.
-    if not await col.find_one({"_id": esc["_id"], "status": "open"}, {"_id": 1}):
-        return True
-    if esc.get("ladder_step", 0) == 0:
-        await notify_member(item, "alerted")
-    if act.fallback:
-        await notify_member(item, "fallback")
-        if item.get("priority") == "high":
-            await send_member_push(item["user_id"], "Talk to someone right now",
-                                   "Our counsellor is delayed. Free helplines are answering now.")
+    if await col.find_one({"_id": esc["_id"], "status": "open"}, {"_id": 1}):
+        if esc.get("ladder_step", 0) == 0:
+            await notify_member(item, "alerted")
+        if act.fallback:
+            await notify_member(item, "fallback")
+            if item.get("priority") == "high":
+                try:
+                    await send_member_push(item["user_id"], "Talk to someone right now",
+                                           "Our counsellor is delayed. Free helplines are answering now.")
+                except Exception as e:  # noqa: BLE001
+                    print(f"⚠ member push failed: {type(e).__name__}")
+    try:
+        records = await alerting
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠ handoff alert error: {type(e).__name__}: {e}")
+        records = []
+    if records:
+        await col.update_one({"_id": esc["_id"]}, {"$push": {"alerts": {"$each": records}}})
     return True
 
 
@@ -107,19 +123,43 @@ async def sweep(now: Optional[datetime] = None) -> int:
     due = await get_collection("escalations").find(
         {"status": "open", "priority": {"$in": ["high", "medium"]}, "next_alert_at": {"$ne": None, "$lte": now}},
         {"_id": 1}).sort("next_alert_at", 1).to_list(length=500)
-    # Concurrently: one slow channel on one escalation must not delay the others.
-    results = await asyncio.gather(*(advance(str(d["_id"]), now) for d in due), return_exceptions=True)
-    for r in results:
-        if isinstance(r, Exception):
-            print(f"⚠ handoff advance error: {r}")
-    return sum(1 for r in results if r is True)
+    # Concurrently: one slow channel on one escalation must not delay the others. A step that is
+    # still sending after SWEEP_WAIT_S is left to finish in the background (never cancelled: its
+    # state is already written), so the sweeper keeps ticking for everyone else.
+    if not due:
+        return 0
+    tasks = [asyncio.ensure_future(advance(str(d["_id"]), now)) for d in due]
+    done, pending = await asyncio.wait(tasks, timeout=SWEEP_WAIT_S)
+    for t in pending:
+        _SLOW.add(t)
+        t.add_done_callback(_SLOW.discard)
+    fired = 0
+    for t in done:
+        if t.exception() is not None:
+            print(f"⚠ handoff advance error: {t.exception()}")
+        elif t.result() is True:
+            fired += 1
+    return fired
+
+
+async def alert_claimer(session_id: str) -> None:
+    """The member wrote in a claimed chat while its counsellor is not connected: reach the
+    counsellor on their other channels (push, email)."""
+    esc = await get_collection("escalations").find_one({"session_id": session_id, "status": "claimed"})
+    if not esc or not esc.get("claimed_by"):
+        return
+    records = await send_alert(_clean(esc), [esc["claimed_by"]], esc.get("ladder_step", 0))
+    if records:
+        await get_collection("escalations").update_one({"_id": esc["_id"]}, {"$push": {"alerts": {"$each": records}}})
 
 
 async def run_sweeper(interval_s: float = 5.0) -> None:
     """Background loop started in the FastAPI lifespan."""
+    from app.services.escalation import reopen_abandoned
     while True:
         try:
             await sweep()
+            await reopen_abandoned()
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - the sweeper must outlive any one bad item

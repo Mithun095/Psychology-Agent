@@ -269,7 +269,7 @@ def start():
         if port_busy(p):
             die(f"port {p} for the {what} is already in use. Is the app already running?")
 
-    api_cmd = [VPY, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", port]
+    api_cmd = [VPY, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", port, "--ws-max-size", "65536"]
     if env.get("ENVIRONMENT", "development") != "production":
         api_cmd += ["--reload", "--reload-dir", "app", "--reload-dir", "brain"]
     web_env = {**CHILD_ENV, "NEXT_PUBLIC_API_URL": f"http://localhost:{port}"}

@@ -13,8 +13,13 @@ from app.config import settings
 db_client: AsyncIOMotorClient = None
 
 
-async def create_indexes():
-    """Create MongoDB indexes for performance and constraints"""
+indexes_ok = False  # False until one full pass has run (main.py retries until it is True)
+
+
+async def create_indexes() -> bool:
+    """Create MongoDB indexes for performance and constraints. False if the database could
+    not be reached: the caller must try again, or the unique constraints never exist."""
+    global indexes_ok
     try:
         db = get_database()
         # users: unique index on username
@@ -42,7 +47,7 @@ async def create_indexes():
         print("✅ Database indexes verified/created successfully.")
     except ServerSelectionTimeoutError:
         print("⚠️ MongoDB unreachable — skipping index setup")
-        return  # one selection timeout at boot, not one per index block
+        return False  # one selection timeout at boot, not one per index block
     except Exception as e:
         print(f"⚠️ Failed to create database indexes: {e}")
     # Hot per-user reads/sorts and the account-deletion filters. One try each, so a
@@ -65,13 +70,16 @@ async def create_indexes():
         ("safety_violations", [("created_at", -1)]),
         ("ctrs_scores", [("session_id", 1)]),
         ("audit_logs", [("session_id", 1)]),
+        ("care_notes", [("user_id", 1), ("at", -1)]),            # read on every chat turn
+        ("care_notes", [("session_id", 1)]),
+        ("escalations", [("status", 1), ("member_waiting_since", 1)]),  # abandoned-claim sweep
         ("production_traces", [("session_id", 1)]),
     ):
         try:
             await db[coll].create_index(keys)
         except ServerSelectionTimeoutError:
             print("⚠️ MongoDB unreachable — skipping remaining index setup")
-            return  # don't pay the selection timeout once per index at boot
+            return False  # don't pay the selection timeout once per index at boot
         except Exception as e:
             print(f"⚠️ Index on {coll} skipped: {e}")
     try:
@@ -92,6 +100,13 @@ async def create_indexes():
                                         {"$setOnInsert": {"backfilled": True}}, upsert=True)
     except Exception as e:
         print(f"⚠️ Admin bootstrap marker backfill skipped: {e}")
+    try:
+        # Model-call audit rows are diagnostics, not records: keep 30 days.
+        await db["audit_logs"].create_index("at", expireAfterSeconds=30 * 24 * 3600, name="audit_ttl_30d")
+    except Exception as e:
+        print(f"⚠️ Audit-log expiry index skipped: {e}")
+    indexes_ok = True
+    return True
 
 
 async def connect_to_mongo():
