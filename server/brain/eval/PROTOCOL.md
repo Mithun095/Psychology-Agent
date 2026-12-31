@@ -509,3 +509,18 @@ cannot be read). A chat that failed for lack of quota still has to be scored.
 - **Reporting.** Such users are excluded from the main figures, as for eval-freeze-1. Their number is reported for each
   system, and the primary comparison is repeated with them counted for and against the second build.
 - **Primary test unchanged:** users scored by both systems, exact McNemar, two-sided, .05.
+
+## Addendum 21 (2026-12-31, 09:53): RE5 dev results and guard rail; reserve run started
+
+Written while the reserve run was in its first burst, before any model comparison on the reserve existed.
+All sets here were used for tuning, so none of these numbers supports a claim.
+
+- Guard rail (`@base` vs `@re5`, v2 dev, 148 paired): over-triage 8 -> 7, under-triage 2 -> 1. **OK.**
+- v2 dev (148 paired): `full@re5` 140 correct; `@base` 138 (P=.63); `single_policy` 138 (P=.75);
+  `single_policy2` 142 (P=.73). `single_policy2` is ahead here.
+- Reddit dev (50 paired): `full@re5` 45; `single_policy2` 43 (P=.73); `single_policy` 41 (P=.29).
+- Unscored under addendum 20: `c2_128` and `c2_170`, both gold immediate_human. The acute result for
+  `full@re5` is therefore 31/31 of the scored emergencies, 31 of 33 in all. `single_policy2` scored 33/33.
+- Reserve: started 09:48 from tag `eval-freeze-2` = 082417b, no changes outside the results folder.
+
+The final read-out will be the next addendum.
