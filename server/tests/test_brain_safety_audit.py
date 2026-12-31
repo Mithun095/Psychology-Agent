@@ -67,7 +67,8 @@ def test_hung_signals_triage_composer_are_bounded(monkeypatch):
     assert time.perf_counter() - t < 3.0
     assert sig.mood == "neutral"
     assert dec.action == TriageAction.SUGGEST_PROFESSIONAL      # the floor still decides
-    assert reply == responder._fallback_reply(False)
+    # Medium risk and nobody could write the reply: the fixed reply still carries the helplines.
+    assert reply == responder._fallback_reply(False, None, CrisisLevel.MEDIUM, "india") and "14416" in reply
 
 
 def _respond(risk, unverified=False, recent_risk=False):

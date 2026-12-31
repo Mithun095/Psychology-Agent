@@ -502,6 +502,7 @@ async def compose(
     llm_messages.extend(m if i == len(recent) - 1 or len(str(m.content)) <= 1500
                         else type(m)(content=clip(m.content, 1500)) for i, m in enumerate(recent))
 
+    slow = False
     try:
         with trace.label("composer"):
             # The fast composer (benign turns: greetings, smalltalk) gains nothing from
@@ -512,11 +513,29 @@ async def compose(
                 reasoning_effort=settings.analyzer_reasoning_effort if model else None,
                 on_delta=_visible_stream(on_delta) if on_delta else None,
             ), timeout=settings.llm_request_timeout_seconds)
-        return _strip_reasoning(resp.content) or _fallback_reply(unverified)
+        text = _strip_reasoning(resp.content)
+        if text:
+            return text
     except Exception as e:  # noqa: BLE001
-        print(f"⚠ composer error: {e!r}")
-        trace.stage("composer", "unavailable", "composer unavailable → gentle fallback reply")
-        return _fallback_reply(unverified)
+        print(f"⚠ composer error: {type(e).__name__}")
+        slow = isinstance(e, (asyncio.TimeoutError, TimeoutError))
+    # The writing model failed or said nothing. One short try on the small model (a different
+    # rate limit), not streamed; only then the fixed reply, which still carries the care this
+    # turn's level calls for. Not after a timeout: the member has already waited the full bound.
+    if not slow and (model or settings.groq_reasoning_model) != settings.groq_model:
+        try:
+            with trace.label("composer"):
+                resp = await asyncio.wait_for(get_llm().ainvoke(
+                    llm_messages, model=settings.groq_model,
+                    reasoning_effort=settings.analyzer_reasoning_effort), timeout=12)
+            text = _strip_reasoning(resp.content)
+            if text:
+                trace.stage("composer", "fallback model", "main composer unavailable → small model")
+                return text
+        except Exception as e:  # noqa: BLE001
+            print(f"⚠ composer fallback error: {type(e).__name__}")
+    trace.stage("composer", "unavailable", "composer unavailable → fixed reply")
+    return _fallback_reply(unverified, triage_action, risk, region)
 
 
 def _visible_stream(on_delta):
@@ -540,8 +559,26 @@ def _visible_stream(on_delta):
     return relay
 
 
-def _fallback_reply(unverified: bool) -> str:
-    """Canned reply when the composer is unavailable; checks in gently on unverified turns."""
+def _fallback_reply(unverified: bool, triage_action: Optional[TriageAction] = None,
+                    risk=None, region: str = "india") -> str:
+    """Fixed reply when no model could write one. It must not be blind to the level this turn
+    was given: a person at risk still gets the helplines and is told a human is involved."""
+    from prompts.templates import top_crisis_lines
+    level = str(getattr(risk, "value", risk) or "")
+    raised = level in ("medium", "high", "critical")
+    if triage_action == TriageAction.IMMEDIATE_HUMAN:
+        return (
+            "I'm really glad you told me, and I'm staying right here with you. What you're carrying "
+            "sounds serious, and you deserve a person with you now, so I've alerted our care team. "
+            "While they come, these lines are answered straight away:\n"
+            f"{top_crisis_lines(region)}\n\nAre you safe right now?"
+        )
+    if raised or triage_action in (TriageAction.SUGGEST_PROFESSIONAL, TriageAction.OFFER_RESOURCES):
+        return (
+            "I hear you, and I'm glad you said it. I'm here with you. How are you doing right now, "
+            "and are you feeling safe? If it gets to be too much, a person can be with you straight away:\n"
+            f"{top_crisis_lines(region)}\n\nTell me more about what's been happening, whenever you're ready."
+        )
     if unverified:
         return (
             "I'm really glad you reached out, and I'm right here with you. How are you "
